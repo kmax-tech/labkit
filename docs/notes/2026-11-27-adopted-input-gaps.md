@@ -1,6 +1,6 @@
 # A changed input under an adopted number: two gaps, closed
 
-2026-11-27. A state model of one area's lifecycle (TLA+, checked by TLC; branch `statechart-pilot`, `docs/statechart/`) states one requirement at every repeat cost: an adopted number stays bound to the inputs it was measured on. TLC found two paths that break it. Both were replayed against the real commands before anything changed.
+2026-11-27. A state model of one area's lifecycle (TLA+, checked by TLC; `docs/model/`, the pilot in [its note](2026-11-27-statechart-pilot.md)) states one requirement at every repeat cost: an adopted number stays bound to the inputs it was measured on. TLC found two paths that break it. Both were replayed against the real commands before anything changed.
 
 ## What held before
 

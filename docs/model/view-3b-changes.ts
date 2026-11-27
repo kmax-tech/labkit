@@ -1,0 +1,40 @@
+// Level 3b of the AreaLifecycle model: what a change after the adoption does to
+// the adopted number, and what the last commit then holds. Everything before the
+// adoption is one state, so a withdrawal is one arrow.
+
+import { type V } from "./view-common.ts";
+
+const work = (v: V): string => {
+  if (v.adopted === 0) return "Not adopted";
+  if (v.runAt.code !== v.code) return "Adopted, code changed since the run";
+  if (v.runAt.data !== v.data) return "Adopted, outside input changed";
+  if (v.runAt.areaData !== v.areaData) return "Adopted, area input changed";
+  if (v.runAt.reg !== v.regVer) return "Adopted, registration changed";
+  return v.reportReviewed ? "Adopted, report reviewed" : "Adopted, report review owed";
+};
+
+// "Commit: number on changed code" and "... on changed input" are reached by no
+// model state while the rules hold; they would show if a guard broke.
+const commit = (c: V): string => {
+  if (c.adopted === 0) return "Commit: no adopted number";
+  if (c.runAt.code !== c.code) return "Commit: number on changed code";
+  if (c.runAt.data !== c.data || c.runAt.areaData !== c.areaData) return "Commit: number on changed input";
+  return "Commit: adopted number, reviewed";
+};
+
+export const state = (v: V) => ({ Work: work(v), "Last commit": commit(v.cm) });
+
+const LABELS: { [action: string]: string } = {
+  Adopt: "labkit-adopt",
+  ReportReview: "labkit-audit --report-review",
+  Withdraw: "protocol-fill --withdraw",
+  EditCode: "you change the code",
+  EditOutsideData: "you change a data file outside the area",
+  EditAreaData: "you change a data file in the area",
+  WriteRegistration: "protocol-fill writes the registration",
+  Commit: "git commit (hook passes)",
+};
+
+export const step = (action: string, _from: V, _to: V) => LABELS[action] ?? action;
+
+export const title = "One labkit area: changes after the adoption";

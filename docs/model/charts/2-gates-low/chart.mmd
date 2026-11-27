@@ -1,0 +1,41 @@
+---
+title: "One labkit area: the gates and the last commit"
+---
+stateDiagram-v2
+  direction LR
+  state "At the same time" as all {
+    state "Work" as r0 {
+      s0: Registration open
+      s1: Registered
+      s2: Measuring
+      s3: Measured, audit open
+      s4: Ready to adopt
+      s5: Adopted
+      s6: Adopted, report reviewed
+      [*] --> s0
+      s0 --> s1: protocol-fill writes the registration [when Commit: nothing]
+      s1 --> s2: you start a measurement [when Commit: registration]
+      s2 --> s3: the run completes
+      s2 --> s1: the run crashes
+      s3 --> s4: labkit-audit --decide / --review
+      s4 --> s3: labkit-audit --mode analysis
+      s4 --> s5: labkit-adopt
+      s5 --> s4: protocol-fill --withdraw
+      s5 --> s6: labkit-audit --report-review
+      s6 --> s4: protocol-fill --withdraw
+    }
+    --
+    state "Last commit" as r1 {
+      s7: Commit: nothing
+      s8: Commit: registration
+      s9: Commit: a run, no adopted number
+      s10: Commit: adopted number
+      [*] --> s7
+      s7 --> s8: git commit (hook passes) [when Registered]
+      s7 --> s9: git commit (hook passes)
+      s8 --> s9: git commit (hook passes) [unless Adopted or Adopted, report reviewed]
+      s8 --> s10: git commit (hook passes) [when Adopted, report reviewed]
+      s9 --> s10: git commit (hook passes) [when Adopted, report reviewed]
+      s10 --> s9: git commit (hook passes) [when Measured, audit open or Ready to adopt]
+    }
+  }

@@ -1,0 +1,19 @@
+---
+title: "One labkit area: the phases"
+---
+stateDiagram-v2
+  s0: Registering
+  s1: Registered
+  s2: Measured
+  s3: Audited
+  s4: Adopted
+  s5: Reported
+  [*] --> s0
+  s0 --> s1: you write the registration
+  s1 --> s2: the measurement completes
+  s2 --> s3: its findings are decided or the decision review upholds them
+  s3 --> s2: you run the analysis audit again
+  s3 --> s4: you adopt the number
+  s4 --> s3: you withdraw the number
+  s4 --> s5: the report review passes
+  s5 --> s3: you withdraw the number

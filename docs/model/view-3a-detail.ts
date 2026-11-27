@@ -1,7 +1,13 @@
-// The reader's words for the AreaLifecycle model: one region for the work in
-// the tree, one for what the last commit holds.
+// Level 3a of the AreaLifecycle model: every command and gate of one repeat
+// cost without edits; one region for the work in the tree, one for what the
+// last commit holds. Changes after the adoption are level 3b.
 
-type V = { [k: string]: any };
+import { type V, auditCurrent } from "./view-common.ts";
+
+// The states and labels for a changed code, input or registration are reached
+// only on a config with edits (LANE-1run-1edit, LANE-2runs); the 3a charts draw
+// LANE-1run, where they stay empty. They are kept so that the view also reads
+// an edit config.
 
 const before = (v: V): string => {
   if (v.reg === "open") return "Registration open";
@@ -23,8 +29,7 @@ const work = (v: V): string => {
     return v.reportReviewed ? "Adopted, report reviewed" : "Adopted, report review owed";
   }
   if (v.runAt.kind === "probe") return "Probe completed";
-  const current = v.auditAt.run === v.runs && v.auditAt.code === v.code;
-  if (!current || v.audit === "none") return "Measured, not audited";
+  if (!auditCurrent(v) || v.audit === "none") return "Measured, not audited";
   if (v.audit === "findings") return "Audit findings undecided";
   if (v.reviewOwed && !v.reviewed) return "Decision review owed";
   return "Ready to adopt";
@@ -72,4 +77,4 @@ export const step = (action: string, _from: V, to: V) =>
     ? to.runAt.kind === "probe" ? LABELS.StartProbe : LABELS.StartMeasurement
     : LABELS[action] ?? action;
 
-export const title = "One labkit area: commands, gates, last commit";
+export const title = "One labkit area: every command, gate and commit";

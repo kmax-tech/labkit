@@ -1,0 +1,47 @@
+---
+title: "One labkit area: the gates and the last commit"
+---
+stateDiagram-v2
+  direction LR
+  state "At the same time" as all {
+    state "Work" as r0 {
+      s0: Registration open
+      s1: Registered
+      s2: Preflight audit open
+      s3: Frozen
+      s4: Measuring
+      s5: Measured, audit open
+      s6: Ready to adopt
+      s7: Adopted
+      s8: Adopted, report reviewed
+      [*] --> s0
+      s0 --> s1: protocol-fill writes the registration [when Commit: nothing]
+      s1 --> s2: labkit-audit --mode preflight
+      s2 --> s1: labkit-audit --decide (preflight)
+      s1 --> s3: protocol-fill --freeze
+      s3 --> s4: you start a measurement [unless Commit: a run, no adopted number]
+      s4 --> s5: the run completes
+      s4 --> s3: the run crashes
+      s5 --> s6: labkit-audit --decide / --review
+      s6 --> s5: labkit-audit --mode analysis
+      s6 --> s7: labkit-adopt
+      s7 --> s6: protocol-fill --withdraw
+      s7 --> s8: labkit-audit --report-review
+      s8 --> s6: protocol-fill --withdraw
+    }
+    --
+    state "Last commit" as r1 {
+      s9: Commit: nothing
+      s10: Commit: registration
+      s11: Commit: a run, no adopted number
+      s12: Commit: adopted number
+      [*] --> s9
+      s9 --> s10: git commit (hook passes) [when Frozen or Preflight audit open or Registered]
+      s9 --> s11: git commit (hook passes) [unless Adopted or Adopted, report reviewed]
+      s10 --> s11: git commit (hook passes) [unless Adopted or Adopted, report reviewed]
+      s9 --> s12: git commit (hook passes) [when Adopted, report reviewed]
+      s10 --> s12: git commit (hook passes) [when Adopted, report reviewed]
+      s11 --> s12: git commit (hook passes) [when Adopted, report reviewed]
+      s12 --> s11: git commit (hook passes) [when Measured, audit open or Ready to adopt]
+    }
+  }
