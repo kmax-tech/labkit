@@ -292,63 +292,75 @@ Spec == Init /\ [][Next]_vars
 (* The promises (docs/workflow.md), on what the last commit holds.         *)
 (***************************************************************************)
 
-\* "The protocol's declared result must be its answering run."
+\* protocol-run-binding.md, "The declared run": once written, the declared run
+\* "is the answering run"; "The answering run": eligible are "the COMPLETED runs".
+\* The model takes the newest run as the one an adoption declares (see README,
+\* "What it leaves out").
 CommittedNumberFromCompletedNewestRun ==
     cm.adopted /= 0 => cm.run = "completed" /\ cm.adopted = cm.runs
 
-\* "A measurement is a full run, not a probe or preparation."
+\* workflow.md, intro: "A measurement is a full run, not a probe or preparation."
 CommittedNumberFromMeasurement ==
     cm.adopted /= 0 => cm.runAt.kind = "measurement"
 
-\* step 4: "a real implementation repair needs a new run"
+\* workflow.md step 4: "A real implementation repair needs a new run"
 CommittedNumberFromCodeAsRun ==
     cm.adopted /= 0 => cm.runAt.code = cm.code
 
-\* the requirement, at every repeat cost: an adopted number stays bound to the
-\* inputs it was measured on (the protection, step 4's provenance, is low only)
+\* workflow.md step 4: provenance checks "each data input the run recorded
+\* against the bytes it recorded", on every repeat cost
 CommittedNumberFromDataAsRun ==
     cm.adopted /= 0 => cm.runAt.data = cm.data
 
+\* the same for a data input inside the area (data/prepared/)
 CommittedNumberFromAreaDataAsRun ==
     cm.adopted /= 0 => cm.runAt.areaData = cm.areaData
 
-\* "A confirmatory protocol is held to the registration of its first measurement."
+\* workflow.md, steps at a glance: "A `confirmatory` protocol is held to the
+\* registration of its first measurement." The model compares with the
+\* registration the adopted (newest) run was started under.
 CommittedNumberUnderItsRegistration ==
     cm.adopted /= 0 => cm.runAt.reg = cm.regVer
 
-\* step 2, low: "the required registration stands in the commit of the first measurement"
+\* workflow.md step 2: "at `low`, the required registration stands in the commit
+\* of the first measurement"; the model reads it at the adopted (newest) run
 CommittedNumberOnCommittedRegistration ==
     (Lane = "low" /\ cm.adopted /= 0) => cm.runAt.regCommitted
 
-\* step 2, high: "pass preflight, decide its audit ... and freeze the protocol"
-\* before the measurement
+\* workflow.md step 2: "At `high`, additionally pass preflight, decide its audit,
+\* set the matching freeze evidence and freeze the protocol."
 CommittedNumberMeasuredFrozen ==
     (Lane = "high" /\ cm.adopted /= 0) =>
         cm.frozen /\ cm.runAt.frozen /\ cm.runAt.preflightDecided
 
-\* step 5: "Both repeat costs require analysis review before release."
+\* workflow.md step 5: "Both repeat costs require analysis review before release."
 CommittedNumberAudited ==
     cm.adopted /= 0 =>
         /\ cm.audit = "decided"
         /\ cm.auditAt = [run |-> cm.adopted, code |-> cm.code]
 
-\* step 6: a decision that releases a BLOCKER is upheld by a second reviewer
+\* workflow.md step 6: a decision that releases a BLOCKER owes the decision review;
+\* done when "required decisions are upheld". The model has only "reviewed".
 CommittedReleasedBlockerReviewed ==
     cm.adopted /= 0 /\ cm.reviewOwed => cm.reviewed
 
-\* step 8: the report's number is the adopted one
+\* workflow.md step 7: labkit-adopt "writes the registered report block"; the
+\* report's result block comes only from an adoption (LAB-104 A number leaves the
+\* area only through its adoption)
 CommittedReportNumberAdopted ==
     cm.report = "result" => cm.adopted /= 0
 
-\* step 8: a registered report "still owes review of its final text"
+\* workflow.md step 8: a registered report "still owes review of its final text"
 CommittedResultReportReviewed ==
     cm.report = "result" => cm.reportReviewed
 
-\* step 8: "A missing registered report after measurement holds the stop."
+\* workflow.md step 8: "A missing registered report after measurement holds the stop."
+\* The model states it after any run, a probe included.
 CommittedMeasurementHasReport ==
     cm.runs > 0 => cm.report /= "none"
 
-\* step 2: "no measurement starts while it [the type] is a placeholder"
+\* workflow.md, steps at a glance: "no measurement starts while it [the type] is a
+\* placeholder"
 NoMeasurementWithoutRegistration ==
     runAt.kind = "measurement" => reg = "written"
 
