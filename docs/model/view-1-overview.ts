@@ -1,9 +1,11 @@
 // Level 1 of the AreaLifecycle model: the phases of one area, no commit column.
 
-import { type V, auditSettled } from "./view-common.ts";
+import { type V, answering, auditSettled } from "./view-common.ts";
 
-const measured = (v: V): boolean =>
-  v.runs > 0 && v.run === "completed" && v.runAt.kind === "measurement";
+const measured = (v: V): boolean => {
+  const a = answering(v);
+  return a !== 0 && v.rec[a].kind === "measurement";
+};
 
 export const state = (v: V): string => {
   if (v.adopted !== 0) return v.reportReviewed ? "Reported" : "Adopted";

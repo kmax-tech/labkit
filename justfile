@@ -135,7 +135,7 @@ release version:
     sha = git("rev-parse", "--short", "HEAD").stdout.strip()
     print(f"release: {sha} {title}\nrelease: tag {tag} on it, labkit reinstalled — push with:\n  git push origin main {tag}")
 
-# draw the state model's charts into docs/model/charts/ and check its rules into docs/model/check/ (~7 min; needs Java, Node, STATECHART and TLA2TOOLS: docs/model/README.md, "Build it again")
+# draw the state model's charts into docs/model/charts/ and check its rules into docs/model/check/ (~30 min; needs Java, Node, STATECHART and TLA2TOOLS: docs/model/README.md, "Build it again")
 model:
     docs/model/build.sh
 

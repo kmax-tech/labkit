@@ -1,7 +1,7 @@
 // Level 2 of the AreaLifecycle model: the gates of one repeat cost, and what
 // the last commit holds.
 
-import { type V, auditSettled } from "./view-common.ts";
+import { type V, answering, auditSettled, newest } from "./view-common.ts";
 
 const before = (v: V): string => {
   if (v.reg === "open") return "Registration open";
@@ -12,10 +12,10 @@ const before = (v: V): string => {
 
 const work = (v: V): string => {
   if (v.runs === 0) return before(v);
-  if (v.runAt.kind === "probe") return before(v);
-  if (v.run === "running") return "Measuring";
-  if (v.run === "crashed") return before(v);
+  if (newest(v).status === "running" && newest(v).kind === "measurement") return "Measuring";
   if (v.adopted !== 0) return v.reportReviewed ? "Adopted, report reviewed" : "Adopted";
+  const a = answering(v);
+  if (a === 0 || v.rec[a].kind === "probe") return before(v);
   if (auditSettled(v)) return "Ready to adopt";
   return "Measured, audit open";
 };

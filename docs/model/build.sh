@@ -1,7 +1,8 @@
 #!/bin/sh
 # Draw the four views of AreaLifecycle.tla on both repeat costs into
 # docs/model/charts/LEVEL-LANE/ (chart.mmd, report.md), then check every rule on
-# the two-run configs and write the verdict to docs/model/check/LANE-2runs.txt.
+# the two-run configs, both protocol types, and write each verdict to
+# docs/model/check/CONFIG.txt.
 #
 # Inputs (environment):
 #   STATECHART  the pstack statechart command, pstack/skills/statechart/scripts/statechart,
@@ -73,18 +74,18 @@ draw 3a-detail view-3a-detail.ts 1run
 draw 3b-changes view-3b-changes.ts 1run-1edit
 
 mkdir -p "$here/check"
-for lane in low high; do
-    log="$tmp/tlc-$lane.log"
-    (cd "$tmp" && "$JAVA" -XX:+UseParallelGC -jar "$TLA2TOOLS" -config "$here/$lane-2runs.cfg" \
-        -workers 4 -metadir "$tmp/meta-$lane" "$here/AreaLifecycle.tla") > "$log" 2>&1 \
-        || { tail -40 "$log" >&2; die "TLC failed on $lane-2runs.cfg (tail above)"; }
+for cfg in low-2runs low-2runs-exploratory high-2runs high-2runs-exploratory; do
+    log="$tmp/tlc-$cfg.log"
+    (cd "$tmp" && "$JAVA" -XX:+UseParallelGC -jar "$TLA2TOOLS" -config "$here/$cfg.cfg" \
+        -workers auto -metadir "$tmp/meta-$cfg" "$here/AreaLifecycle.tla") > "$log" 2>&1 \
+        || { tail -40 "$log" >&2; die "TLC failed on $cfg.cfg (tail above)"; }
     grep -q '^Model checking completed. No error has been found.' "$log" \
-        || { tail -40 "$log" >&2; die "TLC found an error on $lane-2runs.cfg (tail above)"; }
+        || { tail -40 "$log" >&2; die "TLC found an error on $cfg.cfg (tail above)"; }
     states=$(grep -E '^[0-9]+ states generated, [0-9]+ distinct states found' "$log") \
-        || die "no state count in TLC's output on $lane-2runs.cfg"
+        || die "no state count in TLC's output on $cfg.cfg"
     depth=$(grep '^The depth of the complete state graph search' "$log") \
-        || die "no search depth in TLC's output on $lane-2runs.cfg"
-    printf '%s\n%s\n%s\n' "$lane-2runs.cfg: every INVARIANT of the config holds." "$states" "$depth" \
-        > "$here/check/$lane-2runs.txt"
-    echo "model: check/$lane-2runs.txt: $(sed -n 2p "$here/check/$lane-2runs.txt")"
+        || die "no search depth in TLC's output on $cfg.cfg"
+    printf '%s\n%s\n%s\n' "$cfg.cfg: every INVARIANT of the config holds." "$states" "$depth" \
+        > "$here/check/$cfg.txt"
+    echo "model: check/$cfg.txt: $(sed -n 2p "$here/check/$cfg.txt")"
 done

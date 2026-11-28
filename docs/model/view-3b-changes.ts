@@ -2,14 +2,15 @@
 // the adopted number, and what the last commit then holds. Everything before the
 // adoption is one state, so a withdrawal is one arrow.
 
-import { type V } from "./view-common.ts";
+import { type V, adoptedRun, regChanged } from "./view-common.ts";
 
 const work = (v: V): string => {
   if (v.adopted === 0) return "Not adopted";
-  if (v.runAt.code !== v.code) return "Adopted, code changed since the run";
-  if (v.runAt.data !== v.data) return "Adopted, outside input changed";
-  if (v.runAt.areaData !== v.areaData) return "Adopted, area input changed";
-  if (v.runAt.reg !== v.regVer) return "Adopted, registration changed";
+  const r = adoptedRun(v);
+  if (r.code !== v.code) return "Adopted, code changed since the run";
+  if (r.data !== v.data) return "Adopted, outside input changed";
+  if (r.areaData !== v.areaData) return "Adopted, area input changed";
+  if (regChanged(v)) return "Adopted, registration changed";
   return v.reportReviewed ? "Adopted, report reviewed" : "Adopted, report review owed";
 };
 
@@ -17,8 +18,9 @@ const work = (v: V): string => {
 // model state while the rules hold; they would show if a guard broke.
 const commit = (c: V): string => {
   if (c.adopted === 0) return "Commit: no adopted number";
-  if (c.runAt.code !== c.code) return "Commit: number on changed code";
-  if (c.runAt.data !== c.data || c.runAt.areaData !== c.areaData) return "Commit: number on changed input";
+  const r = adoptedRun(c);
+  if (r.code !== c.code) return "Commit: number on changed code";
+  if (r.data !== c.data || r.areaData !== c.areaData) return "Commit: number on changed input";
   return "Commit: adopted number, reviewed";
 };
 

@@ -44,3 +44,19 @@ Four guards were weakened in the model, and TLC reported a broken rule each time
 ## Three levels of resolution
 
 The same evening the charts were split into levels of resolution, each from its own view module over the unchanged model. One chart with every edit drew 56 arrows at low and 63 at high, 20 of them withdrawals from the adopted states to up to four targets. So level 3 is two charts: 3a draws every command without edits, 3b merges everything before the adoption into one state, so that each withdrawal is one arrow. The 3b charts draw from 140 817 model states at low and 1 121 045 at high; the command draws no chart above its `CHART_STATES` (500 as shipped, 5 000 in the pilot), so `docs/model/build.sh` asks for at least 2 000 000.
+
+## Two simplifications removed (2026-11-28)
+
+The model compared an adopted number with the registration its newest run was started under, and it could adopt only the newest run. labkit compares a confirmatory protocol with the registration its first measurement recorded, and `labkit-adopt AREA RUN_ID` can adopt any completed run. A second opinion on the reading of the tables proposed both corrections, the anchor first; the author approved them on 2026-11-28.
+
+The model now keeps a record per run (start state, status, analysis audit) and a record of the first measurement, and takes the protocol type as a constant. With one run the state counts are those of before (743 at low, 4 649 at high). With two runs they grew about fivefold: 15 178 117 states at low and 136 041 121 at high for the confirmatory configs, 15 413 405 and 136 996 841 for the exploratory ones; a high config took about 13 minutes on 8 workers. All 14 rules hold on all four.
+
+Each guard was weakened back to the newest run on the low configs, and TLC reported a broken rule each time:
+
+| Guard weakened back                                      | Confirmatory                                 | Exploratory                     |
+|----------------------------------------------------------|----------------------------------------------|---------------------------------|
+| the registration compared with the run's own text        | `CommittedNumberUnderItsRegistration` breaks | holds — the comparison it makes |
+| finalize's code comparison with the newest run's code    | `CommittedNumberFromCodeAsRun` breaks        | the same                        |
+| the chain's analysis station with the newest run's audit | `CommittedNumberAudited` breaks              | the same                        |
+
+The second row also shows that adopting an older run is reachable in the model.

@@ -2,7 +2,9 @@
 // cost without edits; one region for the work in the tree, one for what the
 // last commit holds. Changes after the adoption are level 3b.
 
-import { type V, auditCurrent } from "./view-common.ts";
+import {
+  type V, adoptedRun, answering, auditCurrent, auditOf, newest, regChanged, reviewOpen,
+} from "./view-common.ts";
 
 // The states and labels for a changed code, input or registration are reached
 // only on a config with edits (LANE-1run-1edit, LANE-2runs); the 3a charts draw
@@ -19,27 +21,29 @@ const before = (v: V): string => {
 
 const work = (v: V): string => {
   if (v.runs === 0) return before(v);
-  if (v.run === "running")
-    return v.runAt.kind === "probe" ? "Probe in progress" : "Measurement in progress";
-  if (v.run === "crashed") return "Newest run crashed";
+  const n = newest(v);
+  if (n.status === "running")
+    return n.kind === "probe" ? "Probe in progress" : "Measurement in progress";
+  if (n.status === "crashed" && v.adopted === 0) return "Newest run crashed";
   if (v.adopted !== 0) {
-    if (v.runAt.code !== v.code) return "Adopted, code changed since the run";
-    if (v.runAt.data !== v.data) return "Adopted, input changed since the run";
-    if (v.runAt.reg !== v.regVer) return "Adopted, registration changed";
+    const r = adoptedRun(v);
+    if (r.code !== v.code) return "Adopted, code changed since the run";
+    if (r.data !== v.data) return "Adopted, input changed since the run";
+    if (regChanged(v)) return "Adopted, registration changed";
     return v.reportReviewed ? "Adopted, report reviewed" : "Adopted, report review owed";
   }
-  if (v.runAt.kind === "probe") return "Probe completed";
-  if (!auditCurrent(v) || v.audit === "none") return "Measured, not audited";
-  if (v.audit === "findings") return "Audit findings undecided";
-  if (v.reviewOwed && !v.reviewed) return "Decision review owed";
+  if (v.rec[answering(v)].kind === "probe") return "Probe completed";
+  if (!auditCurrent(v)) return "Measured, not audited";
+  if (auditOf(v)!.state === "findings") return "Audit findings undecided";
+  if (reviewOpen(v)) return "Decision review owed";
   return "Ready to adopt";
 };
 
 const commit = (c: V): string => {
   if (c.runs === 0) return c.reg === "written" ? "Commit: registration" : "Commit: nothing registered";
   if (c.adopted !== 0) {
-    if (c.runAt.code !== c.code) return "Commit: number on changed code";
-    if (c.runAt.data !== c.data) return "Commit: number on changed input";
+    if (adoptedRun(c).code !== c.code) return "Commit: number on changed code";
+    if (adoptedRun(c).data !== c.data) return "Commit: number on changed input";
     return "Commit: adopted number, reviewed";
   }
   if (c.report === "progress") return "Commit: progress account";
@@ -74,7 +78,7 @@ const LABELS: { [action: string]: string } = {
 // TLC names both starts by their shared operator StartAs; the run's kind tells them apart
 export const step = (action: string, _from: V, to: V) =>
   action === "StartAs"
-    ? to.runAt.kind === "probe" ? LABELS.StartProbe : LABELS.StartMeasurement
+    ? newest(to).kind === "probe" ? LABELS.StartProbe : LABELS.StartMeasurement
     : LABELS[action] ?? action;
 
 export const title = "One labkit area: every command, gate and commit";
