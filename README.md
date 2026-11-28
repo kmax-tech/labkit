@@ -170,6 +170,7 @@ scope-sha AREA                     # code stamp used by an audit
 preflight AREA [--protocol FILE]   # readiness before freezing (--protocol: required once the area holds several)
 finalize AREA [--protocol FILE]    # checks after the run
 labkit-audit AREA --mode preflight|analysis|clarity [--protocol FILE] [--model ALIAS] [--timeout SECONDS] [--out FILE] # the one audit call, bounded by --timeout; --out also writes the report there
+labkit-audit AREA --mode analysis --run RUN_ID             # before an adoption: audit this completed run of the protocol, not the newest — the run to adopt next
 labkit-audit AREA --decide N STATUS --why REASON [--not-assessable IDS] [--record FILE] # store your decision on a finding (fixed, limitation, false-positive)
 labkit-audit AREA --findings [--record FILE]               # show what there is to decide, no audit
 labkit-audit AREA --review [--record FILE] [--again]       # a second auditor on the `stands` decisions, a BLOCKER decided `false-positive`, a BLOCKER on the Conclusion decided `fixed`, and a finding closed after a review did not uphold it: does the reported claim stand within each limit? (--again: one more draw on a judged state — its verdicts count, it lifts no hold; the exit is the state's, as without --again: 1 while a BLOCKER's decision is not upheld and holds the number, 0 otherwise — a WARNING's not-upheld decision is printed and warned, not held)
