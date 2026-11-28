@@ -14,18 +14,22 @@
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS Lane, Type, MaxRuns, MaxEdits
+CONSTANTS Lane, Type, MaxRuns, MaxEdits, Edits
 
 ASSUME Lane \in {"low", "high"}
 ASSUME Type \in {"confirmatory", "exploratory"}
+\* the kinds of change a config draws, each up to MaxEdits times
+ASSUME Edits \subseteq {"registration", "code", "outside data", "area data", "claim"}
 
 Runs == 1..MaxRuns
 
 VARIABLES
     reg,            \* "open" | "written": the registration fields
     regVer,         \* version of the registration text
-    preflight,      \* "none" | "findings" | "decided": the preflight audit (high)
+    preflight,      \* "none" | "findings" | "decided": the newest preflight record (high)
+    preAt,          \* the code and registration the newest preflight record saw
     frozen,         \* the protocol's `frozen = true` (high)
+    named,          \* the code and registration the record the head names saw (`preflight_audit`)
     code,           \* version of the measurement code (area scripts, lib/ helpers)
     data,           \* version of a data input outside the area, not in a promise's scope
     areaData,       \* version of a data input inside the area (data/prepared/)
@@ -34,36 +38,52 @@ VARIABLES
     first,          \* what the first measurement was started under
     aud,            \* aud[i]: the newest analysis audit record bound to run i
     adopted,        \* 0, or the run the protocol declares as its result
+    claim,          \* version of the Conclusion, the claim the author makes of the result
     report,         \* "none" | "progress" | "result" | "handover": the registered report
-    reportReviewed, \* the report review of its final text named no claim
+    reportReviewed, \* a report review of exactly this state named no claim
+    reviewSaw,      \* what that review read of the result (Reported), else NoReview
     cm              \* the last commit: a snapshot of the above
 
-work == <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec, first,
-          aud, adopted, report, reportReviewed>>
+work == <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData, runs,
+          rec, first, aud, adopted, claim, report, reportReviewed, reviewSaw>>
 vars == <<work, cm>>
 
-Snap == [reg |-> reg, regVer |-> regVer, preflight |-> preflight,
-         frozen |-> frozen, code |-> code, data |-> data, areaData |-> areaData,
-         runs |-> runs, rec |-> rec, first |-> first, aud |-> aud,
-         adopted |-> adopted, report |-> report, reportReviewed |-> reportReviewed]
+Snap == [reg |-> reg, regVer |-> regVer, preflight |-> preflight, preAt |-> preAt,
+         frozen |-> frozen, named |-> named, code |-> code, data |-> data,
+         areaData |-> areaData, runs |-> runs, rec |-> rec, first |-> first, aud |-> aud,
+         adopted |-> adopted, claim |-> claim, report |-> report,
+         reportReviewed |-> reportReviewed, reviewSaw |-> reviewSaw]
 
 \* status: "none" | "running" | "completed" | "crashed"
 NoRun == [status |-> "none", kind |-> "none", code |-> 0, data |-> 0, areaData |-> 0,
-          reg |-> 0, frozen |-> FALSE, regCommitted |-> FALSE, preflightDecided |-> FALSE]
+          reg |-> 0, frozen |-> FALSE, regCommitted |-> FALSE, preflightDecided |-> FALSE,
+          preflightSaw |-> FALSE]
 
 \* answering_run.first_measurement_groups: a run that declared itself a
 \* measurement, finished or not, from its start on
 NoFirst == [set |-> FALSE, reg |-> 0, regCommitted |-> FALSE]
 
-\* state: "none" | "findings" | "decided"; bound to its run and to the code
-NoAudit == [state |-> "none", code |-> 0, reviewOwed |-> FALSE, reviewed |-> FALSE]
+\* state: "none" | "findings" | "decided"; bound to its run and to the code.
+\* reviewed: a decision review of the decision and the claim as they stand upheld it
+\* (reviews.verdicts_on_state); reviewedClaim: the claim that review judged, else 0
+NoAudit == [state |-> "none", code |-> 0, reviewOwed |-> FALSE, reviewed |-> FALSE,
+            reviewedClaim |-> 0]
+
+\* what a preflight record saw (findings.AuditedState): the code and the registration;
+\* the model's one registration version stands for the promise block too
+Nowhere == [code |-> 0, reg |-> 0]
+Here == [code |-> code, reg |-> regVer]
+
+NoReview == [adopted |-> 0, reg |-> 0, claim |-> 0, aud |-> NoAudit]
 
 Init ==
-    /\ reg = "open" /\ regVer = 0 /\ preflight = "none" /\ frozen = FALSE
+    /\ reg = "open" /\ regVer = 0 /\ preflight = "none" /\ preAt = Nowhere
+    /\ frozen = FALSE /\ named = Nowhere
     /\ code = 0 /\ data = 0 /\ areaData = 0
     /\ runs = 0 /\ rec = [i \in Runs |-> NoRun] /\ first = NoFirst
     /\ aud = [i \in Runs |-> NoAudit]
-    /\ adopted = 0 /\ report = "none" /\ reportReviewed = FALSE
+    /\ adopted = 0 /\ claim = 0 /\ report = "none" /\ reportReviewed = FALSE
+    /\ reviewSaw = NoReview
     /\ cm = Snap
 
 Newest == IF runs = 0 THEN NoRun ELSE rec[runs]
@@ -84,11 +104,15 @@ Answering ==
 RegCommitted == cm.reg = "written" /\ cm.regVer = regVer
 
 \* start_check.freeze_gate for run_kind = "measurement": an undecided
-\* preflight BLOCKER refuses first; then the lane's gaps (_freeze_findings):
-\* the committed registration at low, the freeze at high
+\* preflight BLOCKER refuses first; then the lane's gaps (_freeze_findings).
+\* Low: the registration written, and committed for the first measurement —
+\* later ones use the first one's binding (_committed_registration).
+\* High: the freeze, and the record the head names saw this code and this
+\* registration (_audit_line_findings, audit_gaps.audit_record_gap)
 MeasurementMayStart ==
     /\ preflight /= "findings"
-    /\ IF Lane = "low" THEN reg = "written" /\ RegCommitted ELSE frozen
+    /\ IF Lane = "low" THEN reg = "written" /\ (first.set \/ RegCommitted)
+       ELSE frozen /\ named = Here
 
 \* registration_station.station_registration: a confirmatory protocol is held
 \* to the registration its first measurement recorded, an exploratory one
@@ -113,7 +137,8 @@ ChainClean(D, withReport) ==
     /\ rec[D].kind = "measurement"    \* 4. full run (runs.unreportable)
     /\ aud[D].state = "decided"       \* 5. analysis: a decided record bound to this run and code
     /\ aud[D].code = code             \*    (audit_gaps.audit_coverage)
-    /\ (aud[D].reviewOwed => aud[D].reviewed) \* 7. the review a released BLOCKER owes
+    /\ (aud[D].reviewOwed => aud[D].reviewed) \* 7. the review a released BLOCKER owes,
+                                              \*    of the decision and the claim as they stand
     /\ (withReport => report = "result" /\ reportReviewed)   \* 8. report, with its review
 
 \* report_check.hold_changed_paths: the stop and the commit. It runs only for
@@ -133,58 +158,114 @@ Hold ==
     ELSE runs > 0 => report \in {"progress", "handover"}
 
 (***************************************************************************)
+(* What a review is bound to. A review counts while what it read stands.   *)
+(***************************************************************************)
+
+\* report_hold.review_gap: the fingerprint of what the report review read
+\* (report_review_inputs.review_pieces) — the report, the adopted run, the
+\* protocol's text, every run of the area in one line, every audit record with
+\* its findings and decisions. Not the code, not a data input, not a decision
+\* review. labkit's fingerprint also takes the review brief and the runs' metrics,
+\* for which the model has no variable.
+ReviewInputs ==
+    [adopted |-> adopted, report |-> report, reg |-> regVer, claim |-> claim,
+     frozen |-> frozen, named |-> named, preflight |-> preflight, preAt |-> preAt,
+     runs |-> [i \in Runs |-> rec[i].status],
+     aud |-> [i \in Runs |-> [aud[i] EXCEPT !.reviewed = FALSE, !.reviewedClaim = 0]]]
+
+\* Every command but the report review and the commit ends with this: the review stands only
+\* while its inputs do. Stricter than labkit, which counts an old review again
+\* once the state returns to the one it read.
+ReviewKept ==
+    /\ reportReviewed' = (reportReviewed /\ ReviewInputs' = ReviewInputs)
+    /\ reviewSaw' = IF reportReviewed' THEN reviewSaw ELSE NoReview
+
+\* what the report's result block states, for the rule on the reviewed report:
+\* the adopted run, the registration and the claim it is reported under, and the
+\* audit decisions on that run
+Reported(s) ==
+    [adopted |-> s.adopted, reg |-> s.regVer, claim |-> s.claim,
+     aud |-> IF s.adopted = 0 THEN NoAudit
+             ELSE [s.aud[s.adopted] EXCEPT !.reviewed = FALSE, !.reviewedClaim = 0]]
+
+(***************************************************************************)
 (* The commands.                                                           *)
 (***************************************************************************)
 
 \* protocol-fill PROTOCOL "field=..."; after a measurement it is a new version
 WriteRegistration ==
-    /\ IF runs = 0 THEN reg = "open" ELSE regVer < MaxEdits
+    /\ IF runs = 0 THEN reg = "open" ELSE "registration" \in Edits /\ regVer < MaxEdits
     /\ reg' = "written"
     /\ regVer' = IF runs > 0 THEN regVer + 1 ELSE regVer
-    /\ UNCHANGED <<preflight, frozen, code, data, areaData, runs, rec, first, aud,
-                   adopted, report, reportReviewed, cm>>
+    /\ UNCHANGED <<preflight, preAt, frozen, named, code, data, areaData, runs, rec,
+                   first, aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
-\* labkit-audit AREA --mode preflight (high): the audit before the freeze
+\* labkit-audit AREA --mode preflight (high): the audit before the freeze, and
+\* again once the code or the registration is no longer what the newest record saw
 PreflightAudit ==
-    /\ Lane = "high" /\ reg = "written" /\ ~frozen /\ preflight = "none"
-    /\ preflight' = "findings"
-    /\ UNCHANGED <<reg, regVer, frozen, code, data, areaData, runs, rec, first,
-                   aud, adopted, report, reportReviewed, cm>>
+    /\ Lane = "high" /\ reg = "written" /\ preflight /= "findings"
+    /\ preflight = "none" \/ preAt /= Here
+    /\ preflight' = "findings" /\ preAt' = Here
+    /\ UNCHANGED <<reg, regVer, frozen, named, code, data, areaData, runs, rec, first,
+                   aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
 \* labkit-audit AREA --decide N STATUS on the preflight record
 DecidePreflight ==
     /\ preflight = "findings"
     /\ preflight' = "decided"
-    /\ UNCHANGED <<reg, regVer, frozen, code, data, areaData, runs, rec, first,
-                   aud, adopted, report, reportReviewed, cm>>
+    /\ UNCHANGED <<reg, regVer, preAt, frozen, named, code, data, areaData, runs, rec,
+                   first, aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
-\* protocol-fill PROTOCOL --freeze RECORD: preflight clean, its audit decided
+\* protocol-fill PROTOCOL --freeze RECORD (audit_gaps.freeze_refusals): the fields
+\* written, the record decided and covering this code and registration. It names
+\* the record in the head; on a frozen protocol it names a newer one
 Freeze ==
-    /\ Lane = "high" /\ reg = "written" /\ preflight = "decided" /\ ~frozen
-    /\ frozen' = TRUE
-    /\ UNCHANGED <<reg, regVer, preflight, code, data, areaData, runs, rec, first,
-                   aud, adopted, report, reportReviewed, cm>>
+    /\ Lane = "high" /\ reg = "written" /\ preflight = "decided" /\ preAt = Here
+    /\ ~frozen \/ named /= preAt
+    /\ frozen' = TRUE /\ named' = preAt
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, code, data, areaData, runs, rec,
+                   first, aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
 \* an edit of an area script or of a lib/ helper it imports
 EditCode ==
-    /\ code < MaxEdits
+    /\ "code" \in Edits /\ code < MaxEdits
     /\ code' = code + 1
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, data, areaData, runs, rec,
-                   first, aud, adopted, report, reportReviewed, cm>>
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, data, areaData, runs,
+                   rec, first, aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
 \* a data file outside the area that the run reads, not declared in scope
 EditOutsideData ==
-    /\ data < MaxEdits
+    /\ "outside data" \in Edits /\ data < MaxEdits
     /\ data' = data + 1
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, areaData, runs, rec,
-                   first, aud, adopted, report, reportReviewed, cm>>
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, areaData, runs,
+                   rec, first, aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
 \* a data file inside the area that the run reads (write-protected, lifted on purpose)
 EditAreaData ==
-    /\ areaData < MaxEdits
+    /\ "area data" \in Edits /\ areaData < MaxEdits
     /\ areaData' = areaData + 1
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, runs, rec, first,
-                   aud, adopted, report, reportReviewed, cm>>
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, runs, rec,
+                   first, aud, adopted, claim, report, cm>>
+    /\ ReviewKept
+
+\* protocol-fill PROTOCOL "Conclusion=...": another claim. A decision review judged
+\* the claim as it stood (reviews.claim_digest). Drawn only where a review stands:
+\* a claim is only ever compared with the one a review judged, so a change
+\* before any review reaches no other state and would only use up MaxEdits
+EditClaim ==
+    /\ "claim" \in Edits /\ claim < MaxEdits
+    /\ reportReviewed \/ \E i \in Runs : aud[i].reviewed
+    /\ claim' = claim + 1
+    /\ aud' = [i \in Runs |-> [aud[i] EXCEPT !.reviewed = FALSE, !.reviewedClaim = 0]]
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, adopted, report, cm>>
+    /\ ReviewKept
 
 StartAs(kind) ==
     /\ Newest.status /= "running"
@@ -193,30 +274,35 @@ StartAs(kind) ==
     /\ rec' = [rec EXCEPT ![runs + 1] =
                  [status |-> "running", kind |-> kind, code |-> code, data |-> data,
                   areaData |-> areaData, reg |-> regVer, frozen |-> frozen,
-                  regCommitted |-> RegCommitted, preflightDecided |-> preflight = "decided"]]
+                  regCommitted |-> RegCommitted, preflightDecided |-> preflight = "decided",
+                  preflightSaw |-> frozen /\ named = Here]]
     /\ first' = IF kind = "measurement" /\ ~first.set
                 THEN [set |-> TRUE, reg |-> regVer, regCommitted |-> RegCommitted]
                 ELSE first
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, aud,
-                   adopted, report, reportReviewed, cm>>
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
 \* the measuring script with run_kind = "measurement"; runlog's start check
 StartMeasurement == MeasurementMayStart /\ StartAs("measurement")
 
-\* the same script with run_kind = "probe": no freeze, no registration owed
-StartProbe == StartAs("probe")
+\* the same script with run_kind = "probe": no freeze, no registration owed.
+\* Low repeat cost has no separate probe stage and refuses it (start_check)
+StartProbe == Lane = "high" /\ StartAs("probe")
 
 RunCompletes ==
     /\ Newest.status = "running"
     /\ rec' = [rec EXCEPT ![runs].status = "completed"]
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs,
-                   first, aud, adopted, report, reportReviewed, cm>>
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, first, aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
 RunCrashes ==
     /\ Newest.status = "running"
     /\ rec' = [rec EXCEPT ![runs].status = "crashed"]
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs,
-                   first, aud, adopted, report, reportReviewed, cm>>
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, first, aud, adopted, claim, report, cm>>
+    /\ ReviewKept
 
 \* labkit-audit AREA --mode analysis audits the answering run (it takes no run);
 \* earlier undecided findings first
@@ -224,26 +310,30 @@ AnalysisAudit ==
     /\ Answering /= 0
     /\ \A i \in Runs : aud[i].state /= "findings"
     /\ aud' = [aud EXCEPT ![Answering] =
-                 [state |-> "findings", code |-> code, reviewOwed |-> FALSE, reviewed |-> FALSE]]
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec,
-                   first, adopted, report, reportReviewed, cm>>
+                 [state |-> "findings", code |-> code, reviewOwed |-> FALSE,
+                  reviewed |-> FALSE, reviewedClaim |-> 0]]
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, adopted, claim, report, cm>>
+    /\ ReviewKept
 
 \* labkit-audit AREA --decide N STATUS; a released BLOCKER owes a review
 Decide ==
     \E i \in Runs, owed \in BOOLEAN :
         /\ aud[i].state = "findings"
         /\ aud' = [aud EXCEPT ![i] = [@ EXCEPT !.state = "decided", !.reviewOwed = owed,
-                                              !.reviewed = FALSE]]
-        /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec,
-                       first, adopted, report, reportReviewed, cm>>
+                                              !.reviewed = FALSE, !.reviewedClaim = 0]]
+        /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data,
+                       areaData, runs, rec, first, adopted, claim, report, cm>>
+        /\ ReviewKept
 
-\* labkit-audit AREA --review
+\* labkit-audit AREA --review: the decision under the claim as it stands
 DecisionReview ==
     \E i \in Runs :
         /\ aud[i].reviewOwed /\ ~aud[i].reviewed
-        /\ aud' = [aud EXCEPT ![i].reviewed = TRUE]
-        /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec,
-                       first, adopted, report, reportReviewed, cm>>
+        /\ aud' = [aud EXCEPT ![i] = [@ EXCEPT !.reviewed = TRUE, !.reviewedClaim = claim]]
+        /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data,
+                       areaData, runs, rec, first, adopted, claim, report, cm>>
+        /\ ReviewKept
 
 \* labkit-adopt AREA [RUN_ID]: any completed run of the area; step 1 keeps the
 \* proposal only when report-check passes on it without the report station;
@@ -254,37 +344,41 @@ Adopt ==
         /\ ChainClean(D, FALSE)
         /\ adopted' = D
         /\ report' = "result"
-        /\ reportReviewed' = FALSE
-        /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec,
-                       first, aud, cm>>
+        /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data,
+                       areaData, runs, rec, first, aud, claim, cm>>
+        /\ ReviewKept
 
-\* labkit-audit AREA --report-review REPORT
+\* labkit-audit AREA --report-review REPORT: a review of exactly this state
 ReportReview ==
     /\ report = "result" /\ ~reportReviewed
     /\ reportReviewed' = TRUE
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec,
-                   first, aud, adopted, report, cm>>
+    /\ reviewSaw' = Reported(Snap)
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, adopted, claim, report, cm>>
 
 \* protocol-fill PROTOCOL --discuss RUN --into REPORT: the progress account
 ProgressAccount ==
     /\ runs > 0 /\ adopted = 0 /\ report /= "progress"
-    /\ report' = "progress" /\ reportReviewed' = FALSE
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec,
-                   first, aud, adopted, cm>>
+    /\ report' = "progress"
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, adopted, claim, cm>>
+    /\ ReviewKept
 
 \* protocol-fill PROTOCOL --withdraw --into REPORT
 Withdraw ==
     /\ adopted /= 0
-    /\ adopted' = 0 /\ report' = "none" /\ reportReviewed' = FALSE
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec,
-                   first, aud, cm>>
+    /\ adopted' = 0 /\ report' = "none"
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, claim, cm>>
+    /\ ReviewKept
 
 \* protocol-fill PROTOCOL --handover --into REPORT
 Handover ==
     /\ runs > 0 /\ adopted = 0 /\ report /= "handover"
-    /\ report' = "handover" /\ reportReviewed' = FALSE
-    /\ UNCHANGED <<reg, regVer, preflight, frozen, code, data, areaData, runs, rec,
-                   first, aud, adopted, cm>>
+    /\ report' = "handover"
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, adopted, claim, cm>>
+    /\ ReviewKept
 
 \* git commit of every change; the pre-commit hook holds
 Commit ==
@@ -295,7 +389,7 @@ Commit ==
 
 Next ==
     \/ WriteRegistration \/ PreflightAudit \/ DecidePreflight \/ Freeze
-    \/ EditCode \/ EditOutsideData \/ EditAreaData
+    \/ EditCode \/ EditOutsideData \/ EditAreaData \/ EditClaim
     \/ StartMeasurement \/ StartProbe \/ RunCompletes \/ RunCrashes
     \/ AnalysisAudit \/ Decide \/ DecisionReview
     \/ Adopt \/ ReportReview \/ ProgressAccount \/ Withdraw \/ Handover
@@ -347,9 +441,12 @@ CommittedNumberOnCommittedRegistration ==
     (Lane = "low" /\ A /= 0) => cm.first.regCommitted
 
 \* workflow.md step 2: "At `high`, additionally pass preflight, decide its audit,
-\* set the matching freeze evidence and freeze the protocol."
+\* set the matching freeze evidence and freeze the protocol." chain.md, the
+\* freeze: the record the head names "saw the code, the promise block and the
+\* registration as they are now", when the run started.
 CommittedNumberMeasuredFrozen ==
-    (Lane = "high" /\ A /= 0) => cm.frozen /\ AR.frozen /\ AR.preflightDecided
+    (Lane = "high" /\ A /= 0) =>
+        cm.frozen /\ AR.frozen /\ AR.preflightDecided /\ AR.preflightSaw
 
 \* workflow.md step 5: "Both repeat costs require analysis review before release."
 CommittedNumberAudited ==
@@ -357,8 +454,11 @@ CommittedNumberAudited ==
 
 \* workflow.md step 6: a decision that releases a BLOCKER owes the decision review;
 \* done when "required decisions are upheld". The model has only "reviewed".
+\* Repair path, "Conclusion alone": "Required decision and report reviews still
+\* apply" — the review judged the claim the commit holds.
 CommittedReleasedBlockerReviewed ==
-    A /= 0 /\ cm.aud[A].reviewOwed => cm.aud[A].reviewed
+    A /= 0 /\ cm.aud[A].reviewOwed =>
+        cm.aud[A].reviewed /\ cm.aud[A].reviewedClaim = cm.claim
 
 \* workflow.md step 7: labkit-adopt "writes the registered report block"; the
 \* report's result block comes only from an adoption (LAB-104 A number leaves the
@@ -366,9 +466,12 @@ CommittedReleasedBlockerReviewed ==
 CommittedReportNumberAdopted ==
     cm.report = "result" => A /= 0
 
-\* workflow.md step 8: a registered report "still owes review of its final text"
+\* workflow.md step 8: a registered report "still owes review of its final text":
+\* the review read the result the commit reports. Every field of Reported is an
+\* input of ReviewInputs, so the rule holds as long as every command that changes
+\* one ends with ReviewKept; it breaks when a command or an input is left out.
 CommittedResultReportReviewed ==
-    cm.report = "result" => cm.reportReviewed
+    cm.report = "result" => cm.reportReviewed /\ cm.reviewSaw = Reported(cm)
 
 \* workflow.md step 8: "A missing registered report after measurement holds the stop."
 \* The model states it after any run, a probe included.

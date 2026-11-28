@@ -1,7 +1,7 @@
 # AreaLifecycle
 
-TLC reached 743 states and 2524 steps. The chart draws 6 states and 8 arrows.
-The chart does not draw 2066 steps that stay in one chart state.
+TLC reached 332 states and 1180 steps. The chart draws 6 states and 9 arrows.
+The chart does not draw 647 steps that stay in one chart state.
 The view hides 60 steps, so the chart does not draw them.
 
 ## Rules that hold

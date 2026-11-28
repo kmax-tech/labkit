@@ -34,6 +34,7 @@ const LABELS: { [action: string]: string } = {
   EditOutsideData: "you change a data file outside the area",
   EditAreaData: "you change a data file in the area",
   WriteRegistration: "protocol-fill writes the registration",
+  EditClaim: "you rewrite the Conclusion",
   Commit: "git commit (hook passes)",
 };
 

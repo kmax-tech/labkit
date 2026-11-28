@@ -11,7 +11,6 @@ stateDiagram-v2
       s3: Adopted, outside input changed
       s4: Adopted, report reviewed
       s5: Adopted, registration changed
-      s6: Adopted, area input changed
       [*] --> s0
       s0 --> s1: labkit-adopt
       s1 --> s0: protocol-fill --withdraw
@@ -19,29 +18,24 @@ stateDiagram-v2
       s1 --> s3: you change a data file outside the area
       s1 --> s4: labkit-audit --report-review
       s1 --> s5: protocol-fill writes the registration
-      s1 --> s6: you change a data file in the area
       s2 --> s0: protocol-fill --withdraw
       s3 --> s0: protocol-fill --withdraw
       s3 --> s2: you change the code
       s4 --> s0: protocol-fill --withdraw
+      s4 --> s1: AnalysisAudit or Decide
+      s4 --> s5: protocol-fill writes the registration
       s4 --> s2: you change the code
       s4 --> s3: you change a data file outside the area
-      s4 --> s5: protocol-fill writes the registration
-      s4 --> s6: you change a data file in the area
       s5 --> s0: protocol-fill --withdraw
       s5 --> s2: you change the code
       s5 --> s3: you change a data file outside the area
-      s5 --> s6: you change a data file in the area
-      s6 --> s0: protocol-fill --withdraw
-      s6 --> s2: you change the code
-      s6 --> s3: you change a data file outside the area
     }
     --
     state "Last commit" as r1 {
-      s7: Commit: no adopted number
-      s8: Commit: adopted number, reviewed
-      [*] --> s7
-      s7 --> s8: git commit (hook passes) [when Adopted, report reviewed]
-      s8 --> s7: git commit (hook passes) [when Not adopted]
+      s6: Commit: no adopted number
+      s7: Commit: adopted number, reviewed
+      [*] --> s6
+      s6 --> s7: git commit (hook passes) [when Adopted, report reviewed]
+      s7 --> s6: git commit (hook passes) [when Not adopted]
     }
   }

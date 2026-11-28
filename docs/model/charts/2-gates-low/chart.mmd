@@ -13,7 +13,7 @@ stateDiagram-v2
       s5: Adopted
       s6: Adopted, report reviewed
       [*] --> s0
-      s0 --> s1: protocol-fill writes the registration [when Commit: nothing]
+      s0 --> s1: protocol-fill writes the registration
       s1 --> s2: you start a measurement [when Commit: registration]
       s2 --> s3: the run completes
       s2 --> s1: the run crashes
@@ -23,6 +23,7 @@ stateDiagram-v2
       s5 --> s4: protocol-fill --withdraw
       s5 --> s6: labkit-audit --report-review
       s6 --> s4: protocol-fill --withdraw
+      s6 --> s5: labkit-audit --mode analysis or labkit-audit --decide / --review
     }
     --
     state "Last commit" as r1 {
@@ -32,7 +33,6 @@ stateDiagram-v2
       s10: Commit: adopted number
       [*] --> s7
       s7 --> s8: git commit (hook passes) [when Registered]
-      s7 --> s9: git commit (hook passes)
       s8 --> s9: git commit (hook passes) [unless Adopted or Adopted, report reviewed]
       s8 --> s10: git commit (hook passes) [when Adopted, report reviewed]
       s9 --> s10: git commit (hook passes) [when Adopted, report reviewed]

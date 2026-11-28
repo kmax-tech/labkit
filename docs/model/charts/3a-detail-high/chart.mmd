@@ -46,6 +46,7 @@ stateDiagram-v2
       s13 --> s14: labkit-audit --report-review
       s13 --> s10: protocol-fill --withdraw
       s14 --> s11: protocol-fill --withdraw
+      s14 --> s13: labkit-audit --mode analysis or labkit-audit --decide
       s13 --> s12: protocol-fill --withdraw
       s14 --> s10: protocol-fill --withdraw
       s14 --> s12: protocol-fill --withdraw

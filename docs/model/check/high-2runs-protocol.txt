@@ -1,0 +1,3 @@
+high-2runs-protocol.cfg: every INVARIANT of the config holds.
+797508246 states generated, 161934733 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 40.
