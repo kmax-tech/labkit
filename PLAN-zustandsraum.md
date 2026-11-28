@@ -1,6 +1,6 @@
 # Plan: Der Zustandsraum des Modells wird kleiner, ohne dass es weniger findet
 
-**Stand:** 2026-11-28 · Schritt 1 von 6 · wartet auf den Autor: Abo für die Subagenten ok, oder erst wechseln?
+**Stand:** 2026-11-28 · Schritt 2 von 6 · Mess-Subagent läuft (Bericht: `/private/tmp/claude-501/-Users-max-projects-labkit/435d0822-6bb5-411c-939d-d00867cfe0ac/scratchpad/size-measure/report.md:1`)
 
 **Ziel.** Der Bau des Zustandsmodells (`docs/model/build.sh`) braucht weniger Zeit und Platte. Heute läuft `high-2runs-protocol` mit über 230 Mio. Zuständen und belegt dabei mehr als 11 GB; alle fünf Änderungsarten zusammen bei hohen Wiederholkosten liefen gar nicht durch (24 GB Platte voll).
 
@@ -11,7 +11,7 @@
 ## Schritte
 
 1. → Grundlage: dieser Branch zweigt von `model-align` ab, bevor dessen Modelländerung (`AnalysisAudit` mit `--run`) committet ist. Nach den Commits dort auf `model-align` rebasen; erst dann wird am Modell gearbeitet.
-2. ○ Messen (ein Subagent, nur lesend, in einer Kopie im Scratchpad): an `low-1run`, `low-1run-1edit` und `high-1run` die erreichbaren Zustände auf je eine Variable projizieren (TLC `-dump` oder eine VIEW je Variable) und zählen, welche Variable den Raum vervielfacht; dazu den Anteil des Commit-Schnappschusses `cm`.
+2. → Messen (ein Subagent, nur lesend, in einer Kopie im Scratchpad): an `low-1run`, `low-1run-1edit` und `high-1run` die erreichbaren Zustände auf je eine Variable projizieren (TLC `-dump` oder eine VIEW je Variable) und zählen, welche Variable den Raum vervielfacht; dazu den Anteil des Commit-Schnappschusses `cm`.
 3. ○ Verkürzen (je Hebel ein Subagent in eigenem Worktree, nach dem Messergebnis ausgewählt; Kandidaten: `cm` auf das kürzen, was die Regeln am Commit lesen; Versionszähler auf „gleich / geändert“; Prüfung je Regel mit den Aktionen, die sie berühren). Jeder: Änderung, alle Regeln an den kleinen Konfigurationen, die drei Mutanten aus der README plus eine eigene, Zustandszahlen vorher/nachher.
 4. ○ Auswahl und Zusammenführung durch die Hauptsitzung; unabhängiges Gegenlesen des Modell-Diffs.
 5. ○ `build.sh` einmal allein auf dem Endstand; README („The full check and its limits“, Zahlen) nachziehen.
@@ -21,7 +21,7 @@
 
 - Eigener Worktree mit Subagenten (Autor, 2026-11-28).
 - Erst messen, dann kürzen; jede Verkürzung nur mit einer Mutante, die TLC danach noch findet (Hauptsitzung, 2026-11-28).
-- Offen, beim Autor: Abo für die Subagenten-Welle.
+- Abo reicht für die Welle (Autor, 2026-11-28).
 
 ## Geprüft und nicht geprüft
 
