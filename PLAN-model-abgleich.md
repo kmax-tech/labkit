@@ -1,6 +1,6 @@
 # Plan: Das Zustandsmodell in `docs/model/` mit den bestehenden Verträgen und dem Code abgleichen
 
-**Stand:** 2026-11-28 · Schritt 7 von 7 · wartet auf den Autor: Merge von `model-align` und die offenen Fragen
+**Stand:** 2026-11-28 · Schritt 7 von 7 · fertig; Folgeauftrag in `PLAN-audit-lauf.md`, Merge von `model-align` beim Autor
 
 **Ziel.** Das Modell soll an jedem Gate dieselbe Frage stellen wie labkit. Erst dann lässt sich mit ihm untersuchen, welche Gate-Logik einfacher werden könnte. Anlass: Eine Variantenprüfung am 2026-11-28 (je eine Bedingung entfernt, TLC auf alle Regeln) zeigte fünf Stellen, an denen Modell und Code auseinandergehen.
 
