@@ -1,3 +1,3 @@
 high-2runs-exploratory-protocol.cfg: every INVARIANT of the config holds.
-799604774 states generated, 162396749 distinct states found, 0 states left on queue.
-The depth of the complete state graph search is 40.
+2113294349 states generated, 342396441 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 39.

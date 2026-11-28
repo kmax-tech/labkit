@@ -304,17 +304,20 @@ RunCrashes ==
                    runs, first, aud, adopted, claim, report, cm>>
     /\ ReviewKept
 
-\* labkit-audit AREA --mode analysis audits the answering run (it takes no run);
-\* earlier undecided findings first
+\* labkit-audit AREA --mode analysis [--run RUN_ID]: the answering run, or
+\* before an adoption any completed run given with --run
+\* (audit_binding.audited_run); earlier undecided findings first
 AnalysisAudit ==
-    /\ Answering /= 0
-    /\ \A i \in Runs : aud[i].state /= "findings"
-    /\ aud' = [aud EXCEPT ![Answering] =
-                 [state |-> "findings", code |-> code, reviewOwed |-> FALSE,
-                  reviewed |-> FALSE, reviewedClaim |-> 0]]
-    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, adopted, claim, report, cm>>
-    /\ ReviewKept
+    \E D \in 1..runs :
+        /\ \/ D = Answering
+           \/ adopted = 0 /\ rec[D].status = "completed"
+        /\ \A i \in Runs : aud[i].state /= "findings"
+        /\ aud' = [aud EXCEPT ![D] =
+                     [state |-> "findings", code |-> code, reviewOwed |-> FALSE,
+                      reviewed |-> FALSE, reviewedClaim |-> 0]]
+        /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data,
+                       areaData, runs, rec, first, adopted, claim, report, cm>>
+        /\ ReviewKept
 
 \* labkit-audit AREA --decide N STATUS; a released BLOCKER owes a review
 Decide ==

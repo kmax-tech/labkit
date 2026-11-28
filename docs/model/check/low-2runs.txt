@@ -1,3 +1,3 @@
 low-2runs.cfg: every INVARIANT of the config holds.
-44844864 states generated, 9081855 distinct states found, 0 states left on queue.
-The depth of the complete state graph search is 33.
+90736088 states generated, 15361067 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 30.
