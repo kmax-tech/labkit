@@ -1,6 +1,6 @@
 # Plan: Der Zustandsraum des Modells wird kleiner, ohne dass es weniger findet
 
-**Stand:** 2026-11-28 · Schritt 4 von 6 · alle drei Berichte da (`size-levers/{cm,snap,aud}/report.md` im Scratchpad); als Nächstes: (b) und (c) unabhängig lesen lassen, dann Wahl zwischen (a) und (b), (c) zusätzlich
+**Stand:** 2026-11-28 · Schritt 4 von 6 · als Nächstes: (b) mit dem bisherigen Modell vergleichen (unten); Varianten committet auf `model-size-cm` `d692d19b`, `model-size-snap` `271baf96`, `model-size-aud` `77ca34e4`, Skripte und Berichte in `labkit-evidence/2026-11-28-model-size/`
 
 **Ziel.** Der Bau des Zustandsmodells (`docs/model/build.sh`) braucht weniger Zeit und Platte. Heute läuft `high-2runs-protocol` mit über 230 Mio. Zuständen und belegt dabei mehr als 11 GB; alle fünf Änderungsarten zusammen bei hohen Wiederholkosten liefen gar nicht durch (24 GB Platte voll).
 
@@ -13,7 +13,12 @@
 1. ✓ Grundlage: die Modelländerung aus `model-align` (`AnalysisAudit` mit `--run`) zuerst als Kopie committet, damit die Hebel sofort starten (Autor, 2026-11-28); nach den Commits in `model-align` auf `60ef38a4` rebased, die Kopie fiel dabei weg (die Änderung ist `1a4a02af`). Die drei Hebel-Worktrees stehen noch auf der Kopie (`09d155a4`) mit gleichem Modelltext.
 2. ✓ Messen (ein Subagent, nur lesend, in einer Kopie im Scratchpad): an `low-1run`, `low-1run-1edit` und `high-1run` die erreichbaren Zustände auf je eine Variable projizieren (TLC `-dump` oder eine VIEW je Variable) und zählen, welche Variable den Raum vervielfacht; dazu den Anteil des Commit-Schnappschusses `cm`.
 3. ✓ Verkürzen (alle drei gebaut, nicht committet; Zahlen unter Geprüft) (je Hebel ein Subagent in eigenem Worktree): (a) `cm` auf die Felder kürzen, die Regeln und Wächter lesen; (b) die weitergehende Form, die Regeln am Commit auf `Snap` prüft und von `cm` nur `reg`, `regVer`, `data` und zwei Merker behält — nur wenn die Merker jeden Rückweg treu abbilden (ein Wert, der zu seinem committeten Stand zurückkehrt: `report`, `Withdraw`, `reportReviewed`); (c) `aud` nur für den Antwortlauf führen oder `reviewOwed`/`reviewed` zusammenlegen. Verworfen: Zähler auf „gleich / geändert“ und Prüfung je Regel (siehe Geprüft). Die Subagenten committen nicht; jeder zeigt Zustände vorher/nachher an fünf kleinen Konfigurationen und die 30 Mutanten aus `labkit-evidence/2026-11-28-model-alignment-replay/mutate.py` auf `low` mit einem Lauf, vorher und nachher gleich gefunden. Jeder: Änderung, alle Regeln an den kleinen Konfigurationen, die drei Mutanten aus der README plus eine eigene, Zustandszahlen vorher/nachher.
-4. ○ Auswahl und Zusammenführung durch die Hauptsitzung; unabhängiges Gegenlesen des Modell-Diffs.
+4. ○ Vergleich mit dem bisherigen Modell, zuerst (b); Mutanten sind ergänzende Belege, kein Nachweis der Gleichwertigkeit (Zweitmeinung, vom Autor weitergegeben, 2026-11-28):
+   - an den kleinen Konfigurationen die erreichbaren Zustände beider Modelle auf das projizieren, was beide haben (Arbeitsstand; der committete Stand, im verkürzten Modell aus den Merkern rekonstruiert): gleiche Mengen, oder jede Abweichung erklärt;
+   - jede umformulierte Regel einzeln: gilt sie zu denselben Zeitpunkten wie vorher, auch nach späteren Änderungen des Arbeitsstands (der alte Wortlaut gilt in jedem Zustand für `cm`, der neue am Commit);
+   - die zusätzlichen Commits von (b) („halten nichts Neues fest“) an den Zustandsmengen belegen;
+   - ein unabhängiger Leser (Subagent, der den Hebel nicht gebaut hat) bekommt Modell-Diff und Vergleich.
+   Trägt der Vergleich, (b) übernehmen; sonst (a) auf dieselbe Weise. (c) getrennt: fehlender Mutantenlauf (zwei Läufe, `{registration, code, data}`), und klären, was die Hilfsregel garantiert und warum der Wächter `Readable` keinen zulässigen Ablauf ausschließt.
 5. ○ `build.sh` einmal allein auf dem Endstand; README („The full check and its limits“, Zahlen) nachziehen.
 6. ○ Commits je Schritt; offene Punkte in die TODO, Plan per `git rm`.
 
