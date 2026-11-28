@@ -7,7 +7,7 @@
 (* Each action is a command the author runs. Its guard is what the command *)
 (* checks, read from the gate's stations (docs/gate-stations.md) and code. *)
 (* The INVARIANTs are the workflow's promises (docs/workflow.md), stated   *)
-(* on the last commit where the commit hook is what promises them.         *)
+(* on every state a commit takes where the commit hook promises them.      *)
 (*                                                                         *)
 (* A model, not the code: a broken rule here is a path to replay against   *)
 (* the real commands before it counts as a finding.                        *)
@@ -42,17 +42,44 @@ VARIABLES
     report,         \* "none" | "progress" | "result" | "handover": the registered report
     reportReviewed, \* a report review of exactly this state named no claim
     reviewSaw,      \* what that review read of the result (Reported), else NoReview
-    cm              \* the last commit: a snapshot of the above
+    cm,             \* the last commit, as far as a guard reads it (see Rest)
+    commit          \* the whole last commit, a snapshot of the above; no step reads it
 
 work == <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData, runs,
           rec, first, aud, adopted, claim, report, reportReviewed, reviewSaw>>
-vars == <<work, cm>>
+vars == <<work, cm, commit>>
+\* what the full check counts (VIEW): `commit` follows the steps and is read by
+\* none, so states that differ only in it have the same future
+checked == <<work, cm>>
 
 Snap == [reg |-> reg, regVer |-> regVer, preflight |-> preflight, preAt |-> preAt,
          frozen |-> frozen, named |-> named, code |-> code, data |-> data,
          areaData |-> areaData, runs |-> runs, rec |-> rec, first |-> first, aud |-> aud,
          adopted |-> adopted, claim |-> claim, report |-> report,
          reportReviewed |-> reportReviewed, reviewSaw |-> reviewSaw]
+
+\* every variable but the outside data input, which AreaTouched reads apart
+Rest == <<reg, regVer, preflight, preAt, frozen, named, code, areaData, runs, rec,
+          first, aud, adopted, claim, report, reportReviewed, reviewSaw>>
+
+\* cm holds of the last commit only what a guard reads of it; the promises are
+\* stated on each state the hook lets through, before Commit takes it (the end
+\* of this module), so no guard or promise needs `commit`. The charts show it,
+\* and the comparison at the end checks the flags against it.
+\*   regHeld      the registration as it stands is the one in the commit; reg
+\*                only goes open -> written, so it holds until regVer changes
+\*   changed      a variable of Rest changed since the commit
+\*   dataChanged  the outside data input changed since the commit
+\* A value that returns to the committed one (Withdraw sets adopted back to 0,
+\* the report goes progress -> handover -> progress, a review flag flips back)
+\* leaves `changed` set: the state counts as differing though it equals the
+\* commit. That adds only commits that record the last commit again, and
+\* refuses none (NoCommitRefused at the end): refused would be a commit of the
+\* outside data alone, nothing adopted, while the hook fails (runs > 0 and no
+\* progress or handover report). Then the last commit that changed more than the
+\* outside data had the same runs and report and failed the hook too, and before
+\* it there are only commits of the outside data, back to Init with runs = 0.
+\* The data input never returns (EditOutsideData counts up).
 
 \* status: "none" | "running" | "completed" | "crashed"
 NoRun == [status |-> "none", kind |-> "none", code |-> 0, data |-> 0, areaData |-> 0,
@@ -84,7 +111,8 @@ Init ==
     /\ aud = [i \in Runs |-> NoAudit]
     /\ adopted = 0 /\ claim = 0 /\ report = "none" /\ reportReviewed = FALSE
     /\ reviewSaw = NoReview
-    /\ cm = Snap
+    /\ cm = [regHeld |-> FALSE, changed |-> FALSE, dataChanged |-> FALSE]
+    /\ commit = Snap
 
 Newest == IF runs = 0 THEN NoRun ELSE rec[runs]
 
@@ -101,7 +129,7 @@ Answering ==
 (***************************************************************************)
 
 \* the registration as the last commit holds it (start_check._committed_registration)
-RegCommitted == cm.reg = "written" /\ cm.regVer = regVer
+RegCommitted == cm.regHeld
 
 \* start_check.freeze_gate for run_kind = "measurement": an undecided
 \* preflight BLOCKER refuses first; then the lane's gaps (_freeze_findings).
@@ -147,15 +175,27 @@ ChainClean(D, withReport) ==
 \* recorded (adopted_inputs), lib/ or src/ modules the code imports, and a
 \* report that registers or cites the protocol.
 AreaTouched ==
-    \/ [cm EXCEPT !.data = data] /= Snap
-    \/ adopted /= 0 /\ data /= cm.data
+    \/ cm.changed
+    \/ adopted /= 0 /\ cm.dataChanged
+
+\* the working state differs from the last commit (see Rest)
+Differs == cm.changed \/ cm.dataChanged
+
+\* every command but Commit ends with this: what it leaves of the last commit
+CommitKept ==
+    cm' = [regHeld     |-> cm.regHeld /\ regVer' = regVer,
+           changed     |-> cm.changed \/ Rest' /= Rest,
+           dataChanged |-> cm.dataChanged \/ data' /= data]
+    /\ UNCHANGED commit
 
 \* hold_declared_result: a declared result is held to the whole chain; an
 \* undeclared protocol only to its registered report (hold_registered_report)
-Hold ==
-    IF ~AreaTouched THEN TRUE
+HoldWhen(touched) ==
+    IF ~touched THEN TRUE
     ELSE IF adopted /= 0 THEN ChainClean(adopted, TRUE)
     ELSE runs > 0 => report \in {"progress", "handover"}
+
+Hold == HoldWhen(AreaTouched)
 
 (***************************************************************************)
 (* What a review is bound to. A review counts while what it read stands.   *)
@@ -198,8 +238,9 @@ WriteRegistration ==
     /\ reg' = "written"
     /\ regVer' = IF runs > 0 THEN regVer + 1 ELSE regVer
     /\ UNCHANGED <<preflight, preAt, frozen, named, code, data, areaData, runs, rec,
-                   first, aud, adopted, claim, report, cm>>
+                   first, aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* labkit-audit AREA --mode preflight (high): the audit before the freeze, and
 \* again once the code or the registration is no longer what the newest record saw
@@ -208,16 +249,18 @@ PreflightAudit ==
     /\ preflight = "none" \/ preAt /= Here
     /\ preflight' = "findings" /\ preAt' = Here
     /\ UNCHANGED <<reg, regVer, frozen, named, code, data, areaData, runs, rec, first,
-                   aud, adopted, claim, report, cm>>
+                   aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* labkit-audit AREA --decide N STATUS on the preflight record
 DecidePreflight ==
     /\ preflight = "findings"
     /\ preflight' = "decided"
     /\ UNCHANGED <<reg, regVer, preAt, frozen, named, code, data, areaData, runs, rec,
-                   first, aud, adopted, claim, report, cm>>
+                   first, aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* protocol-fill PROTOCOL --freeze RECORD (audit_gaps.freeze_refusals): the fields
 \* written, the record decided and covering this code and registration. It names
@@ -227,32 +270,36 @@ Freeze ==
     /\ ~frozen \/ named /= preAt
     /\ frozen' = TRUE /\ named' = preAt
     /\ UNCHANGED <<reg, regVer, preflight, preAt, code, data, areaData, runs, rec,
-                   first, aud, adopted, claim, report, cm>>
+                   first, aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* an edit of an area script or of a lib/ helper it imports
 EditCode ==
     /\ "code" \in Edits /\ code < MaxEdits
     /\ code' = code + 1
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, data, areaData, runs,
-                   rec, first, aud, adopted, claim, report, cm>>
+                   rec, first, aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* a data file outside the area that the run reads, not declared in scope
 EditOutsideData ==
     /\ "outside data" \in Edits /\ data < MaxEdits
     /\ data' = data + 1
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, areaData, runs,
-                   rec, first, aud, adopted, claim, report, cm>>
+                   rec, first, aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* a data file inside the area that the run reads (write-protected, lifted on purpose)
 EditAreaData ==
     /\ "area data" \in Edits /\ areaData < MaxEdits
     /\ areaData' = areaData + 1
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, runs, rec,
-                   first, aud, adopted, claim, report, cm>>
+                   first, aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* protocol-fill PROTOCOL "Conclusion=...": another claim. A decision review judged
 \* the claim as it stood (reviews.claim_digest). Drawn only where a review stands:
@@ -264,8 +311,9 @@ EditClaim ==
     /\ claim' = claim + 1
     /\ aud' = [i \in Runs |-> [aud[i] EXCEPT !.reviewed = FALSE, !.reviewedClaim = 0]]
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, adopted, report, cm>>
+                   runs, rec, first, adopted, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 StartAs(kind) ==
     /\ Newest.status /= "running"
@@ -280,8 +328,9 @@ StartAs(kind) ==
                 THEN [set |-> TRUE, reg |-> regVer, regCommitted |-> RegCommitted]
                 ELSE first
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   aud, adopted, claim, report, cm>>
+                   aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* the measuring script with run_kind = "measurement"; runlog's start check
 StartMeasurement == MeasurementMayStart /\ StartAs("measurement")
@@ -294,15 +343,17 @@ RunCompletes ==
     /\ Newest.status = "running"
     /\ rec' = [rec EXCEPT ![runs].status = "completed"]
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, first, aud, adopted, claim, report, cm>>
+                   runs, first, aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 RunCrashes ==
     /\ Newest.status = "running"
     /\ rec' = [rec EXCEPT ![runs].status = "crashed"]
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, first, aud, adopted, claim, report, cm>>
+                   runs, first, aud, adopted, claim, report>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* labkit-audit AREA --mode analysis [--run RUN_ID]: the answering run, or
 \* before an adoption any completed run given with --run
@@ -316,8 +367,9 @@ AnalysisAudit ==
                      [state |-> "findings", code |-> code, reviewOwed |-> FALSE,
                       reviewed |-> FALSE, reviewedClaim |-> 0]]
         /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data,
-                       areaData, runs, rec, first, adopted, claim, report, cm>>
+                       areaData, runs, rec, first, adopted, claim, report>>
         /\ ReviewKept
+        /\ CommitKept
 
 \* labkit-audit AREA --decide N STATUS; a released BLOCKER owes a review
 Decide ==
@@ -326,8 +378,9 @@ Decide ==
         /\ aud' = [aud EXCEPT ![i] = [@ EXCEPT !.state = "decided", !.reviewOwed = owed,
                                               !.reviewed = FALSE, !.reviewedClaim = 0]]
         /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data,
-                       areaData, runs, rec, first, adopted, claim, report, cm>>
+                       areaData, runs, rec, first, adopted, claim, report>>
         /\ ReviewKept
+        /\ CommitKept
 
 \* labkit-audit AREA --review: the decision under the claim as it stands
 DecisionReview ==
@@ -335,8 +388,9 @@ DecisionReview ==
         /\ aud[i].reviewOwed /\ ~aud[i].reviewed
         /\ aud' = [aud EXCEPT ![i] = [@ EXCEPT !.reviewed = TRUE, !.reviewedClaim = claim]]
         /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data,
-                       areaData, runs, rec, first, adopted, claim, report, cm>>
+                       areaData, runs, rec, first, adopted, claim, report>>
         /\ ReviewKept
+        /\ CommitKept
 
 \* labkit-adopt AREA [RUN_ID]: any completed run of the area; step 1 keeps the
 \* proposal only when report-check passes on it without the report station;
@@ -348,8 +402,9 @@ Adopt ==
         /\ adopted' = D
         /\ report' = "result"
         /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data,
-                       areaData, runs, rec, first, aud, claim, cm>>
+                       areaData, runs, rec, first, aud, claim>>
         /\ ReviewKept
+        /\ CommitKept
 
 \* labkit-audit AREA --report-review REPORT: a review of exactly this state
 ReportReview ==
@@ -357,37 +412,42 @@ ReportReview ==
     /\ reportReviewed' = TRUE
     /\ reviewSaw' = Reported(Snap)
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, aud, adopted, claim, report, cm>>
+                   runs, rec, first, aud, adopted, claim, report>>
+    /\ CommitKept
 
 \* protocol-fill PROTOCOL --discuss RUN --into REPORT: the progress account
 ProgressAccount ==
     /\ runs > 0 /\ adopted = 0 /\ report /= "progress"
     /\ report' = "progress"
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, aud, adopted, claim, cm>>
+                   runs, rec, first, aud, adopted, claim>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* protocol-fill PROTOCOL --withdraw --into REPORT
 Withdraw ==
     /\ adopted /= 0
     /\ adopted' = 0 /\ report' = "none"
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, aud, claim, cm>>
+                   runs, rec, first, aud, claim>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* protocol-fill PROTOCOL --handover --into REPORT
 Handover ==
     /\ runs > 0 /\ adopted = 0 /\ report /= "handover"
     /\ report' = "handover"
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, aud, adopted, claim, cm>>
+                   runs, rec, first, aud, adopted, claim>>
     /\ ReviewKept
+    /\ CommitKept
 
 \* git commit of every change; the pre-commit hook holds
 Commit ==
-    /\ Snap /= cm
+    /\ Differs
     /\ Hold
-    /\ cm' = Snap
+    /\ cm' = [regHeld |-> reg = "written", changed |-> FALSE, dataChanged |-> FALSE]
+    /\ commit' = Snap
     /\ UNCHANGED work
 
 Next ==
@@ -401,34 +461,47 @@ Next ==
 Spec == Init /\ [][Next]_vars
 
 (***************************************************************************)
-(* The promises (docs/workflow.md), on what the last commit holds. The     *)
+(* The promises (docs/workflow.md), on each state the commit hook lets     *)
+(* through (Hold): every state Commit may take, and the last commit        *)
+(* itself, where nothing differs and Hold holds. So each one states a fact *)
+(* about every committed state, one step before Commit records it. The     *)
 (* first ten are stated once a number is adopted, on the adopted run A.    *)
 (***************************************************************************)
 
-A == cm.adopted
-AR == cm.rec[cm.adopted]
+A == adopted
+AR == rec[adopted]
 
 \* protocol-run-binding.md, "The declared run": once written, the declared run
 \* "is the answering run"; "The answering run": eligible are "the COMPLETED runs".
 CommittedNumberFromCompletedRun ==
-    A /= 0 => AR.status = "completed"
+    Hold => (
+        A /= 0 => AR.status = "completed"
+    )
 
 \* workflow.md, intro: "A measurement is a full run, not a probe or preparation."
 CommittedNumberFromMeasurement ==
-    A /= 0 => AR.kind = "measurement"
+    Hold => (
+        A /= 0 => AR.kind = "measurement"
+    )
 
 \* workflow.md step 4: "A real implementation repair needs a new run"
 CommittedNumberFromCodeAsRun ==
-    A /= 0 => AR.code = cm.code
+    Hold => (
+        A /= 0 => AR.code = code
+    )
 
 \* workflow.md step 4: provenance checks "each data input the run recorded
 \* against the bytes it recorded", on every repeat cost
 CommittedNumberFromDataAsRun ==
-    A /= 0 => AR.data = cm.data
+    Hold => (
+        A /= 0 => AR.data = data
+    )
 
 \* the same for a data input inside the area (data/prepared/)
 CommittedNumberFromAreaDataAsRun ==
-    A /= 0 => AR.areaData = cm.areaData
+    Hold => (
+        A /= 0 => AR.areaData = areaData
+    )
 
 \* workflow.md, steps at a glance: "A `confirmatory` protocol is held to the
 \* registration of its first measurement. An `exploratory` protocol may change
@@ -436,54 +509,106 @@ CommittedNumberFromAreaDataAsRun ==
 \* the next run" — and is then held to the text of the run it adopts
 \* (tests/test_registration_station.py, both comparisons).
 CommittedNumberUnderItsRegistration ==
-    A /= 0 => (IF Type = "confirmatory" THEN cm.first.reg ELSE AR.reg) = cm.regVer
+    Hold => (
+        A /= 0 => (IF Type = "confirmatory" THEN first.reg ELSE AR.reg) = regVer
+    )
 
 \* workflow.md step 2: "at `low`, the required registration stands in the commit
 \* of the first measurement"
 CommittedNumberOnCommittedRegistration ==
-    (Lane = "low" /\ A /= 0) => cm.first.regCommitted
+    Hold => (
+        (Lane = "low" /\ A /= 0) => first.regCommitted
+    )
 
 \* workflow.md step 2: "At `high`, additionally pass preflight, decide its audit,
 \* set the matching freeze evidence and freeze the protocol." chain.md, the
 \* freeze: the record the head names "saw the code, the promise block and the
 \* registration as they are now", when the run started.
 CommittedNumberMeasuredFrozen ==
-    (Lane = "high" /\ A /= 0) =>
-        cm.frozen /\ AR.frozen /\ AR.preflightDecided /\ AR.preflightSaw
+    Hold => (
+        (Lane = "high" /\ A /= 0) =>
+            frozen /\ AR.frozen /\ AR.preflightDecided /\ AR.preflightSaw
+    )
 
 \* workflow.md step 5: "Both repeat costs require analysis review before release."
 CommittedNumberAudited ==
-    A /= 0 => cm.aud[A].state = "decided" /\ cm.aud[A].code = cm.code
+    Hold => (
+        A /= 0 => aud[A].state = "decided" /\ aud[A].code = code
+    )
 
 \* workflow.md step 6: a decision that releases a BLOCKER owes the decision review;
 \* done when "required decisions are upheld". The model has only "reviewed".
 \* Repair path, "Conclusion alone": "Required decision and report reviews still
 \* apply" — the review judged the claim the commit holds.
 CommittedReleasedBlockerReviewed ==
-    A /= 0 /\ cm.aud[A].reviewOwed =>
-        cm.aud[A].reviewed /\ cm.aud[A].reviewedClaim = cm.claim
+    Hold => (
+        A /= 0 /\ aud[A].reviewOwed =>
+            aud[A].reviewed /\ aud[A].reviewedClaim = claim
+    )
 
 \* workflow.md step 7: labkit-adopt "writes the registered report block"; the
 \* report's result block comes only from an adoption (LAB-104 A number leaves the
 \* area only through its adoption)
 CommittedReportNumberAdopted ==
-    cm.report = "result" => A /= 0
+    Hold => (
+        report = "result" => A /= 0
+    )
 
 \* workflow.md step 8: a registered report "still owes review of its final text":
 \* the review read the result the commit reports. Every field of Reported is an
 \* input of ReviewInputs, so the rule holds as long as every command that changes
 \* one ends with ReviewKept; it breaks when a command or an input is left out.
 CommittedResultReportReviewed ==
-    cm.report = "result" => cm.reportReviewed /\ cm.reviewSaw = Reported(cm)
+    Hold => (
+        report = "result" => reportReviewed /\ reviewSaw = Reported(Snap)
+    )
 
 \* workflow.md step 8: "A missing registered report after measurement holds the stop."
 \* The model states it after any run, a probe included.
 CommittedMeasurementHasReport ==
-    cm.runs > 0 => cm.report /= "none"
+    Hold => (
+        runs > 0 => report /= "none"
+    )
 
 \* workflow.md, steps at a glance: "no measurement starts while it [the type] is a
 \* placeholder"
 NoMeasurementWithoutRegistration ==
     \A i \in 1..runs : rec[i].kind = "measurement" => reg = "written"
+
+(***************************************************************************)
+(* The whole-snapshot model: the earlier form of this module, which kept   *)
+(* the whole last commit as `cm`, read it in its guards and stated the     *)
+(* promises on it. Here its guards read `commit`.                          *)
+(***************************************************************************)
+
+WholeRegCommitted == commit.reg = "written" /\ commit.regVer = regVer
+
+WholeAreaTouched ==
+    \/ [commit EXCEPT !.data = data] /= Snap
+    \/ adopted /= 0 /\ data /= commit.data
+
+\* the whole-snapshot model's Commit is enabled
+WholeCommitAllowed == Snap /= commit /\ HoldWhen(WholeAreaTouched)
+
+(***************************************************************************)
+(* The comparison with the whole-snapshot model, checked on the configs    *)
+(* the charts draw. The commands read the last commit only through         *)
+(* RegCommitted (SameRegistrationCommitted). Every commit the              *)
+(* whole-snapshot model takes is one here (NoCommitRefused), and every     *)
+(* commit here is one of it or records the last commit again               *)
+(* (HeldStateIsCommitted). So both reach the same working states with the  *)
+(* same last commits. And the states Hold lets through, on which the       *)
+(* promises are stated here, are the last commits on which the             *)
+(* whole-snapshot model stated them.                                       *)
+(***************************************************************************)
+
+\* the registration counts as committed exactly when the whole commit holds it
+SameRegistrationCommitted == RegCommitted = WholeRegCommitted
+
+\* every commit the whole-snapshot model takes is one here: something differs, the hook passes
+NoCommitRefused == WholeCommitAllowed => Differs /\ Hold
+
+\* a state Hold lets through is the last commit, or one the whole-snapshot model commits
+HeldStateIsCommitted == Hold => Snap = commit \/ WholeCommitAllowed
 
 =============================================================================

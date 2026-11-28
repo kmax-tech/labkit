@@ -51,7 +51,7 @@ const commit = (c: V): string => {
   return "Commit: run, no report";
 };
 
-export const state = (v: V) => ({ Work: work(v), "Last commit": commit(v.cm) });
+export const state = (v: V) => ({ Work: work(v), "Last commit": commit(v.commit) });
 
 const LABELS: { [action: string]: string } = {
   WriteRegistration: "protocol-fill writes the registration",

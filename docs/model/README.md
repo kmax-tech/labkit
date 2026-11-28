@@ -1,6 +1,6 @@
 # The state model of one area
 
-`AreaLifecycle.tla` models one area with one protocol and one registered report, as a TLA+ specification that TLC checks. Its constant `Lane` sets the repeat cost to `"low"` or `"high"`, its constant `Type` the protocol type to `"confirmatory"` or `"exploratory"`. Each run keeps its own record (what it was started under, its status, its analysis audit), so any completed run can be adopted, and the registration is compared with the first measurement's where the type asks for it. A review or an audit counts while what it read stands: the preflight record a freeze names, the decision review and the report review each carry what they saw. Its constant `Edits` names the kinds of change a config draws. The charts in `charts/` draw it at three levels of resolution, each from its own view module over the same model. How the model was built and what it found: [the pilot note](../notes/2026-11-27-statechart-pilot.md).
+`AreaLifecycle.tla` models one area with one protocol and one registered report, as a TLA+ specification that TLC checks. Its constant `Lane` sets the repeat cost to `"low"` or `"high"`, its constant `Type` the protocol type to `"confirmatory"` or `"exploratory"`. Each run keeps its own record (what it was started under, its status, its analysis audit), so any completed run can be adopted, and the registration is compared with the first measurement's where the type asks for it. A review or an audit counts while what it read stands: the preflight record a freeze names, the decision review and the report review each carry what they saw. Its constant `Edits` names the kinds of change a config draws. Of the last commit its guards read only three flags ([below](#the-last-commit-as-far-as-a-guard-reads-it)). The charts in `charts/` draw it at three levels of resolution, each from its own view module over the same model. How the model was built and what it found: [the pilot note](../notes/2026-11-27-statechart-pilot.md).
 
 ## The charts
 
@@ -11,7 +11,7 @@
 | 3a Detail  | `view-3a-detail.ts`  | `LANE-1run`       | as 2, with probes (high only), crashes, a repeated audit, the progress account and the handover                                                         | 29 / 42            |
 | 3b Changes | `view-3b-changes.ts` | `LANE-1run-1edit` | a change of the code, an input outside the area or the registration after the adoption, and the withdrawal; everything before the adoption is one state | 19 / 19            |
 
-What two views ask alike (is the audit current, is it settled) is in `view-common.ts`. Each chart is in `charts/LEVEL-LANE/chart.mmd`, with its `report.md`: how many model states and steps TLC reached, how many the chart draws, which steps the view hides, and which rules hold. All 14 rules hold in every chart. The charts draw the confirmatory configs with one run. The level-3b configs draw three kinds of change (`Edits`), not all five: the chart command does not draw from more states than that.
+What two views ask alike (is the audit current, is it settled) is in `view-common.ts`. Each chart is in `charts/LEVEL-LANE/chart.mmd`, with its `report.md`: how many model states and steps TLC reached, how many the chart draws, which steps the view hides, and which rules hold. All 14 rules and the three comparisons with the whole-snapshot model hold in every chart. The charts draw the confirmatory configs with one run. The level-3b configs draw three kinds of change (`Edits`), not all five: the chart command does not draw from more states than that.
 
 What the levels leave out:
 
@@ -42,7 +42,7 @@ Not modelled: `chain_gaps` · 0. evidence and 6. recomputation; the other statio
 
 ## The rules and where the workflow promises them
 
-The fourteen INVARIANTs are the promises of `docs/workflow.md`. Except for one, they are stated on the last commit, because the commit hook is where labkit promises them. The exception, `NoMeasurementWithoutRegistration`, is stated on the working state. Every rule except `CommittedNumberFromAreaDataAsRun`, which shares the sentence of the rule above it, quotes its sentence in a comment in `AreaLifecycle.tla`. The first ten are stated only once a number is adopted.
+The fourteen INVARIANTs are the promises of `docs/workflow.md`. Except for one, they are stated on every state the commit hook lets through (`Hold`), because the commit hook is where labkit promises them: each state a commit takes, and the last commit itself. The exception, `NoMeasurementWithoutRegistration`, is stated on the working state. Every rule except `CommittedNumberFromAreaDataAsRun`, which shares the sentence of the rule above it, quotes its sentence in a comment in `AreaLifecycle.tla`. The first ten are stated only once a number is adopted.
 
 | Rule                                     | In words                                                                                                                                                          | Where it is promised                                                                                                                                                           |
 |------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -61,6 +61,24 @@ The fourteen INVARIANTs are the promises of `docs/workflow.md`. Except for one, 
 | `CommittedMeasurementHasReport`          | after any run, a probe included, the registered report has a block                                                                                                | [step 8](../workflow.md#8-the-report-block--the-number-outside-the-protocol) ("A missing registered report ...")                                                               |
 | `NoMeasurementWithoutRegistration`       | no measurement starts before the registration is written                                                                                                          | [the steps at a glance](../workflow.md#the-steps-at-a-glance) ("no measurement starts while it is a placeholder")                                                              |
 
+## The last commit, as far as a guard reads it
+
+No guard and no rule reads a copy of the last commit. `cm` holds three flags: `regHeld`, the registration as it stands is the committed one; `changed`, a variable other than the outside data input changed since the commit; `dataChanged`, the outside data input changed since the commit. The guards ask no more of the commit: the start check whether the registration is committed, `Commit` whether anything changed at all and whether a change reaches the area. So the rules are stated on each state the hook lets through, one step before `Commit` records it, rather than on a copy of the commit.
+
+The whole last commit is kept beside the flags as `commit`, which no step reads. The charts show it in their "Last commit" column. The full check does not count it: its configs set `VIEW checked`, which leaves `commit` out, so TLC reaches as many states as without the variable. That is sound because `commit` constrains no step: two states that differ only in it have the same successors, up to `commit`.
+
+A value that returns to its committed one leaves `changed` set: a withdrawal sets `adopted` back to 0, the report goes from progress account to handover and back, a review flag flips back. The model then allows a commit that records the last commit again. That it refuses no commit a full copy of the commit would allow is checked by `NoCommitRefused` below.
+
+With `commit`, the model states three comparisons with the whole-snapshot model, its earlier form, which kept the copy as `cm`, read it in its guards and stated the rules on it ([the note](../notes/2026-11-28-model-state-space.md)):
+
+| Comparison                  | Says                                                                                           |
+|-----------------------------|------------------------------------------------------------------------------------------------|
+| `SameRegistrationCommitted` | the registration counts as committed exactly when the whole commit holds it                    |
+| `NoCommitRefused`           | every commit the whole-snapshot model takes is one here: something differs and the hook passes |
+| `HeldStateIsCommitted`      | a state the hook lets through is the last commit, or one the whole-snapshot model commits      |
+
+Together they give: both forms reach the same working states with the same last commits, and each rule is stated on the same set of values of the working variables: the old form on each last commit, this one on each state the hook lets through. The charts check them on their four configs at every build. On the two-run configs at low they were checked once without `VIEW`, when the model was reduced; the two-run configs at high are too large for that, as the model with `commit` counted has at least as many states as the whole-snapshot model.
+
 ## The full check and its limits
 
 `check/CONFIG.txt` holds the full check, every rule with two runs and each kind of change drawn at most once:
@@ -73,7 +91,7 @@ The fourteen INVARIANTs are the promises of `docs/workflow.md`. Except for one, 
 | `high-2runs-exploratory-protocol` | high, exploratory  | registration, code, Conclusion                |
 | `high-2runs-inputs`               | high, confirmatory | code, input outside the area, input inside it |
 
-At high the kinds are checked in two groups, because all five together did not finish: TLC's states filled 24 GB of disk. A path that needs a registration or Conclusion change and a changed input in one area at high is not checked with two runs. The inputs group runs on one type only: without a registration change the two types do not differ.
+At high the kinds are checked in two groups, because all five together did not finish while the model kept a whole copy of the commit in each state: TLC's states filled 24 GB of disk. With the flags it has not been tried again. A path that needs a registration or Conclusion change and a changed input in one area at high is not checked with two runs. The inputs group runs on one type only: without a registration change the two types do not differ.
 
 The comparisons the model now makes are pinned at the real code by rule tests: a confirmatory run compared with the first measurement and an exploratory one with its own text (`tests/test_registration_station.py`, `test_in_confirmation_both_compare_with_the_first_measurement`, `test_in_exploration_both_compare_with_the_answering_runs_own_text`); the adopted run answers though a newer run exists (`tests/test_answering_run.py`, `test_the_adopted_run_answers_past_a_newer_name`). Weakening each guard back to the newest run makes TLC report a broken rule: the registration anchor `CommittedNumberUnderItsRegistration` (confirmatory only), the code comparison `CommittedNumberFromCodeAsRun`, the audit record `CommittedNumberAudited`.
 
@@ -104,7 +122,7 @@ At the commit, the chain asks only whether the protocol is frozen *now* (station
 
 ## Build it again
 
-`just model` runs `build.sh`: it draws the eight charts and runs the five full checks. The high configs reach 250 to 342 million states each (`check/`), which took TLC about three hours in all on 2026-11-28; its states go to a temporary directory on disk, which held 24 GB for the largest config. It needs:
+`just model` runs `build.sh`: it draws the eight charts and runs the five full checks. The high configs reach 3.0 to 4.3 million states each (`check/`); the whole build took 13 minutes on 11 cores on 2026-11-28, most of it for the high level-3b chart. It needs:
 
 - Java ≥ 11 and Node ≥ 22.18 on `PATH`;
 - `TLA2TOOLS`: `tla2tools.jar` v1.7.4, sha256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`;

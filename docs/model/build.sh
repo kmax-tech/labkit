@@ -1,6 +1,7 @@
 #!/bin/sh
 # Draw the four views of AreaLifecycle.tla on both repeat costs into
-# docs/model/charts/LEVEL-LANE/ (chart.mmd, report.md), then check every rule on
+# docs/model/charts/LEVEL-LANE/ (chart.mmd, report.md), checking there also the
+# comparison with the whole-snapshot model, then check every rule on
 # the two-run configs and write each verdict to docs/model/check/CONFIG.txt: low
 # with every kind of change on both protocol types, high in two groups of
 # changes (README.md, "The full check and its limits").

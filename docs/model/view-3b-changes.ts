@@ -24,7 +24,7 @@ const commit = (c: V): string => {
   return "Commit: adopted number, reviewed";
 };
 
-export const state = (v: V) => ({ Work: work(v), "Last commit": commit(v.cm) });
+export const state = (v: V) => ({ Work: work(v), "Last commit": commit(v.commit) });
 
 const LABELS: { [action: string]: string } = {
   Adopt: "labkit-adopt",
