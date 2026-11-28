@@ -1610,7 +1610,9 @@ def shown_after(
     return run_shown(area, run_dir, "", bound.text, judging).sha
 
 
-def bound_prompt(mode: str, area: Path, reading: AuditInputs) -> BoundPrompt:
+def bound_prompt(
+    mode: str, area: Path, reading: AuditInputs, *, named_run: str | None = None
+) -> BoundPrompt:
     """The prompt and what its record binds (`BoundPrompt`) from ONE
     reading:
     the record binds what the prompt shows. The code is one snapshot: its
@@ -1621,7 +1623,9 @@ def bound_prompt(mode: str, area: Path, reading: AuditInputs) -> BoundPrompt:
     `scope_sha.evidence_file_basis`). The promise block and
     the registration (`protocol_check.registration_stamp`) come from the one
     protocol text the prompt carries; in MODE analysis
-    the run is chosen once, and what the prompt shows of it is one snapshot
+    the run is chosen once (NAMED_RUN the run the command names with
+    `--run`, None for the answering run; `audit_binding.audited_run`), and
+    what the prompt shows of it is one snapshot
     whose digest goes in the record (NO_RUN when none answers), and the
     area's earlier decided BLOCKERs (`followup.earlier_blockers`) are read
     once: the prompt shows them, and each
@@ -1641,7 +1645,7 @@ def bound_prompt(mode: str, area: Path, reading: AuditInputs) -> BoundPrompt:
     run_dir: Path | None = None
     shown: RunShown | None = None
     if mode == ANALYSIS:
-        run_dir, why = audited_run(state_of(area), protocol, text)
+        run_dir, why = audited_run(state_of(area), protocol, text, named=named_run)
         run_id = run_dir.name if run_dir is not None else findings.NO_RUN
         shown = run_shown(area, run_dir, why, text)
     # after the run's choice, which names a head that does not read

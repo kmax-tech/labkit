@@ -2,6 +2,7 @@
 
     labkit-audit <AREA> --mode preflight|analysis|clarity [--protocol FILE]
                  [--model ALIAS] [--timeout S] [--out FILE]
+    labkit-audit <AREA> --mode analysis --run RUN_ID   (a run to adopt next)
     labkit-audit <AREA> --decide N STATUS --why REASON [--not-assessable IDS] [--record FILE]
     labkit-audit <AREA> --findings [--record FILE]
     labkit-audit <AREA> --review [--record FILE] [--again]   (`gates/decision_review`)
@@ -29,7 +30,11 @@ LAB-004 Identifiers make the intent addressable,
 LAB-050 Analysis audit before reporting,
 LAB-003 No run without an intent paragraph and
 LAB-009 Verdict only at the registered tier) — not the whole standard, which
-costs ~30k tokens per read. In MODE analysis the answering run's rows come too: the
+costs ~30k tokens per read. In MODE analysis the answering run's rows come too —
+before an adoption the newest completed run bound to the protocol that
+reports an intent key, or the run
+`--run` names, which must be one an adoption could take
+(`audit_binding.audited_run`): the
 first 50 and the last 20 lines of every output it registered, numbered, and its
 `metrics.json` — the auditor has no tools, so what it is told to look at must
 be on the page. One call goes through `labkit.run.llm` to the alias the lab's
@@ -423,6 +428,15 @@ def main(argv: list[str]) -> int:
         help="with --decide, --findings or --review: this record, not the newest",
     )
     ap.add_argument(
+        "--run",
+        metavar="RUN_ID",
+        help="with --mode analysis, before an adoption: audit this run, not the "
+        "newest one — a completed run bound to the protocol and no repeat, the "
+        "run to adopt next (`labkit-adopt AREA RUN_ID`); refused, with no call, "
+        "for a run that cannot answer and once the protocol has adopted another "
+        "run",
+    )
+    ap.add_argument(
         "--protocol",
         type=Path,
         action=GivenOnce,
@@ -469,7 +483,7 @@ def main(argv: list[str]) -> int:
         protocol, code = reading.protocol, reading.code
         for finding in early_for_tier(args.area, protocol, args.mode):
             console.progress("labkit-audit", finding.line)
-        bound = bound_prompt(args.mode, args.area, reading)
+        bound = bound_prompt(args.mode, args.area, reading, named_run=args.run)
         if args.mode == ANALYSIS:
             _refuse_undecided(args.area, bound, protocol)
         console.progress(
@@ -681,7 +695,8 @@ def _check_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     decisions) and --report-review (a cold reader on a report) — but
     --decide with --report-review is one step, the decision on a report
     review's claim; --record never with --mode or with --report-review
-    alone; --not-assessable and --again never with a claim's decision; an
+    alone; --run only with --mode analysis; --not-assessable and --again
+    never with a claim's decision; an
     unset --model becomes the
     lab's `[audit] model` (`llm.audit_alias`), else DEFAULT_MODEL. A usage
     error, an `[audit]` that does not read included, exits 2 through
@@ -712,6 +727,8 @@ def _check_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
         args.mode is not None or (args.report_review is not None and not claim_decision)
     ):
         ap.error("--record goes with --decide, --findings or --review")
+    if args.run is not None and args.mode != ANALYSIS:
+        ap.error("--run goes with --mode analysis")
     if claim_decision and (args.not_assessable or args.again):
         ap.error(
             "a claim's decision takes --why and --record: --not-assessable belongs "

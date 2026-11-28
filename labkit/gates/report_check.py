@@ -451,6 +451,20 @@ def _registration_at(
     return []
 
 
+def audit_run_argument(ctx: Checked) -> str | None:
+    """The run `labkit-audit --mode analysis` is told to read with `--run`
+    so that it audits CTX's answering run, or None where the command reads
+    that run without a name. A check of a proposed adoption names its run:
+    the proposal adopts a run the protocol has not adopted — a refused
+    adoption leaves the protocol as it stood before — so the audit command
+    would read the answering run of that protocol, which is another one
+    where a newer run completed. A check of the working tree or of the
+    index reads the protocol the audit command reads, and names none."""
+    if ctx.run is None or ctx.file_state != PROPOSED:
+        return None
+    return ctx.run.name
+
+
 def analysis_audit_gap(
     ctx: Checked, *, link_unresolved: bool = False
 ) -> GateFinding | None:
@@ -471,10 +485,15 @@ def analysis_audit_gap(
     (`scope_sha.exploration_basis`) and is one digest: while the id names
     no one protocol it differs from every audited stamp, whether or not
     anything else changed, and an audit run now would be held to that
-    state and cover nothing once the link resolves."""
+    state and cover nothing once the link resolves.
+
+    The audit command in the blocker names the run with `--run` on a
+    proposed adoption (`audit_run_argument`)."""
+    named_run = audit_run_argument(ctx)
+    step = ["--mode", ANALYSIS_AUDIT, *(["--run", named_run] if named_run else [])]
     audit = (
         f"audit the answering run as it stands: "
-        f"`{audit_command(ctx.area, '--mode', 'analysis', protocol=ctx.protocol)}`, "
+        f"`{audit_command(ctx.area, *step, protocol=ctx.protocol)}`, "
         f"then decide its findings"
     )
     if ctx.run is None:
@@ -486,7 +505,10 @@ def analysis_audit_gap(
         )
     try:
         gap = audit_gaps.audit_coverage(
-            ctx.area, ANALYSIS_AUDIT, analysis_now(ctx.area, ctx.text, ctx.run)
+            ctx.area,
+            ANALYSIS_AUDIT,
+            analysis_now(ctx.area, ctx.text, ctx.run),
+            named_run=named_run,
         )
         covering = covering_analysis(ctx.area, ctx.text, ctx.run)
     except AuditError as exc:  # a registered output is gone
@@ -1021,7 +1043,10 @@ def chain_gaps(
     the stations the adoption writes and holds on its proposal — the result
     section (`report_decisions.limit_gaps`), the recomputation, the report —
     are left out, since the tree cannot pass them before the adoption
-    writes them; `protocol_fill.adopt` checks the whole proposal. Prints
+    writes them; `protocol_fill.adopt` checks the whole proposal. That
+    check is an early one: it refuses an adoption before it is written. The
+    gate at the commit runs this chain again on the index, and a rule about
+    a committed number rests on that run, not on the adoption's. Prints
     nothing."""
     ln = lane(ctx.head.repeat_cost)
     # finalize reads the protocol as the tree holds it — the text CTX holds

@@ -96,7 +96,9 @@ def records_of_gone_runs(records: list[Record], known: set[str]) -> list[Record]
     ]
 
 
-def audit_coverage(area: Path, mode: str, now: AuditedState) -> str | None:
+def audit_coverage(
+    area: Path, mode: str, now: AuditedState, *, named_run: str | None = None
+) -> str | None:
     """Why no audit of MODE covers the area as it is NOW, or None: a record
     with that `mode` that binds NOW (`findings.AuditedState`: the code, the
     promises, the registration and — mode analysis — the answering run and
@@ -105,7 +107,10 @@ def audit_coverage(area: Path, mode: str, now: AuditedState) -> str | None:
     decided. The head names a record by hand; this is what makes
     "the frozen code was audited" a fact instead of a line. Its caller is
     report-check, mode `analysis`; the freeze holds the record its head
-    names instead (`audit_record_gap`: runlog, preflight).
+    names instead (`audit_record_gap`: runlog, preflight). NAMED_RUN is the
+    run the audit command in the sentence names with `--run`
+    (`report_check.audit_run_argument`: on a proposed adoption); None
+    names none.
 
     Raises:
         FindingsError: A findings file of AREA cannot be read.
@@ -124,6 +129,7 @@ def audit_coverage(area: Path, mode: str, now: AuditedState) -> str | None:
         )
     records = [r for r in area_records(area) if r.mode == mode]
     covering = covering_records(records, now)
+    audit = f"{AUDIT_SLOT} --mode {mode}" + (f" --run {named_run}" if named_run else "")
     if not covering:
         # the code, promises and run as audited, the registration rewritten
         same_state = [r for r in records if r.state.bound == now.bound]
@@ -131,7 +137,7 @@ def audit_coverage(area: Path, mode: str, now: AuditedState) -> str | None:
             return (
                 f"no {mode} audit saw the area as it is now"
                 f"{registration_note(same_state, now.registration)} — "
-                f"`{AUDIT_SLOT} --mode {mode}`"
+                f"`{audit}`"
             )
         seen = "; ".join(sorted({r.state.words() for r in records})) or "none"
         stopped = unproven_attempts(area, mode, now.scope_sha, now.block_sha)
@@ -142,7 +148,7 @@ def audit_coverage(area: Path, mode: str, now: AuditedState) -> str | None:
                 f"{len(stopped)} attempt(s) unproven — {models} did not write the "
                 f"answer whole (a safety stop or another model; "
                 f"{stopped[-1].path.name}); the same model is not tried again on "
-                f"this state: `{AUDIT_SLOT} --mode {mode} --model <alias>`"
+                f"this state: `{audit} --model <alias>`"
             )
         try:
             under_way = running(area, mode)
@@ -160,7 +166,7 @@ def audit_coverage(area: Path, mode: str, now: AuditedState) -> str | None:
         return (
             f"no {mode} audit saw the area as it is now "
             f"({now.words()}; audited: {seen}) — {why}: "
-            f"`{AUDIT_SLOT} --mode {mode}`"
+            f"`{audit}`"
             f"{validation_note(area)}"
         )
     still_open = open_findings(covering)

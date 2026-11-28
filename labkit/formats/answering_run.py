@@ -5,7 +5,8 @@ and whether they are comparable (`repeats_of`, `repeat_mismatch`,
 `next_draw`), the bound runs of a protocol and the newest one, a tie
 within one second refused rather than guessed (`same_second_rival`),
 the answering run — the adopted one, else the newest — with the reasons
-the others were excluded (`bound_answering_run`), the first measurements in git's order
+the others were excluded (`bound_answering_run`), whether an audit may
+read a run its command names (`named_run_refusal`), the first measurements in git's order
 over given records (`first_measurement_groups`; the area state reads them,
 `area_state.Measured`). intent-check, finalize, recheck and
 labkit-params read the choice here; a run's own `derived_from` chain and
@@ -651,6 +652,13 @@ class AnsweringRun:
                 f"(way_out) and the rule of its cause (rule): {self.blocker!r}"
             )
 
+    def reports_no_intent_key(self, ids_registered: bool) -> bool:
+        """Is the chosen run no answer: the protocol registers ids
+        (IDS_REGISTERED) and the run reports no intent key? The one
+        condition behind `explain`'s blocker and the refusal of a run
+        named for an audit (`audit_binding.audited_run`)."""
+        return ids_registered and not self.reports_intent_keys
+
     def explain(self, ids_registered: bool) -> tuple[GateFinding | None, list[str]]:
         """(why no run may answer as a BLOCKER with its way out, or None; the
         lines that say what was looked at) — ONE telling for finalize,
@@ -673,7 +681,7 @@ class AnsweringRun:
                 step=self.step,
                 rule=self.rule,
             ), [f"{x.run_dir.name}: {x.why}" for x in self.exclusions]
-        if ids_registered and not self.reports_intent_keys:
+        if self.reports_no_intent_key(ids_registered):
             area = self.run_dir.parent.parent
             standing = (
                 "is the adopted run ([result] run), and it reports no intent key"
@@ -805,6 +813,55 @@ def bound_answering_run(
             rule=TECHNICAL_RULE,
         )
     return AnsweringRun(mpath.parent, skipped, exclusions, None, has_keys)
+
+
+@dataclass(frozen=True)
+class NamedRunRefusal:
+    """Why an analysis audit may not read the run its command names, and
+    the way out."""
+
+    why: str
+    way_out: str
+
+
+def named_run_refusal(
+    pid: str,
+    named: str,
+    adopted: str | None,
+    taken: Sequence[RunFacts],
+    rest: Sequence[RunFacts],
+) -> NamedRunRefusal | None:
+    """Why an analysis audit may not read the run NAMED (`labkit-audit
+    --mode analysis --run`), or None when it may. Pure: TAKEN and REST are
+    `bound_runs` for PID, ADOPTED the protocol's `[result] run`.
+
+    The adoption decides first: once the protocol has adopted a run, every
+    gate holds it to that run, so an audit of another one would cover
+    nothing — only ADOPTED itself may be named. Before an adoption the run
+    must be one an adoption could take: completed, bound to PID and no
+    repeat (among TAKEN); any other is refused with the reason `bound_runs`
+    left it out for, or that the area holds no such run. Whether the run
+    reports an intent key is not asked here
+    (`AnsweringRun.reports_no_intent_key`)."""
+    if adopted is not None and adopted != named:
+        return NamedRunRefusal(
+            f"--run names {named}, but [result] names {adopted}: every check "
+            f"holds the protocol to the adopted run, so an audit of another "
+            f"run would cover nothing",
+            f"audit {adopted} (leave out --run), or {WITHDRAW_ADOPTION}, then "
+            f"audit {named}",
+        )
+    if any(f.dir.name == named for f in taken):
+        return None
+    why = next(
+        (f.why or f.state for f in rest if f.dir.name == named),
+        f"there is no runs/{named}/ in this area",
+    )
+    return NamedRunRefusal(
+        f"--run names {named}, which cannot answer for {pid}: {why}",
+        f"name a completed run bound to {pid} that is no repeat, or leave out "
+        f"--run to audit the answering run",
+    )
 
 
 def cannot_answer_rule(left_out: RunFacts | None) -> RuleAssignment:

@@ -21,7 +21,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-from labkit.formats.commands import repair_head_way
+from labkit.formats.answering_run import adopted_run, named_run_refusal
+from labkit.formats.commands import measure_command, repair_head_way
 from labkit.formats.commands import (
     measure_anew,
     Command,
@@ -97,7 +98,9 @@ class AuditError(RuntimeError):
         self.fix = fix
 
 
-def audited_run(state: AreaState, protocol: Path, text: str) -> tuple[Path | None, str]:
+def audited_run(
+    state: AreaState, protocol: Path, text: str, *, named: str | None = None
+) -> tuple[Path | None, str]:
     """The run an analysis audit reads and its record is bound to — the
     answering run (`area_state.Measured.answering`, the one choice every
     gate holds the protocol to; STATE the area's state, built once by the
@@ -105,7 +108,21 @@ def audited_run(state: AreaState, protocol: Path, text: str) -> tuple[Path | Non
     caller's file state holds it), or `(None, why)`: no protocol id, no
     completed bound run, a blocker of the choice. Raises AuditError on a
     head it cannot read. report-check holds the record to the same choice
-    (`report_context.checked`)."""
+    (`report_context.checked`).
+
+    NAMED (the audit's `--run`) is the run to read instead, before an
+    adoption: the run the choice gives once TEXT adopts it, so the record
+    written now covers that adoption. With a stamped id the result is then
+    that run or an AuditError, never `(None, why)` — a named run that
+    cannot answer ends the audit, where without a name it runs without a
+    run: a run that may not be named (`answering_run.named_run_refusal`:
+    another run is adopted, or NAMED is not completed, not bound to this
+    protocol or a repeat), one that reports no intent key while TEXT
+    registers ids, and NAMED as the adopted run where the choice blocks on
+    it. A placeholder id returns `(None, why)` as without a name; the
+    audit refuses it where it reads the id (`audit_prompt.bound_prompt`).
+    A `[result]` table that does not read counts as no adoption here
+    (`answering_run.adopted_run`); report-check blocks on it."""
     try:
         pid = protocol_block.head(text).id
     except protocol_block.BlockError as exc:
@@ -115,8 +132,31 @@ def audited_run(state: AreaState, protocol: Path, text: str) -> tuple[Path | Non
         ) from exc
     if pid is None:
         return None, "the protocol id is still a placeholder"
-    choice, blocker, _ = state.measured_of(pid).told(text)
+    measured = state.measured_of(pid)
+    if named is not None and named != adopted_run(text):
+        refusal = named_run_refusal(pid, named, adopted_run(text), *measured.bound())
+        if refusal is not None:
+            raise AuditError(refusal.why, fix=refusal.way_out)
+        choice = measured.answering(named)
+        assert choice.run_dir is not None, (
+            "a run among the completed bound ones is the choice once adopted"
+        )
+        if choice.reports_no_intent_key(promises.registers_promises(text)):
+            raise AuditError(
+                f"--run names {named}, which reports no intent key — no answer: "
+                f"a probe or producer run, or a script that reports no "
+                f"registered key",
+                fix="name a run that reports an intent key, or measure in "
+                f"full: `{measure_command(state.area)}`",
+            )
+        return choice.run_dir, ""
+    choice, blocker, _ = measured.told(text)
     if blocker or choice.run_dir is None:
+        if named is not None:  # the adopted run, named, and it cannot answer
+            raise AuditError(
+                blocker.text if blocker else "no completed bound run",
+                fix=blocker.fix if blocker else None,
+            )
         return None, blocker.text if blocker else "no completed bound run"
     return choice.run_dir, ""
 
