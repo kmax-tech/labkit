@@ -1,6 +1,6 @@
 # Plan: Der Zustandsraum des Modells wird kleiner, ohne dass es weniger findet
 
-**Stand:** 2026-11-28 · Schritt 2 von 6 · Mess-Subagent läuft (Bericht: `/private/tmp/claude-501/-Users-max-projects-labkit/435d0822-6bb5-411c-939d-d00867cfe0ac/scratchpad/size-measure/report.md:1`)
+**Stand:** 2026-11-28 · Schritt 3 von 6 · wartet auf die Commits in `model-align` (Modellbau läuft noch), dann Rebase und Verkürzung
 
 **Ziel.** Der Bau des Zustandsmodells (`docs/model/build.sh`) braucht weniger Zeit und Platte. Heute läuft `high-2runs-protocol` mit über 230 Mio. Zuständen und belegt dabei mehr als 11 GB; alle fünf Änderungsarten zusammen bei hohen Wiederholkosten liefen gar nicht durch (24 GB Platte voll).
 
@@ -11,8 +11,8 @@
 ## Schritte
 
 1. → Grundlage: dieser Branch zweigt von `model-align` ab, bevor dessen Modelländerung (`AnalysisAudit` mit `--run`) committet ist. Nach den Commits dort auf `model-align` rebasen; erst dann wird am Modell gearbeitet.
-2. → Messen (ein Subagent, nur lesend, in einer Kopie im Scratchpad): an `low-1run`, `low-1run-1edit` und `high-1run` die erreichbaren Zustände auf je eine Variable projizieren (TLC `-dump` oder eine VIEW je Variable) und zählen, welche Variable den Raum vervielfacht; dazu den Anteil des Commit-Schnappschusses `cm`.
-3. ○ Verkürzen (je Hebel ein Subagent in eigenem Worktree, nach dem Messergebnis ausgewählt; Kandidaten: `cm` auf das kürzen, was die Regeln am Commit lesen; Versionszähler auf „gleich / geändert“; Prüfung je Regel mit den Aktionen, die sie berühren). Jeder: Änderung, alle Regeln an den kleinen Konfigurationen, die drei Mutanten aus der README plus eine eigene, Zustandszahlen vorher/nachher.
+2. ✓ Messen (ein Subagent, nur lesend, in einer Kopie im Scratchpad): an `low-1run`, `low-1run-1edit` und `high-1run` die erreichbaren Zustände auf je eine Variable projizieren (TLC `-dump` oder eine VIEW je Variable) und zählen, welche Variable den Raum vervielfacht; dazu den Anteil des Commit-Schnappschusses `cm`.
+3. ○ Verkürzen (je Hebel ein Subagent in eigenem Worktree): (a) `cm` auf die Felder kürzen, die Regeln und Wächter lesen; (b) die weitergehende Form, die Regeln am Commit auf `Snap` prüft und von `cm` nur `reg`, `regVer`, `data` und zwei Merker behält — nur wenn die Merker jeden Rückweg treu abbilden (ein Wert, der zu seinem committeten Stand zurückkehrt: `report`, `Withdraw`, `reportReviewed`); (c) `aud` nur für den Antwortlauf führen oder `reviewOwed`/`reviewed` zusammenlegen. Verworfen: Zähler auf „gleich / geändert“ und Prüfung je Regel (siehe Geprüft). Jeder: Änderung, alle Regeln an den kleinen Konfigurationen, die drei Mutanten aus der README plus eine eigene, Zustandszahlen vorher/nachher.
 4. ○ Auswahl und Zusammenführung durch die Hauptsitzung; unabhängiges Gegenlesen des Modell-Diffs.
 5. ○ `build.sh` einmal allein auf dem Endstand; README („The full check and its limits“, Zahlen) nachziehen.
 6. ○ Commits je Schritt; offene Punkte in die TODO, Plan per `git rm`.
@@ -25,5 +25,7 @@
 
 ## Geprüft und nicht geprüft
 
-- Geprüft: noch nichts.
-- Nicht geprüft: welche Variable den Raum treibt; die Hebel sind Vermutungen (`TODO.md`, Punkt 11 (c)).
+- Geprüft (Mess-Subagent, 2026-11-28; Tabellen `/private/tmp/claude-501/-Users-max-projects-labkit/435d0822-6bb5-411c-939d-d00867cfe0ac/scratchpad/size-measure/stats/high-2runs-noedit.md:1` und die fünf daneben, Skript `/private/tmp/claude-501/-Users-max-projects-labkit/435d0822-6bb5-411c-939d-d00867cfe0ac/scratchpad/size-measure/project.py:1`, Selbsttests: alle Spalten weg ergibt 1 Zustand, eine konstante Spalte Faktor 1,0, Zahl der Zustände gleich der von TLC): Faktor = Zustände geteilt durch Zustände ohne diese Variable. Zwei Variablen treiben die Größe: `cm` mit Faktor 10,7–20,6 bei einem Lauf und 47–74 bei zwei, `aud` mit 2,6–3,4 und 7,2–11,3; `report` 1,5–2,0. Der zweite Lauf vergrößert den Faktor von `cm` um das 3,6- bis 4,8-fache. Kein Regel liest `preflight`, `preAt`, `named`, `first.set` oder die Datensätze anderer als des übernommenen Laufs aus `cm`; nur die Vergleiche ganzer Datensätze (Zeilen 150 und 388) tun es.
+- Geschätzt aus Projektionen, nicht an verkürzten Modellen gezählt: (a) 6- bis 9-mal weniger Zustände bei zwei Läufen; (b) 25- bis 35-mal; Zähler auf „gleich / geändert“ 1,0–1,35 (bei `MaxEdits = 1` haben sie ohnehin nur zwei Werte); Prüfung je Regel ändert die Zahl der Zustände nicht und die Zeit nicht messbar (18 s gegen 17 s).
+- Nicht gemessen: Änderungsarten „claim“ und „area data“, der explorative Typ, die großen Konfigurationen des Repos, ein tatsächlich verkürztes Modell.
+- Zum Vergleich der laufende Bau mit `--run`: `high-2runs-protocol` 341 Mio. Zustände (vorher 162 Mio.).
