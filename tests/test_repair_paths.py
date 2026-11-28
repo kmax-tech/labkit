@@ -72,7 +72,9 @@ def sh(cwd: Path, *args: str) -> tuple[int, str]:
 class StagedLab(unittest.TestCase):
     """The count task in a staged lab (`usability stage`), copied fresh for
     each test from the lab a subclass builds once (`setUpClass`), and the
-    commands an agent runs in it. A base without tests of its own."""
+    commands an agent runs in it. A base without tests of its own; the
+    scenario of an audit that names its run builds on it too
+    (`tests/test_audit_named_run_scenario.py`)."""
 
     base: Path
 
@@ -88,6 +90,20 @@ class StagedLab(unittest.TestCase):
         elif ok is False:
             self.assertNotEqual(rc, 0, out)
         return out
+
+    def answered(self, answer: str, *args: str, ok: bool | None = None) -> str:
+        """`labkit-audit AREA ARGS`, the model answering ANSWER."""
+        given = self.lab.parent / "answer.txt"
+        given.write_text(answer, encoding="utf-8")
+        return self.run_(
+            ".venv/bin/python",
+            str(ROOT / "tests" / "answer_audit.py"),
+            str(given),
+            "--",
+            AREA,
+            *args,
+            ok=ok,
+        )
 
     def audit(self, *warning: str) -> str:
         """A stand-in analysis record on the newest run (one WARNING at
@@ -471,20 +487,6 @@ class RegisteredReportRepairs(StagedLab):
         self.run_("git", "add", AREA, "REPORT.md")
         return self.run_(
             "git", "commit", "-q", "-m", message, "--", AREA, "REPORT.md", ok=ok
-        )
-
-    def answered(self, answer: str, *args: str, ok: bool | None = None) -> str:
-        """`labkit-audit AREA ARGS`, the model answering ANSWER."""
-        given = self.lab.parent / "answer.txt"
-        given.write_text(answer, encoding="utf-8")
-        return self.run_(
-            ".venv/bin/python",
-            str(ROOT / "tests" / "answer_audit.py"),
-            str(given),
-            "--",
-            AREA,
-            *args,
-            ok=ok,
         )
 
     def adopted(self) -> None:
