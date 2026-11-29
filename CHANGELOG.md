@@ -2,7 +2,23 @@
 
 labkit does not carry legacy paths: a format or API change is a break, announced here with the last version that still has the old behaviour. Reproduce an old run with the repo's own commit and the labkit version it pins (`requirements.txt` / `requirements.lock`).
 
-## Unreleased
+## 0.118.0 — 2026-11-29
+
+### In short
+
+One change breaks; 0.117.0 is the last version with the old behaviour. The standard stays 0.33 and the run record schema 5, so no protocol and no run is migrated.
+
+What changes in use:
+
+- **An input changed after the adoption is held at every repeat cost.** At `high` finalize now compares each recorded input's bytes, as at `low`, and the commit and the stop reach an area through the files its adopted run read, also outside the area.
+- **An older run can be audited before its adoption:** `labkit-audit AREA --mode analysis --run RUN_ID`.
+- **Agent instructions for writing:** the guide separates scientific writing (protocols, notes, result claims) from technical documentation.
+- **A state model of one area** in `docs/model/`, checked by TLC and drawn at three levels of resolution (`just model`).
+
+What to do when a lab moves to this release:
+
+1. **Pin the new version in every checkout of the repo.**
+2. **A lab with adopted runs at `repeat_cost = "high"`:** finalize, report-check and the commit now refuse an adopted run whose recorded input changed since it ran; restore the input or measure anew.
 
 ### Breaking
 
@@ -11,6 +27,8 @@ labkit does not carry legacy paths: a format or API change is a break, announced
 - **A changed input of an adopted run is held at every repeat cost, and the commit and the stop reach it wherever it lies.** Two gaps, each replayed against the real commands (`docs/notes/2026-11-27-adopted-input-gaps.md`). (1) At `repeat_cost = "high"` finalize compared no input bytes (its provenance station was "n/a — the agent audit covers provenance there"), so an input changed after the adoption passed finalize, report-check and the commit. Now each input the run recorded in `data=` is held to the bytes it recorded at both repeat costs (`file_record_check.recorded_bytes_findings`); that every input is recorded, and git's half, stay owed at `low` only. (2) The stop and the commit reached an area through its files, its promises' scope, bound validation and imported helpers, not through its adopted run's inputs: a commit of a changed data file outside the area alone passed. Now an area is reached as well by every file its adopted run recorded as an input, or one under a recorded directory (`scope_sha.adopted_inputs`); an adopted run whose record does not read reaches its area. The input-origins station tells changed bytes as a note at both repeat costs, since the provenance station holds them (`station_input_origins(provenance_holds_record=…)`, formerly `provenance_holds_bytes`).
 
 ### Added
+
+- **A state model of one area (`docs/model/`).** `AreaLifecycle.tla` models one area with one protocol and one registered report as a TLA+ specification; TLC checks 14 rules on two runs with every kind of change (registration, code, an input outside the area, one inside it, the Conclusion), on both repeat costs and both protocol types. Its charts draw it at three levels of resolution. `just model` builds both and needs Java, Node, TLC and a patched statechart command (`docs/model/README.md`, "Build it again"). The model found the two input gaps under Breaking; what it leaves out is listed in its README. It is documentation and a design check, not a gate: no command reads it.
 
 - **Agent instructions distinguish scientific writing from technical documentation.** The shared guide (`labkit-next --guide`, "Writing protocols and documentation") gives research and documentation criteria without requiring personal skills. Protocols receive a writing pass before their first run and before adoption; other authored documents are reviewed when drafted or revised. Available `scientific-writing` and `technical-writing` skills support those passes. The stamped `AGENTS.md` points to the guide, and `CLAUDE.md` uses the same entry. This is guidance for the writing agent, not a new model call or gate.
 
