@@ -1,6 +1,6 @@
 # Audit decisions and bounded repair review — proposal
 
-Status: proposal for the author, 2026-11-24; no implementation, contract change, audit decision, model call, or release. Revised 2026-11-29: the author decided the shape of the release with an objection (section 4); still not implemented. This develops the approved but unimplemented [release-policy direction](2026-11-16-audit-record-lifecycle.md#decisions-by-the-author--2026-11-16-not-implemented). It is not a way to release the current ArgMining experiments under today's rules.
+Status: proposal for the author, 2026-11-24; no implementation, contract change, audit decision, model call, or release. Revised 2026-11-29: the author decided the shape of the release with an objection (section 4); still not implemented. The three cases were replayed on today's labkit the same day (section 9). This develops the approved but unimplemented [release-policy direction](2026-11-16-audit-record-lifecycle.md#decisions-by-the-author--2026-11-16-not-implemented). It is not a way to release the current ArgMining experiments under today's rules.
 
 The recommendation is to keep evidence and reproducibility checks strict, make each finding separately decidable, and give scientific disagreements an explicit human decision path. Start by replaying three recorded cases with fixed stand-in audit answers. Implement a contract change only after the author approves that replay and the decisions below.
 
@@ -90,15 +90,85 @@ Acceptance cases:
 
 ## 8. Author decisions still needed
 
-1. Approve the three-case replay as the next bounded design task; it authorizes no release-policy implementation yet.
+1. Done 2026-11-29: the three-case replay (section 9); it authorizes no release-policy implementation.
 2. Decided 2026-11-29 (section 4): no global setting; an author release on a `limitation`, also for an `implementation` finding, effective from its own commit; timing read off the audit kind. Technical prerequisites remain mandatory.
 3. Decide whether existing progress accounts suffice for evidence preservation; specify a new snapshot contract only after a failing case is demonstrated.
 
 The proposal changes no existing audit, classification, or result. It supplies a reviewable work order; existing TODO priority and the author's subsequent decisions determine implementation.
 
+## 9. Replay of the three cases on today's labkit — 2026-11-29
+
+Step 1 of section 7, on the author's go of 2026-11-29. No contract change, no model call, no change to the ArgMining laboratory. The replay runs on labkit checkout `f540f05e` (0.118.0 and later commits), not on the pinned 0.115.0 the episode used.
+
+**How.** `tests/test_release_objection_replay.py` (marked `slow`, 10 tests) replays each case on the count task in a staged lab. The auditor and the second reviewer give fixed answers through `tests/answer_audit.py`; every other step is a command an agent runs. The findings are synthetic and keep only the kind of finding, its subject and the order of decisions; no ArgMining data enters this repository. The fixed answers include rejecting reviews, a follow-up auditor who keeps the other reading, and a genuinely new fault found in a follow-up. The originals behind each case are kept with their sha256 digest, source path and commit in the internal evidence repository (`2026-11-29-release-objection-replay/SOURCES.tsv`). The counting case's finding lies in the 22:41 audit of the same commit `ea79373`, not in the 19:33 or 23:04 records named in section 2.
+
+### Case 1: a counting fault (wrong denominator)
+
+**What happened.** The 22:41 audit found that `evaluate_rows` took per-draw shares and their denominators over all 84 asked pairs, not over the 82 pairs of the classification it evaluated under; the kept difference was unaffected. The agent decided `fixed` with a hand-computed test that failed on the old code. It re-evaluated the same answers without a model call and had an independent recount agree on 205 keys.
+
+**Today.**
+
+- `limitation` is refused: "an implementation finding is no limitation" (`labkit/formats/finding_decisions.py:74`, through `subject_refusal`, `:47`).
+- `false-positive` ("the mean is unchanged") holds the adoption until a second reviewer upholds it (`labkit/gates/report_decisions.py:402`). A rejecting review keeps it held (`reviews.released_by`, `labkit/formats/reviews.py:151`).
+- While the BLOCKER is undecided, the commit hook refuses the commit (`labkit/gates/agent_hooks.py:491`).
+- The repair route works: `fixed`, measure again, follow-up audit. A new fault that the follow-up finds holds the number again until it is decided and repaired.
+- Repeated work: a follow-up verdict binds the state it saw. After a second repair, the first repair, already judged `resolved`, has to be judged again: "followed up in …, which no longer covers this state" (`labkit/formats/followup.py:429`). In the replay, one fault and the fault it uncovered took two further measurements and at least two follow-up audits, the second of which has to judge both repairs. The test's third follow-up shows why: one that judges only the second repair leaves the number held.
+
+**Under the decided design.** Nothing changes without an author release, and that is the intent. With one, the number would pass, shown as released with an objection. The release would not make the counts right; section 4 leaves that duty with the author.
+
+**Where today's route already suffices.** Repair, a discriminating test, and the unchanged-answer correction route (`docs/workflow.md`) cover this case; the experiment took that route. The replay used a new measurement instead of a derived run, so it does not exercise the derived-run route. Existing tests cover that route.
+
+**Gap.** The author release does not touch the re-judging of an earlier repair after a later code change. That is section 5's subject (follow-up bound to the repaired state).
+
+### Case 2: a disputed reading (the hospital scenario)
+
+**What happened.** The 19:33 audit raised a BLOCKER classed `implementation`: two scenarios in which the vaccine causes hospital admissions were classified as compatible with the context sentence that admissions did not increase. The agent decided `false-positive` with a reasoned reading and a post-hoc sensitivity analysis. The follow-up audits judged the decision `unresolved` and carried the BLOCKER into the next record each time. In commit `ea79373` it appears in five analysis records (19:33, 21:34, 22:41, 23:04, and 2026-11-25 19:58). The author's post-hoc reclassification, decided `fixed` on the 23:04 record, was judged `not_assessable` by the follow-up of 2026-11-25 19:58 and carried again.
+
+**Today.**
+
+- `limitation` is refused, as in case 1. `--findings` offers three ways out: repair, `false-positive`, or a handover with the finding left open.
+- After a rejection, a review of the same decision is refused: "another draw settles nothing" (`labkit/gates/decision_review.py:502`). An `--again` draw that upholds releases nothing; the adoption then reads "contested over 2 draws" (`labkit/formats/reviews.py:441`).
+- A post-hoc change decided `fixed`, measured again, and judged `unresolved` by the follow-up: the BLOCKER is carried into the new record undecided ("carried from …#1 (unresolved)", `labkit/formats/followup.py:304`). Commit and adoption are held until it is decided again; this is the chain the experiment went through.
+- **The loop door.** After a rejection, the agent rewrote the reason with nothing else changed. That owed a new review, and one upholding review released the number: the adoption passed, `report-check: all clear.`, and the protocol carries no line of the auditor's objection or the rejecting review. Only the audit record and `--findings` keep the replaced decision. In the replay, one rewording and two reviews sufficed; labkit sets no limit on how often a reason is reworded.
+
+**Under the decided design.** The author could decide `limitation` on the `implementation` finding with a release. The objection would stay among the result's limits and be shown on every check as released with an objection. A follow-up audit could still object without lifting the release. This removes the need to call a defensible disagreement `false-positive`, and with it the repeated reviews and the carried chain.
+
+**Where today's route already suffices.** The handover is an admissible end and keeps the finding open; experiment 12 ended that way. The post-hoc step with sensitivity was possible and was recorded.
+
+**Gap.** The design adds a visible path but does not close the clean one. A reworded `false-positive` that a later reviewer upholds still yields a clean result, although a rejecting review of the same finding is on record. Whether an earlier rejection should be shown beside the release is a decision for the author.
+
+### Case 3: a mixed finding (experiment 12)
+
+**What happened.** The 11:28 audit combined two claims in one BLOCKER: the served instance of the scenario run was unrecorded, and its effective sampling was unknown. The agent decided `false-positive` with a reason that answered the first claim (the digest was read by hand before and after the run and named in commit `a882dee`) and conceded the second, which it had decided as a limitation on the separate sampling finding. The second reviewer rejected the decision because it answered "half of what the finding says". The author handed the experiment over without a result.
+
+**Today.**
+
+- A finding has one status. Decided `false-positive` on a reason that answers one claim, it is held by a rejecting review, as in the experiment. The replay fixes the reviewer's verdict, so it shows what each verdict does, not that a reviewer tells the halves apart.
+- The twin: if the reviewer upholds, the whole finding closes and the adoption passes. No mechanical check sees that the reason concedes half of the finding; only the second reviewer does (agent audit).
+- The honest split, one claim misread and one a limit, has no form. A decision names the whole finding, and `limitation` is refused for an `implementation` finding.
+
+**Under the decided design.** The author release could keep the whole finding as a `limitation` whose reason names both parts. That is more honest than `false-positive`, but the claims are still not decided separately.
+
+**Where today's route already suffices.** The reviewer caught the wholesale dismissal, and the handover kept the open question. When an auditor writes separate findings, as the 11:28 audit did for the sampling statement, each is decided on its own.
+
+**Gap.** Separate decisions per claim exist only when the auditor writes separate findings (section 3, guidance only). That a mixed finding is not dismissed wholesale rests on the second reviewer, not on a guaranteed check.
+
+### Acceptance cases of section 7, today
+
+| Acceptance case                                                                 | Today (replayed)                                                                                                                                | With the author release                       |
+|---------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------|
+| Wrong counts block without an author release; the repair gets repair coverage   | met: held under `limitation` and an unreviewed or rejected `false-positive`; released after repair, new measurement and follow-up               | not built; the release would pass the number  |
+| A mixed finding cannot be dismissed wholesale on one component's evidence       | not guaranteed: a rejecting reviewer holds it, an upholding one releases the whole finding                                                      | not addressed by the design                   |
+| A disagreement keeps objection, readings, decision, sensitivity; held, or shown | partly: held while no reviewer upholds, and the record keeps replaced decisions; a reworded reason and one upholding review give a clean result | not built; would show the objection on checks |
+| Changed decisions reuse no stale confirmation; a new fault in follow-up blocks  | met: a decision changed after a review owes a new one; a stale follow-up is judged again; a new fault holds                                     | unchanged                                     |
+| A pending work snapshot is preservable but not adopted evidence                 | not replayed in this step                                                                                                                       | —                                             |
+| Prompt deduplication keeps every evidence version                               | not replayed in this step                                                                                                                       | —                                             |
+
+What the replay does not show: what a real auditor or reviewer would answer (the answers are fixed); the derived-run correction route; the report review, since the count lab registers no report; and labkit 0.115.0, the version the episode ran.
+
 ## Sources and relation to existing work
 
-Current behaviour was checked in labkit checkout `8a00de6f`; the ArgMining laboratory used pinned 0.115.0 during the episode. Current checkout features must not be described as available under that pin.
+Current behaviour in sections 1–8 was checked in labkit checkout `8a00de6f`, the replay of section 9 on `f540f05e`; the ArgMining laboratory used pinned 0.115.0 during the episode. Current checkout features must not be described as available under that pin.
 
 - [Agent guide: finalize, audit and decide](../../labkit/docs/agent-guide.md#4-finalize-audit-and-decide): subjects, decisions, follow-up and decision-review obligations.
 - [Workflow: repair and recovery](../workflow.md#repair-and-recovery): correction routes and stage-specific checks.
@@ -107,4 +177,4 @@ Current behaviour was checked in labkit checkout `8a00de6f`; the ArgMining labor
 - Codex, three read-only second opinions on 2026-11-29 (not kept): the reuse of `limitation`, the dropped switch, and the commit as the point from which a release counts.
 - [Keeping a decision taken back](2026-11-25-keep-decisions-taken-back.md): the parallel proposal for preserving superseded decisions; this note neither chooses its format nor changes its review digest.
 
-No synthetic replay, runtime test, external audit, or improvement in research validity is claimed by this document.
+Section 9 reports a synthetic replay with fixed answers; no external audit and no improvement in research validity is claimed by this document.
