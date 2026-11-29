@@ -1,6 +1,6 @@
 # Audit decisions and bounded repair review — proposal
 
-Status: proposal for the author, 2026-11-24; no implementation, contract change, audit decision, model call, or release. This develops the approved but unimplemented [release-policy direction](2026-11-16-audit-record-lifecycle.md#decisions-by-the-author--2026-11-16-not-implemented). It is not a way to release the current ArgMining experiments under today's rules.
+Status: proposal for the author, 2026-11-24; no implementation, contract change, audit decision, model call, or release. Revised 2026-11-29: the author decided the shape of the release with an objection (section 4); still not implemented. This develops the approved but unimplemented [release-policy direction](2026-11-16-audit-record-lifecycle.md#decisions-by-the-author--2026-11-16-not-implemented). It is not a way to release the current ArgMining experiments under today's rules.
 
 The recommendation is to keep evidence and reproducibility checks strict, make each finding separately decidable, and give scientific disagreements an explicit human decision path. Start by replaying three recorded cases with fixed stand-in audit answers. Implement a contract change only after the author approves that replay and the decisions below.
 
@@ -28,24 +28,34 @@ The source corpus is the retained ArgMining repository: experiment 15's audit re
 
 **Second, choose the action from the change.** Do not add another subject enum for every kind of uncertainty.
 
-| What is established or still disputed              | Required work                                                                                                                              | What remains held                                                                                                                                         |
-|----------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Demonstrated code/data breach                      | Repair, a discriminating test, a recorded run and targeted follow-up. Reuse answers only when the supported unchanged-answer path applies. | Claims depending on the faulty computation.                                                                                                               |
-| Description is wrong but execution unchanged       | Correct the named field and obtain the existing follow-up.                                                                                 | Claims misstated by that field; no new model answers merely for a prose correction.                                                                       |
-| Evidence is insufficient and a check can settle it | Use the existing `undetermined` diagnostic, recording its result and scope.                                                                | Claims needing that evidence. A diagnostic result does not automatically choose a scientific interpretation.                                              |
-| Multiple readings remain defensible                | State the readings, their effect on inclusion and claims, the author's choice, and sensitivity where possible.                             | Clean approval remains unavailable while the audit objection stands; use only the proposed author-selected release policy below or the existing handover. |
+| What is established or still disputed              | Required work                                                                                                                              | What remains held                                                                                                                      |
+|----------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| Demonstrated code/data breach                      | Repair, a discriminating test, a recorded run and targeted follow-up. Reuse answers only when the supported unchanged-answer path applies. | Claims depending on the faulty computation.                                                                                            |
+| Description is wrong but execution unchanged       | Correct the named field and obtain the existing follow-up.                                                                                 | Claims misstated by that field; no new model answers merely for a prose correction.                                                    |
+| Evidence is insufficient and a check can settle it | Use the existing `undetermined` diagnostic, recording its result and scope.                                                                | Claims needing that evidence. A diagnostic result does not automatically choose a scientific interpretation.                           |
+| Multiple readings remain defensible                | State the readings, their effect on inclusion and claims, the author's choice, and sensitivity where possible.                             | Clean approval remains unavailable while the audit objection stands; use only the author release (section 4) or the existing handover. |
 
 Revising a classification after ratings were seen remains post-hoc even when the result does not change. It requires its own recorded step and input version; the earlier result is never relabelled as pre-specified. A disputed interpretation is not automatically a false positive.
 
 ## 4. Human decision with an explicitly retained objection
 
-The default remains strict release. The already approved alternative direction is release **with a documented audit objection**, not a clean audit. The author or laboratory selects the policy; the executing agent may not relax it. If it is selected after results were seen, that timing must be explicit. The choice does not retroactively validate the original registration or remove an auditor's rejection.
+Decided by the author on 2026-11-29, after three rounds with Codex; not implemented. The aim is the smallest design that removes the reviewer loop without hiding an objection.
 
-The proposed alternative requires a persistent decision tied to the protocol, result run, affected finding states, final claim, and author authorization. It records the reason, unresolved readings, changed or withheld claims, and any sensitivity analysis. Adoption and the final report must show the objection and policy prominently. A changed decision or conclusion requires its coverage to be checked again.
+**Strict stays the default; the exception is an author release on one finding.** No global setting: a switch in a repository file could be flipped by the same agent, so it would make a change visible, which the release itself already is. A switch that refuses author releases for a whole laboratory is a small addition once a laboratory asks for it.
 
-Mechanical duties still hold: readable and retained records, available measurements, input/output integrity, declared changes, and a reproducible computation. A demonstrated calculation error is repaired, not waived. Missing evidence is not manufactured by an author signature. Claims that the available provenance cannot support must be reduced or withheld. The author cannot obtain a clean approval merely by selecting the alternative policy.
+**The release reuses the decision `limitation`.** A `limitation` already keeps the finding among the result's limits with its reason and effect (`findings.CLOSING` does not contain it). The author release adds one thing to such a decision: who answers for the release, with its reason and the claims it affects, bound to the protocol, the result run, the decision and the final claim. A later change to any of these voids it. It goes through the existing decide command; no hand-written field, no new record type, no new command, no new finding states.
 
-This is a proposed release contract, not an existing flag. Storage, command spelling, and report fields require the author's decision; introduce no guessed CLI in the meantime. The alternative should check that the decision and limitation are complete and bound to the right state. It must not require another model to agree with the disputed scientific reading, since that would recreate the same loop.
+**It may also release a finding the auditor classified `implementation`.** Otherwise the disputed reading of case 2 is covered only when the auditor happened to choose `statement`. The auditor's classification, the finding's text, rejecting second reviews and both readings stay in the record.
+
+**It takes effect only from its own commit.** Until then it is a request. A commit holds the decision history: a later version may only add entries (`decision_history.history_kept`, held by `evidence.record_changed`), so a committed release cannot be removed or rewritten without a refusal. Entries between two commits have no witness; this is why an uncommitted release releases nothing. The release and its reason must be added to the history's kept keys (today `status`, `reason`, `effect`, `until`).
+
+**It is never counted as a confirmation.** `reviews.released_by` stays unchanged, since it also decides report claims. One shared rule decides "released with an objection"; `finalize`, adoption, the report, `report-check` and the commit hook show it on every check as its own line, apart from "every finding decided" and from a clean audit. The follow-up audit may still object; its objection is shown and kept, and it does not lift a valid author release. The report-review instruction must tell a disclosed objection from a hidden one or a deviation shown as clean, or the loop returns through the report review.
+
+**Timing is read, not declared.** A released analysis finding was released after the results were known. For a preflight finding the release says "release of a preflight finding": the audit kind dates the finding, not the release, which may come after the run.
+
+**The honest limit.** labkit cannot tell the author from the agent: the agent can run the command and commits under the author's name. What labkit guarantees is that a committed release is never silent and never removed unnoticed. That a demonstrated calculation error is repaired rather than released stays a duty of the author, not something the release proves. The house rule that the agent hands the command to the author, who runs it, is a rule, not a check.
+
+Mechanical duties still hold: readable and retained records, available measurements, input/output integrity, declared changes, and a reproducible computation. Missing evidence is not manufactured by a release. Claims that the available provenance cannot support must be reduced or withheld. It must not require another model to agree with the disputed scientific reading, since that would recreate the same loop.
 
 ## 5. Bound follow-up to the repaired state
 
@@ -67,13 +77,13 @@ History remains complete. Showing identical protocol field versions once with ex
 
 1. **Replay and proposed contract only:** prepare the three fixtures, map today's decisions and the intended paths, and enumerate the exact refusal or repeated work. No paid audit and no change to a live experiment.
 2. **Smallest intervention first:** atomic-finding guidance and bounded follow-up evidence; use existing progress accounts and correction routes. Run fixtures with fixed reviewer answers that include disagreement and newly discovered real faults.
-3. **Separate author-approved contract step:** implement the release policy and work-snapshot change only if the replay shows they are still needed. Default strict, preserve existing review bindings, and announce any format/API change with the last compatible version. No rollout into laboratories as a side effect.
+3. **Separate author-approved contract step:** implement the author release (section 4) and the work-snapshot change only if the replay shows they are still needed. Default strict, preserve existing review bindings, and announce any format/API change with the last compatible version. No rollout into laboratories as a side effect.
 
 Acceptance cases:
 
-- Wrong counts block release, even under the alternative policy; a corrected evaluator and preserved original answers produce a new result with repair coverage.
+- Wrong counts block release without an author release; a corrected evaluator and preserved original answers produce a new result with repair coverage. With an author release the number passes, shown on every check as released with an objection — the release does not prove the counts right.
 - A mixed finding cannot be dismissed wholesale by evidence addressing only one component.
-- A scientific disagreement retains the original objection, both readings, the author's decision, and post-hoc sensitivity; strict release stays held, while the alternative reports its open objection instead of a clean pass.
+- A scientific disagreement retains the original objection, both readings, the author's decision, and post-hoc sensitivity; without an author release it stays held; with a committed one the report shows its open objection instead of a clean pass.
 - Changed decisions or conclusions do not reuse stale confirmations. A genuinely new fault in follow-up still blocks the affected claim.
 - A pending work snapshot is preservable but cannot be rendered as adopted evidence. An existing supported progress-account path is tested before any new format is added.
 - Prompt deduplication preserves every required evidence version and its references without claiming unchanged model verdicts.
@@ -81,7 +91,7 @@ Acceptance cases:
 ## 8. Author decisions still needed
 
 1. Approve the three-case replay as the next bounded design task; it authorizes no release-policy implementation yet.
-2. Confirm the alternative policy's eligibility and who may select it, including explicit disclosure of selection after results. Technical prerequisites remain mandatory.
+2. Decided 2026-11-29 (section 4): no global setting; an author release on a `limitation`, also for an `implementation` finding, effective from its own commit; timing read off the audit kind. Technical prerequisites remain mandatory.
 3. Decide whether existing progress accounts suffice for evidence preservation; specify a new snapshot contract only after a failing case is demonstrated.
 
 The proposal changes no existing audit, classification, or result. It supplies a reviewable work order; existing TODO priority and the author's subsequent decisions determine implementation.
@@ -94,6 +104,7 @@ Current behaviour was checked in labkit checkout `8a00de6f`; the ArgMining labor
 - [Workflow: repair and recovery](../workflow.md#repair-and-recovery): correction routes and stage-specific checks.
 - [Audit record lifecycle](2026-11-16-audit-record-lifecycle.md): retained evidence and the approved, unimplemented release-policy direction.
 - [Analysis correction on unchanged answers](2026-11-24-analysis-correction-on-unchanged-answers.md): existing correction work, not re-opened here.
+- Codex, three read-only second opinions on 2026-11-29 (not kept): the reuse of `limitation`, the dropped switch, and the commit as the point from which a release counts.
 - [Keeping a decision taken back](2026-11-25-keep-decisions-taken-back.md): the parallel proposal for preserving superseded decisions; this note neither chooses its format nor changes its review digest.
 
 No synthetic replay, runtime test, external audit, or improvement in research validity is claimed by this document.
