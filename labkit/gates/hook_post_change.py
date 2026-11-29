@@ -92,7 +92,7 @@ def evidence_areas(repo: Path, entries: list[tuple[str, str]]) -> list[Path]:
         area = find_area(path, repo)
         if area is None:
             continue
-        inside = path.resolve().relative_to(area.resolve()).parts
+        inside = own_path(path).relative_to(area.resolve()).parts
         if inside and inside[0] in EVIDENCE_DIRS and area not in out:
             out.append(area)
     return out

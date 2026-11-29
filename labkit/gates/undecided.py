@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from labkit.formats import attempts, evidence, handovers
-from labkit.formats.repo import rel_posix
+from labkit.formats.repo import own_path, rel_posix
 from labkit.formats.area_state import state_of
 from labkit.formats.area_state import file_state_of
 from labkit.formats.scope_sha import areas_touched
@@ -75,7 +75,7 @@ def undecided_state(
     out: list[str] = []
     acknowledged: list[str] = []
     areas = areas_touched(paths, repo, staged=staged)
-    changed = {p.resolve() for p in paths}
+    changed = {own_path(p) for p in paths}
     # an area removed with its protocol is found by no protocol walk; its
     # journal copy is the one thing left that names what it held
     areas += [

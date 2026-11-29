@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import ast
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -77,6 +77,7 @@ from labkit.formats.repo import (
     AmbiguousArea,
     area_path,
     layout_root,
+    own_path,
     resolves_under,
     resolve_area,
     protocols_in,
@@ -317,6 +318,17 @@ def declared_scope_files(protocols: list[Path]) -> list[Path]:
     as it is — the caller names it; a malformed block raises
     `promises.PromiseError` (a ValueError). The audit reads these in full
     for its protocol; the stamp covers them for every protocol of the area."""
+    out: list[Path] = []
+    for f in _declared_scope_links_kept(protocols):
+        if f.resolve() not in out:
+            out.append(f.resolve())
+    return out
+
+
+def _declared_scope_links_kept(protocols: list[Path]) -> list[Path]:
+    """The scope files of `declared_scope_files` as declared, a link kept
+    (`own_path`), each once, in order: what `areas_touched` compares a
+    changed link with. Raises as `declared_scope_files`."""
     from labkit.formats import promises  # layer 1 both; promises imports this module
 
     out: list[Path] = []
@@ -326,7 +338,7 @@ def declared_scope_files(protocols: list[Path]) -> list[Path]:
             continue
         for p in block.promises:
             for entry in p.scope:
-                f = (protocol.parent / entry.split(":", 1)[0]).resolve()
+                f = own_path(protocol.parent / entry.split(":", 1)[0])
                 if f not in out:
                     out.append(f)
     return out
@@ -408,7 +420,7 @@ def import_reach(area: Path, repo: Path) -> set[Path]:
 def areas_touched(paths: list[Path], repo: Path, *, staged: bool) -> list[Path]:
     """The areas PATHS touch: the area each path lies in (`repo.areas_of`),
     every area whose promises declare a path in their scope
-    (`declared_scope_files`) — a rubric or a label file read at run time
+    (`_declared_scope_links_kept`) — a rubric or a label file read at run time
     determines the number though no code imports it — every area whose
     stamp covers the path as bound validation evidence
     (`validation_sources`: a changed validation stales the audit of the
@@ -418,7 +430,9 @@ def areas_touched(paths: list[Path], repo: Path, *, staged: bool) -> list[Path]:
     for a path under
     a LOCAL_ROOT every area whose code imports it (`import_reach`): a
     shared helper changed or deleted reopens the numbers that rest on it as
-    a script in the area does. The protocols are the file state's
+    a script in the area does. A changed path counts where it lies: a link
+    added, bent or deleted is a change of the link, not of the file it names
+    (`_reaches`). The protocols are the file state's
     (`repo.protocols_in`): the index's when STAGED — a protocol deleted
     only in the tree is still in the commit —, else the tree's; their text
     is read from the working tree, as the area's code is. An area whose protocol
@@ -429,7 +443,9 @@ def areas_touched(paths: list[Path], repo: Path, *, staged: bool) -> list[Path]:
     root = repo.resolve()
     protocols = protocols_in(root, staged=True) if staged else None
     out = areas_of(paths, root, protocols)
-    changed = {p.resolve() for p in paths}
+    # a changed path where it lies: a link added, bent or deleted is a
+    # change of the link, not of the file it names (`_reaches`)
+    changed = {own_path(p) for p in paths}
     shared = [p for p in changed if any((root / r) in p.parents for r in LOCAL_ROOTS)]
     every = protocols if protocols is not None else repo_protocols(root)
     for area in sorted({p.parent for p in every}):
@@ -456,12 +472,12 @@ def reached_from_outside(
     cannot be read (a promise block, a protocol or its `[result]` table,
     an adopted run's record, the area's code): the gate is the safer answer (`areas_touched`)."""
     try:
-        declared = declared_scope_files(protocols)
+        declared = _declared_scope_links_kept(protocols)
     except (ValueError, OSError):
         return True
-    if changed.intersection(declared):
+    if _reaches(changed, declared):
         return True
-    if changed.intersection(f.resolve() for f in validation_sources(area)):
+    if _reaches(changed, validation_sources(area)):
         return True
     try:
         inputs = adopted_inputs(area, protocols)
@@ -473,7 +489,7 @@ def reached_from_outside(
         UnicodeError,
     ):
         return True
-    if any(p == i or i in p.parents for p in changed for i in inputs):
+    if _reaches(changed, inputs, under=True):
         return True
     if not shared:
         return False
@@ -481,7 +497,24 @@ def reached_from_outside(
         reach = import_reach(area, root)
     except SourceError:
         return True
-    return any(p in reach for p in shared)
+    # an import names the module through a link in a LOCAL_ROOT: a bent
+    # link there is a changed module, so the target counts as well
+    return any(p in reach or p.resolve() in reach for p in shared)
+
+
+def _reaches(changed: set[Path], deps: Iterable[Path], *, under: bool = False) -> bool:
+    """Whether a CHANGED path (each taken where it lies, `own_path`) is one
+    of DEPS — or, with UNDER, lies below one (a recorded directory). Each
+    dependency counts twice: where it lies, so a link it names that is
+    added, bent or deleted reaches it, and resolved, so a change of the
+    file a link names reaches it as well. A changed link is never taken
+    for its target: the target's bytes did not change."""
+    for dep in deps:
+        ids = {own_path(dep), dep.resolve()}
+        for path in changed:
+            if path in ids or (under and any(i in path.parents for i in ids)):
+                return True
+    return False
 
 
 def adopted_inputs(area: Path, protocols: list[Path]) -> list[Path]:

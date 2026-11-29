@@ -118,7 +118,8 @@ def before_run(
     in an area with several protocols and none named by the script it
     names no `--protocol`, and preflight cannot run there — the line says
     so. One script per call."""
-    area = find_area(script, stop)
+    # a linked script belongs to the area of the file it runs
+    area = find_area(script.resolve(), stop)
     if area is None:
         return False, with_way_out(
             f"{script.name}: opens a run, but no PROTOCOL-*.md above it — unbound "

@@ -1085,11 +1085,14 @@ def find_area(
     path: Path, stop: Path | None = None, protocols: list[Path] | None = None
 ) -> Path | None:
     """The nearest directory above PATH holding a PROTOCOL-*.md, or None;
-    the walk ends at STOP (the repo root) without leaving it. PROTOCOLS,
+    the walk ends at STOP (the repo root) without leaving it. PATH is taken
+    where it lies (`own_path`): a symbolic link belongs to the area of its
+    directory, not to the area of the file it names — a caller that wants
+    the target's area passes the resolved path. PROTOCOLS,
     when given (resolved paths, such as `indexed_protocols`), are the
     protocols that make a directory an area instead of the working tree's."""
     homes = None if protocols is None else {p.parent for p in protocols}
-    for d in path.resolve().parents:
+    for d in own_path(path).parents:
         if (d in homes) if homes is not None else area_protocols(d):
             return d
         if stop is not None and d == stop.resolve():
