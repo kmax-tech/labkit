@@ -12,6 +12,7 @@ but the evidence that it tried, next to them:
     model = "opus"
     scope_sha = "fa45c7618423"   # the code it would have read
     block_sha = "0c1d2e3f4a5b"   # the promises it would have read
+    prompt_sha = "9a8b7c6d5e4f"  # the prompt it sent (`digests.digest`)
     timeout_s = 900              # the time the call was given
     error = "claude-cli exit 1: …"
     command = "labkit-audit experiments/09-x --mode preflight"
@@ -45,7 +46,7 @@ ATTEMPT_TIMEOUT_S = 900
 #: why an audit attempt failed: the backend gave no answer (`unavailable`),
 #: or an answer the requested model did not write whole (`unproven`,
 #: `llm_backends.UnprovenAnswer` — a safety stop, another model). An
-#: unproven attempt ends the auditing of that state with that model
+#: unproven attempt ends the sending of that prompt to that model
 #: (`stopped_attempt`): each further try costs the same and is likely
 #: stopped again
 FAILED_CAUSES = ("unavailable", "unproven")
@@ -63,6 +64,7 @@ class Failed:
     model: str
     scope_sha: str  # the code it would have read
     block_sha: str  # the promise block it would have read
+    prompt_sha: str  # the digest of the prompt it sent
     timeout_s: int  # the seconds the one call was given
     error: str  # what the backend said
     command: str  # the command line that tried
@@ -79,6 +81,7 @@ def write_failed(
     error: str,
     command: str,
     *,
+    prompt_sha: str,
     cause: str,
     now: float | None = None,
 ) -> Path:
@@ -86,8 +89,10 @@ def write_failed(
     and return its path: `<stamp>-<mode>-failed.toml`, never overwriting.
     SCOPE_SHA and BLOCK_SHA name what the auditor would have read, so the
     freeze gate can hold the acknowledgement to the code and promises as
-    they are now; TIMEOUT_S what the call was given; ERROR the backend's
-    words; COMMAND the line that tried; CAUSE one of FAILED_CAUSES."""
+    they are now; PROMPT_SHA the digest of the prompt sent (what
+    `stopped_attempt` compares); TIMEOUT_S what the call was given; ERROR
+    the backend's words; COMMAND the line that tried; CAUSE one of
+    FAILED_CAUSES."""
     if mode not in MODES:
         raise ValueError(f"mode {mode!r} — one of {', '.join(MODES)}")
     if cause not in FAILED_CAUSES:
@@ -103,6 +108,7 @@ def write_failed(
         f"model = {_s(model)}",
         f"scope_sha = {_s(scope_sha)}",
         f"block_sha = {_s(block_sha)}",
+        f"prompt_sha = {_s(prompt_sha)}",
         f"timeout_s = {int(timeout_s)}",
         f"error = {_s(error)}",
         f"command = {_s(command)}",
@@ -129,6 +135,7 @@ def read_failed(path: Path) -> Failed:
         "model",
         "scope_sha",
         "block_sha",
+        "prompt_sha",
         "error",
         "command",
         "cause",
@@ -154,6 +161,7 @@ def read_failed(path: Path) -> Failed:
         table["model"],
         table["scope_sha"],
         table["block_sha"],
+        table["prompt_sha"],
         timeout,
         table["error"],
         table["command"],
@@ -175,7 +183,9 @@ def failed_attempts(area: Path) -> list[Failed]:
 
 def unproven_attempts(area: Path, mode: str, sha: str, block_sha: str) -> list[Failed]:
     """The `unproven` failed attempts of MODE at the area as it is now —
-    code SHA and promises BLOCK_SHA — with any model, oldest first.
+    code SHA and promises BLOCK_SHA — with any model, oldest first. They
+    are reported (`audit_gaps`); what stops a try is `stopped_attempt`, by
+    prompt.
 
     Raises:
         FindingsError: A failed-attempt file of AREA cannot be read.
@@ -191,17 +201,23 @@ def unproven_attempts(area: Path, mode: str, sha: str, block_sha: str) -> list[F
 
 
 def stopped_attempt(
-    area: Path, mode: str, model: str, sha: str, block_sha: str
+    area: Path, mode: str, model: str, prompt_sha: str
 ) -> Failed | None:
-    """The newest `unproven` attempt of MODE with MODEL at the area as it is
-    now (`unproven_attempts`); None when there is none. `labkit-audit`
-    refuses another try on that state with that model.
+    """The newest `unproven` attempt of MODE that sent MODEL the prompt with
+    digest PROMPT_SHA; None when there is none. `labkit-audit` refuses to
+    send that prompt to that model again; any other prompt — another run,
+    other code or promises, another earlier record shown — gets its try.
 
     Raises:
         FindingsError: A failed-attempt file of AREA cannot be read.
     """
     fitting = [
-        f for f in unproven_attempts(area, mode, sha, block_sha) if f.model == model
+        f
+        for f in failed_attempts(area)
+        if f.cause == "unproven"
+        and f.mode == mode
+        and f.model == model
+        and f.prompt_sha == prompt_sha
     ]
     return fitting[-1] if fitting else None
 

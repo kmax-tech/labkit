@@ -89,6 +89,7 @@ from labkit.checks.audit_binding import AuditError
 from labkit.formats import (
     attempts,
     console,
+    digests,
     failed_attempts,
     findings,
     audit_files,
@@ -249,17 +250,20 @@ def _answer_or_record(
     and propagates as it is, so none is written for it.
 
     An answer the model did not write whole (`llm_backends.UnprovenAnswer`)
-    is recorded with cause `unproven`, and from then on this state is not
-    sent to this model again (`failed_attempts.stopped_attempt`): the next try is
-    refused before any call."""
+    is recorded with cause `unproven`, and from then on this prompt is not
+    sent to this model again (`failed_attempts.stopped_attempt`): the next try
+    with the same prompt is refused before any call; another prompt (a newer
+    run, changed code) is sent."""
+    prompt_sha = digests.digest(prompt.encode())
     stopped = failed_attempts.stopped_attempt(
-        args.area, args.mode, args.model, stamp.sha, block_sha
+        args.area, args.mode, args.model, prompt_sha
     )
     if stopped is not None:
         raise AuditError(
-            f"{stopped.path}: {args.model} did not write its {args.mode} audit of "
-            f"this state whole — {stopped.error}\nlabkit-audit: no further try on "
-            f"the same code, promises and model; each costs as much and was stopped "
+            f"{stopped.path}: {args.model} did not write its {args.mode} audit "
+            f"whole when sent this prompt (`{stopped.command}`) — {stopped.error}"
+            f"\nlabkit-audit: no further try "
+            f"with the same prompt and model; each costs as much and was stopped "
             f"again",
             fix=other_alias_way(args.area, args.mode, args.model, args.protocol)
             + ", or leave the number unreported (report-check refuses it without an "
@@ -295,13 +299,14 @@ def _answer_or_record(
             args.timeout,
             str(exc),
             " ".join(["labkit-audit", *argv]),
+            prompt_sha=prompt_sha,
             cause="unproven",
         )
         running.end("failed", file=tried.name)
         raise AuditError(
             f"{exc}\nlabkit-audit: no audit — {args.model} did not write the answer "
-            f"whole; recorded as {tried}. Do not run it again on this state: the "
-            f"next try with {args.model} is refused",
+            f"whole; recorded as {tried}. Do not send this prompt to {args.model} "
+            f"again: the next try with the same prompt is refused",
             fix=other_alias_way(args.area, args.mode, args.model, args.protocol)
             + ", or leave the number unreported",
         ) from exc
@@ -315,6 +320,7 @@ def _answer_or_record(
             args.timeout,
             str(exc),
             " ".join(["labkit-audit", *argv]),
+            prompt_sha=prompt_sha,
             cause="unavailable",
         )
         running.end("failed", file=tried.name)

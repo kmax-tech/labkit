@@ -23,6 +23,7 @@ def attempt(area: Path, **kw: Any) -> Path:
         timeout_s=failed_attempts.ATTEMPT_TIMEOUT_S,
         error='claude-cli exit 1: "quota"',
         command="labkit-audit experiments/01-x --mode preflight",
+        prompt_sha="9a8b7c6d5e4f",
         cause="unavailable",
     )
     args.update(kw)
@@ -42,8 +43,16 @@ class WriteRead(unittest.TestCase):
             (got.mode, got.model, got.scope_sha, got.block_sha, got.timeout_s),
             ("preflight", "opus", SHA, BLOCK, failed_attempts.ATTEMPT_TIMEOUT_S),
         )
+        self.assertEqual(got.prompt_sha, "9a8b7c6d5e4f")
         self.assertEqual(got.error, 'claude-cli exit 1: "quota"')
         self.assertIn("--mode preflight", got.command)
+
+    def test_a_file_without_the_prompt_digest_is_loud(self):
+        path = attempt(self.area)
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace('prompt_sha = "9a8b7c6d5e4f"\n', ""), "utf-8")
+        with self.assertRaisesRegex(findings.FindingsError, "prompt_sha is missing"):
+            failed_attempts.read_failed(path)
 
     def test_a_second_attempt_in_the_same_minute_does_not_overwrite(self):
         a = attempt(self.area, now=1_700_000_000)
@@ -155,6 +164,7 @@ class CoverageNamesTheStop(unittest.TestCase):
             "1 attempt(s) unproven — opus did not write the answer whole", why
         )
         self.assertIn("--model <alias>", why)
+        self.assertIn("a prompt they did not show (a newer run) does", why)
 
     def test_an_unavailable_or_other_state_keeps_the_plain_refusal(self):
         attempt(self.area, cause="unavailable")

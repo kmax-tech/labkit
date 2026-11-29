@@ -235,7 +235,7 @@ class ScoreVerdict(unittest.TestCase):
             for cause in ("unavailable", "unproven"):
                 failed_attempts.write_failed(
                     area, "analysis", "opus", "s" * 12, "b" * 12, 900,
-                    "claude-cli: …", "labkit-audit x", cause=cause,
+                    "claude-cli: …", "labkit-audit x", prompt_sha="p" * 12, cause=cause,
                 )  # fmt: skip
             out = io.StringIO()
             with contextlib.redirect_stdout(out):

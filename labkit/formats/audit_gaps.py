@@ -147,8 +147,9 @@ def audit_coverage(
                 f"no {mode} audit saw the area as it is now ({now.words()}): "
                 f"{len(stopped)} attempt(s) unproven — {models} did not write the "
                 f"answer whole (a safety stop or another model; "
-                f"{stopped[-1].path.name}); the same model is not tried again on "
-                f"this state: `{audit} --model <alias>`"
+                f"{stopped[-1].path.name}); those prompts do not go to that model "
+                f"again, a prompt they did not show (a newer run) does: `{audit}`, "
+                f"or another model: `{audit} --model <alias>`"
             )
         try:
             under_way = running(area, mode)
@@ -199,7 +200,7 @@ def audit_way(area: Path) -> str:
     the state as it stands, then its decisions."""
     return (
         f"audit this code and promise block: "
-        f"`{audit_command(area, '--mode', 'preflight')}`, then decide its findings"
+        f"`{audit_command(area, '--mode', PREFLIGHT_AUDIT)}`, then decide its findings"
     )
 
 

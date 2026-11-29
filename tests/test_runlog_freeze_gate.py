@@ -483,6 +483,7 @@ class FreezeGate(unittest.TestCase):
             failed_attempts.ATTEMPT_TIMEOUT_S,
             "claude-cli exit 1: ",
             "labkit-audit x --mode preflight",
+            prompt_sha="p" * 12,
             cause="unavailable",
         )
 

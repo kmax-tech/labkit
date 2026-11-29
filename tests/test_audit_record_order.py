@@ -37,6 +37,7 @@ class WrittenOrder(unittest.TestCase):
                 failed_attempts.ATTEMPT_TIMEOUT_S,
                 f"attempt {n}",
                 "labkit-audit x",
+                prompt_sha="p" * 12,
                 cause="unavailable",
                 now=NOW,
             )

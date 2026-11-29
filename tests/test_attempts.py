@@ -291,7 +291,7 @@ class Begin(unittest.TestCase):
     def test_a_committed_record_removed_refuses_the_next_attempt(self):
         area = area_in_repo()
         failed_attempts.write_failed(area, "analysis", "opus", "s", "b", 60, "e", "c",
-                              cause="unavailable")  # fmt: skip
+                              prompt_sha="p" * 12, cause="unavailable")  # fmt: skip
         git(area.parent.parent, "add", "-A")
         git(area.parent.parent, "commit", "-qm", "failed attempt")
         for f in (area / "audits").glob("*.toml"):
@@ -466,7 +466,7 @@ class EvidenceCopy(unittest.TestCase):
         )
         running.keep_answer("the answer as the model gave it")
         record = failed_attempts.write_failed(area, "analysis", "opus", "s", "b", 60, "e",
-                                       "c", cause="unavailable")  # fmt: skip
+                                       "c", prompt_sha="p" * 12, cause="unavailable")  # fmt: skip
         running.end("failed", file=record.name)
         return running.id, record
 
@@ -685,7 +685,7 @@ class Hook(unittest.TestCase):
             area, "analysis", "opus", "s", block_sha="b", protocol="PROTOCOL-x.md"
         )
         failed = failed_attempts.write_failed(area, "analysis", "opus", "s", "b", 60, "e",
-                                       "c", cause="unavailable")  # fmt: skip
+                                       "c", prompt_sha="p" * 12, cause="unavailable")  # fmt: skip
         running.end("failed", file=failed.name)  # as labkit-audit journals it
         git(root, "add", "-A")
         git(root, "commit", "-qm", "failed attempt")

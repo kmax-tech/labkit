@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import sys
 import tempfile
 import unittest
@@ -432,11 +433,11 @@ class Audit(unittest.TestCase):
         self.assertIn("the file is gone", err.getvalue())
         self.assertEqual(len(attempts.read_journal(area)), 1)  # no new attempt
 
-    def test_an_unproven_answer_ends_the_auditing_of_this_state_with_that_model(self):
+    def test_an_unproven_answer_ends_the_sending_of_this_prompt_to_that_model(self):
         """A try a safety classifier stops costs minutes and a dollar and
         is stopped again on the same state. The first unproven
         answer is recorded with cause `unproven`; the next try with the
-        same model on the same state is refused before any call; another
+        same model and the same prompt is refused before any call; another
         model, or a backend that merely did not answer, may try again."""
         area = repo_with()
         calls: list[str] = []
@@ -462,7 +463,7 @@ class Audit(unittest.TestCase):
 
         rc, err = audit_once()
         self.assertEqual(rc, 2)
-        self.assertIn("Do not run it again on this state", err)
+        self.assertIn("Do not send this prompt to opus again", err)
         # the way on names the other alias as a command, one models.toml holds
         self.assertIn("audit with another alias: `labkit-audit", err)
         self.assertIn("--model haiku`", err)
@@ -482,7 +483,7 @@ class Audit(unittest.TestCase):
 
         rc, err = audit_once()
         self.assertEqual(rc, 2)
-        self.assertIn("no further try on the same code, promises and model", err)
+        self.assertIn("no further try with the same prompt and model", err)
         # the second try names the other alias too
         self.assertIn("--model haiku`", err)
         self.assertEqual(calls, ["opus"])  # refused before any call
@@ -490,6 +491,38 @@ class Audit(unittest.TestCase):
 
         rc, _ = audit_once("--model", "haiku")
         self.assertEqual(calls, ["opus", "haiku"])  # another model may try
+
+    def test_the_stop_binds_the_prompt_so_a_new_run_of_the_same_code_is_audited(self):
+        """The twin: an unproven analysis attempt stops that prompt with that
+        model; a newer run on the same code and promises makes another
+        prompt, which the same model is sent."""
+        area = repo_with()
+        (area / "x.out").write_text("1\n", encoding="utf-8")
+        first = completed_run(area, "p-0123456789abcdef", "experiments/01-x/x.out")
+        sent: list[str] = []
+
+        def stopped(alias, prompt, **kw):
+            sent.append(prompt)
+            raise audit.llm_backends.UnprovenAnswer("claude-cli: written by another")
+
+        def audit_once() -> int:
+            with (
+                mock.patch.object(audit.llm, "complete", stopped),
+                mock.patch.object(audit.llm, "takes_max_tokens", lambda alias: True),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                return audit.main([str(area), "--mode", "analysis"])
+
+        self.assertEqual(audit_once(), 2)
+        (tried,) = failed_attempts.failed_attempts(area)
+        self.assertEqual(tried.prompt_sha, digests.digest(sent[0].encode()))
+        self.assertEqual(audit_once(), 2)
+        self.assertEqual(len(sent), 1)  # the same prompt: refused before any call
+        shutil.copytree(first, first.with_name("2026-01-02T00-00-00_0001"))
+        self.assertEqual(audit_once(), 2)
+        self.assertEqual(len(sent), 2)  # the newer run: another prompt, sent
+        self.assertNotEqual(sent[0], sent[1])
 
     def test_an_unavailable_backend_does_not_stop_the_next_try(self):
         area = repo_with()
@@ -2640,7 +2673,7 @@ class UnrecordedCall(unittest.TestCase):
         area = repo_with()
         failed = failed_attempts.write_failed(
             area, "preflight", "opus", "s" * 12, "b" * 12, 60, "down", "c",
-            cause="unavailable",
+            prompt_sha="p" * 12, cause="unavailable",
         )  # fmt: skip
         rc, out = findings_listing(area)
         self.assertEqual(rc, 2, out)
@@ -2658,7 +2691,7 @@ class UnrecordedCall(unittest.TestCase):
         area = repo_with()
         failed = failed_attempts.write_failed(
             area, "preflight", "opus", "s" * 12, "b" * 12, 60, "down", "c",
-            cause="unavailable",
+            prompt_sha="p" * 12, cause="unavailable",
         )  # fmt: skip
         attempts.journal_path(area).write_text("not json\n", encoding="utf-8")
         rc, out = findings_listing(area)

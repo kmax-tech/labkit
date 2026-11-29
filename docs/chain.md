@@ -200,7 +200,7 @@ the repeat cost is not lower than in the protocol's first commit — a lower tie
 
 ## code → run (an unfrozen pilot)
 
-a long pilot's `LABKIT_UNFROZEN=1` rests on a failed audit attempt at the code and promises as they are now (`audits/*-failed.toml`, written by `labkit-audit` when the backend does not answer or answers unproven — `cause`; after an `unproven` attempt `labkit-audit` refuses the same state with the same model, `failed_attempts.stopped_attempt`), else refused; `run_kind`, `unfrozen_ack` and `audit_failed` recorded
+a long pilot's `LABKIT_UNFROZEN=1` rests on a failed audit attempt at the code and promises as they are now (`audits/*-failed.toml`, written by `labkit-audit` when the backend does not answer or answers unproven — `cause`; after an `unproven` attempt `labkit-audit` refuses to send the same prompt to the same model, `failed_attempts.stopped_attempt`), else refused; `run_kind`, `unfrozen_ack` and `audit_failed` recorded
 
 - **Where:** `runlog.Run`, `failed_attempts.audit_unavailable`
 - **Command:** (every acknowledged full run)

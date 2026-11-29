@@ -126,6 +126,7 @@ class WorkflowOrientation(unittest.TestCase):
                 60,
                 "service unavailable",
                 "labkit-audit example --mode analysis",
+                prompt_sha="p" * 12,
                 cause="unavailable",
             )
             out = io.StringIO()
@@ -183,6 +184,7 @@ class WorkflowOrientation(unittest.TestCase):
                 60,
                 "service unavailable",
                 "labkit-audit example --mode analysis",
+                prompt_sha="p" * 12,
                 cause="unavailable",
             )
             tried.end("failed", file=failed.name)

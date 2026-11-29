@@ -87,6 +87,7 @@ class Area:
             900,
             "claude-cli: 2 turns where one answer takes one",
             "labkit-audit experiments/01-x --mode analysis",
+            prompt_sha="p" * 12,
             cause="unproven",
         )
 
