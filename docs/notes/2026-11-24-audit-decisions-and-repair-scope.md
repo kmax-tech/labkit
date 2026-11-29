@@ -93,6 +93,7 @@ Acceptance cases:
 1. Done 2026-11-29: the three-case replay (section 9); it authorizes no release-policy implementation.
 2. Decided 2026-11-29 (section 4): no global setting; an author release on a `limitation`, also for an `implementation` finding, effective from its own commit; timing read off the audit kind. Technical prerequisites remain mandatory.
 3. Decide whether existing progress accounts suffice for evidence preservation; specify a new snapshot contract only after a failing case is demonstrated.
+4. Decided 2026-11-29 after the replay (section 9): adoption and `report-check` show when a second reviewer rejected an earlier version of the decision now released — visible, not forbidden. Separate claims stay guidance (section 3), no mechanism to split a finding until the case recurs. Order: that display first, then the author release (section 4), then section 5, which needs its own design first.
 
 The proposal changes no existing audit, classification, or result. It supplies a reviewable work order; existing TODO priority and the author's subsequent decisions determine implementation.
 
