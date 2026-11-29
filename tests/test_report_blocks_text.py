@@ -194,12 +194,12 @@ class Blocks(unittest.TestCase):
         self.assertEqual(report_blocks.unsourced_numbers(text), [(1, ["28", "0.449"])])
 
 
-class ExamplesInCodeFences(unittest.TestCase):
-    """A block inside a fenced code block is an example the document shows
-    (a note proposing the block, a guide showing it), not a block a tool
-    wrote: no reader takes it, so no gate holds it to a protocol or a run.
-    The run ids it names stay citations a gate checks, as prose. The twin of
-    each: the same block outside the fence is read and held."""
+class ExamplesMarkThemselves(unittest.TestCase):
+    """A document that shows a block as an example marks it: from
+    `<!-- labkit example KIND` to `<!-- /labkit example KIND -->`. Nothing
+    in it is read — no block, no run id, no number. Every block line outside
+    an example is read wherever it stands, inside a Markdown code block too.
+    The twin of each: the same block without the marks is read and held."""
 
     def _result(self) -> str:
         return report_blocks.with_block("", P, RUN, f"a = 1 (run {RUN})").strip()
@@ -207,109 +207,11 @@ class ExamplesInCodeFences(unittest.TestCase):
     def _discussed(self) -> str:
         return report_blocks.with_discussion("", P, RUN, "refused").strip()
 
-    def test_a_result_block_in_a_fence_is_not_read(self):
-        for fence in ("```", "~~~", "```markdown"):
-            marker = fence[:3]
-            text = f"# Note\n\n{fence}\n{self._result()}\n{marker}\n"
-            self.assertEqual(report_blocks.blocks(text), [], fence)
-            self.assertEqual(report_blocks.generated_lines(text), set(), fence)
+    def _through(self) -> str:
+        return "\n".join(report_blocks.through_lines(ReportedThrough().stated()))
 
-    def test_the_twin_the_same_result_block_outside_a_fence_is_read(self):
-        text = f"# Report\n\n{self._result()}\n"
-        (block,) = report_blocks.blocks(text)
-        self.assertEqual((block.protocol, block.run_id), (P, RUN))
-
-    def test_a_discussion_block_in_a_fence_is_not_read(self):
-        text = f"# Note\n\n```\n{self._discussed()}\n```\n"
-        self.assertEqual(report_blocks.discussions(text), [])
-
-    def test_the_twin_the_same_discussion_outside_a_fence_is_read(self):
-        text = f"# Report\n\n{self._discussed()}\n"
-        (found,) = report_blocks.discussions(text)
-        self.assertEqual((found.protocol, found.run_id), (P, RUN))
-
-    def test_a_marker_in_a_fence_breaks_no_real_block(self):
-        # a closing line shown in a fence is no "closes no block" error
-        text = f"```\n{report_blocks.CLOSE}\n{report_blocks.DISCUSS_CLOSE}\n```\n"
-        self.assertEqual(report_blocks.blocks(text), [])
-        self.assertEqual(report_blocks.discussions(text), [])
-
-    def test_a_run_id_in_a_fence_is_still_a_citation_the_gate_checks(self):
-        text = f"# Note\n\n```\n{self._result()}\n```\n"
-        cited = report_blocks.cited_run_ids(text)
-        self.assertTrue(cited)
-        structured = report_blocks.structured_lines(
-            report_blocks.blocks(text), report_blocks.discussions(text)
-        )
-        gaps = report_blocks.cited_gaps(cited, set(), structured)
-        # a run the repo does not hold, cited as prose: told, not dropped
-        self.assertTrue(gaps)
-        self.assertEqual({g.grade for g in gaps}, {"WARNING"})
-
-    def test_an_unclosed_fence_hides_no_real_block(self):
-        # an unclosed fence runs to the end by Markdown's rule; a block after
-        # it is no example, and the gate still reads and holds it
-        text = f"# Report\n\n```\nsome output\n\n{self._result()}\n"
-        (block,) = report_blocks.blocks(text)
-        self.assertEqual((block.protocol, block.run_id), (P, RUN))
-        discussed = f"# Report\n\n~~~\n{self._discussed()}\n"
-        (found,) = report_blocks.discussions(discussed)
-        self.assertEqual(found.run_id, RUN)
-
-    def test_a_block_written_after_an_unclosed_fence_is_read(self):
-        written = report_blocks.with_block("# Report\n\n```\nlog\n", P, RUN, "a = 2")
-        (block,) = report_blocks.blocks(written)
-        self.assertEqual(block.body, "a = 2")
-        # written again, it is replaced, not doubled
-        again = report_blocks.with_block(written, P, RUN, "a = 3")
-        self.assertEqual([b.body for b in report_blocks.blocks(again)], ["a = 3"])
-
-    def test_a_longer_fence_shows_a_shorter_one_and_hides_its_block(self):
-        # a ```` fence holds a ``` line as body; the block it shows is an
-        # example, the twin after it is read
-        text = (
-            f"````markdown\n```\n{self._result()}\n```\n````\n\n{self._discussed()}\n"
-        )
-        self.assertEqual(report_blocks.blocks(text), [])
-        (found,) = report_blocks.discussions(text)
-        self.assertEqual(found.run_id, RUN)
-
-    def test_a_tilde_line_does_not_close_a_backtick_fence(self):
-        # ``` closed by nothing but ~~~ stays open: it hides no block
-        text = f"```\nlog\n~~~\n\n{self._result()}\n"
-        (block,) = report_blocks.blocks(text)
-        self.assertEqual(block.run_id, RUN)
-
-    def test_an_inline_code_span_opens_no_fence(self):
-        # ```x``` at a line's start is a code span; paired with a later ```
-        # it would hide the real block between them
-        text = f"```x``` is a span\n\n{self._result()}\n\n```\nlog\n```\n"
-        (block,) = report_blocks.blocks(text)
-        self.assertEqual(block.run_id, RUN)
-
-    def test_a_fence_line_inside_a_block_hides_no_later_block(self):
-        # a ``` left open in a real block's body is body, not a fence that
-        # pairs with the next ``` and hides the blocks up to it
-        for body in ("a = 1\n```", "```python"):
-            first = report_blocks.with_block("# Report\n", P, RUN, body)
-            other = "experiments/02-y/PROTOCOL-y.md"
-            text = report_blocks.with_block(first, other, RUN, "b = 1")
-            text += f"\n{self._discussed()}\n\n```\nlog\n```\n"
-            self.assertEqual(
-                [b.protocol for b in report_blocks.blocks(text)], [P, other], body
-            )
-            (found,) = report_blocks.discussions(text)
-            self.assertEqual(found.run_id, RUN, body)
-
-    def test_a_reported_through_block_in_a_fence_is_not_read(self):
-        stated = ReportedThrough().stated()
-        block = "\n".join(report_blocks.through_lines(stated))
-        self.assertEqual(report_blocks.through_blocks(f"```\n{block}\n```\n"), [])
-        (found,) = report_blocks.through_blocks(f"# Report\n\n{block}\n")
-        self.assertEqual(found.protocol, P)  # the twin, outside the fence
-
-    def test_a_handover_block_in_a_fence_is_not_read(self):
-        block = "\n".join(
+    def _handover(self) -> str:
+        return "\n".join(
             [
                 handovers.OPEN,
                 f'protocol = "{P}"',
@@ -319,64 +221,135 @@ class ExamplesInCodeFences(unittest.TestCase):
                 handovers.CLOSE,
             ]
         )
-        self.assertEqual(handovers.handover_blocks(f"~~~\n{block}\n~~~\n"), [])
-        (found,) = handovers.handover_blocks(f"# Report\n\n{block}\n")
-        self.assertEqual(found.protocol, P)  # the twin, outside the fence
 
-    def test_a_run_in_an_example_that_shows_a_block_is_marked_shown(self):
-        example = f"# Note\n\n```\n{self._result()}\n```\n"
-        cited = {n for n, _ in report_blocks.cited_run_ids(example)}
-        self.assertTrue(cited)
-        self.assertLessEqual(cited, report_blocks.shown_block_lines(example))
-        # the twins: the run cited in prose, in fenced console output that
-        # shows no block, or beside a shown block in the same fence, is no
-        # example of a block
-        for text in (f"the result (run {RUN})\n", f"```\nrun {RUN} done\n```\n"):
-            self.assertEqual(report_blocks.shown_block_lines(text), set(), text)
-        mixed = f"```\n{self._result()}\nkept: a = 1 (run {RUN})\n```\n"
-        shown = report_blocks.shown_block_lines(mixed)
-        self.assertEqual(shown, {2, 3, 4})  # the block's lines, not line 5
+    @staticmethod
+    def _example(kind: str, block: str, fence: bool = True) -> str:
+        shown = f"```\n{block}\n```" if fence else block
+        return (
+            f"<!-- labkit example {kind} -->\n{shown}\n<!-- /labkit example {kind} -->"
+        )
+
+    def test_a_marked_example_of_each_kind_is_not_read(self):
+        for kind, block, read in (
+            ("result", self._result(), report_blocks.blocks),
+            ("discussed", self._discussed(), report_blocks.discussions),
+            ("reported-through", self._through(), report_blocks.through_blocks),
+            ("handover", self._handover(), handovers.handover_blocks),
+        ):
+            for fence in (True, False):
+                text = f"# Note\n\n{self._example(kind, block, fence)}\n"
+                self.assertEqual(read(text), [], (kind, fence))
+                self.assertEqual(report_blocks.generated_lines(text), set(), kind)
+
+    def test_the_twin_the_same_block_in_a_code_fence_is_read(self):
+        # no marks: a code fence around a block changes nothing
+        for fence in ("```", "~~~", "```markdown"):
+            text = f"# Note\n\n{fence}\n{self._result()}\n{fence[:3]}\n"
+            (block,) = report_blocks.blocks(text)
+            self.assertEqual((block.protocol, block.run_id), (P, RUN), fence)
+        (found,) = report_blocks.discussions(f"```\n{self._discussed()}\n```\n")
+        self.assertEqual(found.run_id, RUN)
+        (through,) = report_blocks.through_blocks(f"```\n{self._through()}\n```\n")
+        self.assertEqual(through.protocol, P)
+        (handover,) = handovers.handover_blocks(f"~~~\n{self._handover()}\n~~~\n")
+        self.assertEqual(handover.protocol, P)
+
+    def test_a_stray_fence_line_turns_no_real_block_into_an_example(self):
+        # a lone ``` above a real block that a later ``` closes: the block is
+        # read all the same
+        text = f"# Report\n\n```\nlog\n\n{self._result()}\n\n```\nmore\n"
+        (block,) = report_blocks.blocks(text)
+        self.assertEqual(block.run_id, RUN)
+
+    def test_nothing_in_an_example_is_cited_or_counted(self):
+        line = f"kept: a = 0.69 (run {RUN})"
+        text = f"# Note\n\n{self._example('result', line)}\n"
+        self.assertEqual(report_blocks.cited_run_ids(text), [])
+        self.assertEqual(report_blocks.unsourced_numbers(text), [])
+        # the twin: the same line outside the example is a citation and a number
+        twin = f"# Note\n\n{line}\n"
+        self.assertEqual(report_blocks.cited_run_ids(twin), [(3, RUN)])
+        self.assertEqual(report_blocks.unsourced_numbers(twin), [(3, ["0.69"])])
+
+    def test_an_example_ends_the_paragraph_beside_a_discussion(self):
+        text = f"# R\n\n{self._discussed()}\n{self._example('result', 'a = 0.69')}\n"
+        found = report_blocks.discussions(text)
+        self.assertEqual(report_blocks.numbers_beside_discussed(text, found), [])
+
+    def test_an_example_that_does_not_read_is_refused_by_its_line(self):
+        for text, line in (
+            ("# N\n\n<!-- labkit example\nx\n", 3),  # no kind
+            ("# N\n\n<!-- labkit example result -->\nx\n", 3),  # never closed
+            ("<!-- /labkit example result -->\n", 1),  # closes none
+            (  # nested
+                "<!-- labkit example result -->\n<!-- labkit example discussed -->\n"
+                "<!-- /labkit example discussed -->\n<!-- /labkit example result -->\n",
+                2,
+            ),
+            (  # closed by another kind's line: never closed
+                "<!-- labkit example result -->\nx\n<!-- /labkit example discussed -->\n",
+                1,
+            ),
+        ):
+            for read in (
+                report_blocks.blocks,
+                report_blocks.discussions,
+                report_blocks.through_blocks,
+                report_blocks.unsourced_numbers,
+            ):
+                with self.assertRaises(report_blocks.ReportBlockError) as caught:
+                    read(text)
+                self.assertRegex(str(caught.exception), rf"^line {line}: ", text)
+            with self.assertRaises(handovers.HandoverError):
+                handovers.handover_blocks(text)
+
+    def test_a_broken_example_takes_nothing_out_of_the_citations(self):
+        # the citations select a file as a report; the block readers then
+        # refuse the example by its line
+        text = f"<!-- labkit example result -->\nrun {RUN}\n"
+        self.assertEqual(report_blocks.cited_run_ids(text), [(2, RUN)])
+
+    def test_a_closing_line_in_an_example_breaks_no_real_block(self):
+        shown = f"{report_blocks.CLOSE}\n{report_blocks.DISCUSS_CLOSE}"
+        text = f"{self._example('result', shown)}\n\n{self._discussed()}\n"
+        self.assertEqual(report_blocks.blocks(text), [])
+        (found,) = report_blocks.discussions(text)
+        self.assertEqual(found.run_id, RUN)
 
     def test_an_opening_line_that_does_not_read_is_refused_by_its_line(self):
-        # a result or discussion opener with more on it would start a block
-        # for the example walk and none for the reader: refused, not passed by
-        example = f"```\n{self._result()}\n```\n"
         for text, read in (
-            (f"<!-- labkit result: broken\n\n{example}", report_blocks.blocks),
-            (
-                f"# R\n\n<!-- labkit discussed extra\n\n{example}",
-                report_blocks.discussions,
-            ),
+            ("# R\n\n<!-- labkit result: broken\n", report_blocks.blocks),
+            ("# R\n\n<!-- labkit discussed extra\n", report_blocks.discussions),
         ):
             with self.assertRaises(report_blocks.ReportBlockError) as caught:
                 read(text)
-            self.assertRegex(str(caught.exception), r"^line [13]: ", text)
+            self.assertRegex(str(caught.exception), r"^line 3: ", text)
 
-    def test_the_twin_a_broken_opening_line_shown_in_a_fence_is_an_example(self):
-        text = "```\n<!-- labkit result: broken\n<!-- labkit discussed extra\n```\n"
+    def test_a_broken_opening_line_inside_an_example_is_not_refused(self):
+        shown = "<!-- labkit result: broken\n<!-- labkit discussed extra"
+        text = self._example("result", shown)
         self.assertEqual(report_blocks.blocks(text), [])
         self.assertEqual(report_blocks.discussions(text), [])
 
-    def test_an_opening_line_without_its_closing_line_hides_no_example(self):
-        # an unknown kind no reader refuses: it starts no block, so the
-        # example after it stays an example
-        text = f"<!-- labkit resutl\n\n```\n{self._result()}\n```\n"
-        self.assertEqual(report_blocks.blocks(text), [])
-
-    def test_a_block_shown_in_a_quoted_fence_is_not_read(self):
-        # `> ```` is no fence to the walk, but every quoted line carries
-        # `> `, so no quoted line is a block line either
+    def test_a_block_in_quoted_lines_is_not_read(self):
+        # every quoted line carries `> `, so no quoted line is a block line
         shown = "\n".join(["```", self._result(), self._discussed(), "```"])
         text = "\n".join(f"> {line}" for line in shown.split("\n"))
         self.assertEqual(report_blocks.blocks(text), [])
         self.assertEqual(report_blocks.discussions(text), [])
 
     def test_a_write_leaves_the_example_and_adds_the_real_block(self):
-        example = f"# Note\n\n```\n{self._result()}\n```\n"
+        example = f"# Note\n\n{self._example('result', self._result())}\n"
         written = report_blocks.with_block(example, P, RUN, "a = 2")
         self.assertTrue(written.startswith(example.rstrip("\n")), written)
         (block,) = report_blocks.blocks(written)
         self.assertEqual(block.body, "a = 2")
+
+    def test_the_twin_a_write_replaces_a_real_block_in_a_fence_in_place(self):
+        text = f"# Note\n\n```\n{self._result()}\n```\n"
+        written = report_blocks.with_block(text, P, RUN, "a = 2")
+        self.assertEqual([b.body for b in report_blocks.blocks(written)], ["a = 2"])
+        self.assertTrue(written.rstrip("\n").endswith("```"), written)
 
 
 class Discussions(unittest.TestCase):

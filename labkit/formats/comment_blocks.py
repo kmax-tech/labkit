@@ -16,9 +16,15 @@ The discussion and reported-through blocks (`checks.report_blocks`) and
 the handover block (`handovers`) are its kinds; `head_table` reads a head's
 TOML, and each kind checks its own keys. One
 scanner and one in-place writer for both, so the two kinds cannot drift
-apart. A block inside a closed fenced code block outside every block
-(`example_lines`) is an example the document shows and is not read; a
-fence no closing line follows hides nothing.
+apart.
+
+A document that shows a block as an example marks it as one: the example
+opens with a line that starts `<!-- labkit example KIND` — written
+`<!-- labkit example KIND -->`; anything may follow KIND — and closes
+with `<!-- /labkit example KIND -->` (`example_lines`). Nothing between is read — no block,
+no run id, no number. Every other block line is read wherever it stands,
+inside a Markdown code block too: whether a block counts never depends on
+the text around it.
 """
 
 from __future__ import annotations
@@ -28,8 +34,6 @@ import tomllib
 from collections.abc import Callable
 from typing import Any
 from dataclasses import dataclass
-
-from labkit.formats.markdown import fence_end
 
 HEAD_END = "-->"
 
@@ -64,45 +68,60 @@ def closer(kind: str) -> str:
     return f"<!-- /labkit {kind} -->"
 
 
-def block_end(lines: list[str], i: int) -> int | None:
-    """The index of the line closing the labkit block LINES[I] opens
-    (`BLOCK_OPEN`, closed by `closer` of its kind), or None when LINES[I]
-    opens none or no closing line follows. A block reader decides whether
-    an opening line reads; this walk only needs where a block ends."""
-    m = BLOCK_OPEN.match(lines[i].strip())
-    if not m:
-        return None
-    close = closer(m.group("kind"))
-    j = i + 1
-    while j < len(lines) and lines[j].strip() != close:
-        j += 1
-    return j if j < len(lines) else None
+#: the start of an example's opening line, and of its closing line
+EXAMPLE_START = "<!-- labkit example"
+EXAMPLE_END_START = "<!-- /labkit example"
+#: an example's opening line: it starts `<!-- labkit example KIND`, and
+#: anything may follow KIND (written `<!-- labkit example KIND -->`)
+EXAMPLE_OPEN = re.compile(r"^<!-- labkit example (?P<kind>[\w-]+)")
 
 
-def example_fences(lines: list[str]) -> list[tuple[int, int]]:
-    """(opening, closing) line, 0-based, of every closed fenced code block
-    of LINES that stands outside every labkit block — where a document
-    shows an example. The one walk that tells an example from a block, for
-    every block reader. Inside a block a fence line is body: a ``` left
-    open in a block's body opens no fence that would run past its closing
-    line and hide the real blocks after it. An opening line no closing
-    line follows starts no block here, so it hides no example after it
-    (the block readers refuse it). A fence no closing line follows hides
-    nothing: by Markdown's rule it runs to the end, and a reader that
-    skipped it would lose every block after it. A stray fence line that a
-    later bare fence line closes does make what lies between an example,
-    real blocks too, as Markdown renders it — without a message. A fence inside a blockquote (`> ````) is
-    not seen; the lines shown in it carry `> ` too, so no block reader
-    takes one of them for a block line."""
-    out: list[tuple[int, int]] = []
+def example_closer(kind: str) -> str:
+    """The line that closes an example of a block of KIND."""
+    return f"<!-- /labkit example {kind} -->"
+
+
+def example_lines(lines: list[str]) -> set[int]:
+    """The 0-based indexes of every line of an example in LINES, from its
+    opening line (`EXAMPLE_OPEN`) to its closing line (`example_closer` of
+    the same kind), both included. The one walk that tells an example from
+    a block, for every block reader and for the run ids and numbers a
+    report states.
+
+    Raises CommentBlockError naming the line on an opening line without a
+    kind, a closing line without an opening one, an example opening inside
+    another, and an example never closed: an example that does not read
+    hides nothing, so no line after it is taken out of the checks."""
+    out: set[int] = set()
     i = 0
     while i < len(lines):
-        end = block_end(lines, i)
-        if end is None:
-            end = fence_end(lines, i)
-            if end is not None:
-                out.append((i, end))
-        i = (end if end is not None else i) + 1
+        line = lines[i].strip()
+        if line.startswith(EXAMPLE_END_START):
+            raise CommentBlockError(f"line {i + 1}: {line} closes no example")
+        if not line.startswith(EXAMPLE_START):
+            i += 1
+            continue
+        m = EXAMPLE_OPEN.match(line)
+        if m is None:
+            raise CommentBlockError(
+                f"line {i + 1}: an example opens with {EXAMPLE_START} KIND, "
+                f"the kind of the block it shows (result, discussed, …)"
+            )
+        close = example_closer(m.group("kind"))
+        j = i + 1
+        while j < len(lines) and lines[j].strip() != close:
+            if lines[j].strip().startswith(EXAMPLE_START):
+                raise CommentBlockError(
+                    f"line {j + 1}: an example opens inside the one opened at "
+                    f"line {i + 1}"
+                )
+            j += 1
+        if j >= len(lines):
+            raise CommentBlockError(
+                f"line {i + 1}: the example opened there is never closed ({close})"
+            )
+        out.update(range(i, j + 1))
+        i = j + 1
     return out
 
 
@@ -111,9 +130,8 @@ def refuse_misread_openers(
 ) -> None:
     """Raise CommentBlockError at the first line of LINES outside the
     examples SHOWN (`example_lines`) that starts a block of KIND
-    (`BLOCK_OPEN`) but is not its opening line alone: the walk for
-    examples takes it for a block, the reader would pass it by. NAME is
-    how the sentence calls the block."""
+    (`BLOCK_OPEN`) but is not its opening line alone: the reader would
+    pass it by as prose. NAME is how the sentence calls the block."""
     for i, raw in enumerate(lines):
         line = raw.strip()
         m = BLOCK_OPEN.match(line)
@@ -121,12 +139,6 @@ def refuse_misread_openers(
             raise CommentBlockError(
                 f"line {i + 1}: a {name} opens with {opener(kind)} alone on its line"
             )
-
-
-def example_lines(lines: list[str]) -> set[int]:
-    """The 0-based indexes of every line of an example code block of LINES
-    (`example_fences`), its fence lines included."""
-    return {i for first, last in example_fences(lines) for i in range(first, last + 1)}
 
 
 @dataclass(frozen=True)
@@ -150,13 +162,14 @@ def comment_blocks(
     check_head: Callable[[list[str], int], object] | None = None,
 ) -> list[CommentBlock]:
     """Every block of KIND in TEXT, in order; NAME is how a sentence calls
-    it ("discussion block"). An opening or closing line inside a closed
-    fenced code block outside every block is no marker (an example shown,
-    `example_lines`).
+    it ("discussion block"). An opening or closing line inside an example
+    is no marker (`example_lines`); everywhere else it is, inside a
+    Markdown code block too.
     CHECK_HEAD(head lines, opening line) runs on each head as soon as it is
     read, before the body — its own error then comes first.
 
-    Raises CommentBlockError naming the line on an opening line of KIND
+    Raises CommentBlockError naming the line on an example that does not
+    read (`example_lines`), an opening line of KIND
     with more on it, a closing line without an opening one, a head never closed by `-->` on a line of its
     own, a block opening inside another, a block never closed."""
     open_, close = opener(kind), closer(kind)

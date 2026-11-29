@@ -270,9 +270,10 @@ class ReportFiles(unittest.TestCase):
         self.assertEqual(code, 0, out)  # the twin: the block written, the prose stays
 
     def test_an_example_block_of_the_declared_run_owes_no_block(self):
-        """A note that shows the declared run's block in a code fence shows
-        an example: no block is owed for it. The twin — the run cited in
-        prose — blocks (`test_a_cited_declared_result_without_its_block_blocks`)."""
+        """A note that shows the declared run's block as a marked example
+        cites nothing: no block is owed for it. The twins — the run cited
+        in prose beside the example, and the same block in a code fence
+        without the marks — are held."""
         area = self._area(
             f"criterion-1 met · recorded: kept number: n = 1 (run {self.RUN})",
             declared=self.RUN,
@@ -280,18 +281,28 @@ class ReportFiles(unittest.TestCase):
         root = area.parent.parent
         report = root / "NOTE.md"
         example = report_blocks.with_block("", P, self.RUN, "n = 1").strip()
-        report.write_text(f"# Note\n\n```\n{example}\n```\n", encoding="utf-8")
+        marked = (
+            f"<!-- labkit example result -->\n```\n{example}\n```\n"
+            f"<!-- /labkit example result -->"
+        )
+        report.write_text(f"# Note\n\n{marked}\n", encoding="utf-8")
         code, out = self._gate(root, report)
         self.assertEqual(code, 0, out)
         self.assertNotIn("without its generated block", out)
-        # the twin: the same fence also states the run's number beside the
+        # the twin: the note also states the run's number beside the
         # example — that line owes the block
         report.write_text(
-            f"# Note\n\n```\n{example}\nn = 1 (run {self.RUN})\n```\n", encoding="utf-8"
+            f"# Note\n\n{marked}\nn = 1 (run {self.RUN})\n", encoding="utf-8"
         )
         code, out = self._gate(root, report)
         self.assertEqual(code, 1, out)
-        self.assertIn("line 7: cites run", out)
+        self.assertIn("line 10: cites run", out)
+        # the twin: in a code fence without the marks the block is real,
+        # and held to its protocol's rendering
+        report.write_text(f"# Note\n\n```\n{example}\n```\n", encoding="utf-8")
+        code, out = self._gate(root, report)
+        self.assertEqual(code, 1, out)
+        self.assertIn("line 4: the result block of", out)
 
     def test_a_block_naming_its_protocol_by_another_path_is_that_block(self):
         """A block written from a scratch file names its protocol as

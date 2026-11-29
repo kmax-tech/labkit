@@ -19,6 +19,7 @@ So the number and the verdict on each promise are already in the report whenever
 
 The result block's body gains two lines above its Recorded results line, rendered from the protocol like the rest of the body:
 
+<!-- labkit example result -->
 ```
 <!-- labkit result: experiments/01-x/PROTOCOL-x.md run 2026-10-22T09-13-08_0dc3 (protocol-fill --into; edit the protocol, not this block) -->
 Question: <the protocol's registered question, verbatim>
@@ -26,6 +27,7 @@ Answer: <the protocol's Conclusion, verbatim>
 auc = 0.69, n = 12 (run 2026-10-22T09-13-08_0dc3)
 <!-- /labkit result -->
 ```
+<!-- /labkit example result -->
 
 - **No new block.** The result block already has a writer (`--into`), an exact check (`block_gaps`), a duty (`blocks_owed`: a report citing a declared run carries its block) and a stale rule (a protocol change makes the block stale, `--into` rewrites it). Two more rendered lines inherit all four. A separate answer block would be a second opener, parser, writer and check for the same protocol and run.
 - **Guaranteed tier:** a report showing a declared result shows, verbatim, the question it answers and the protocol's answer; a changed Conclusion makes the block stale. An empty or placeholder Conclusion has no rendering: the one function that renders the block refuses it, so `--into` refuses to write the block and `block_gaps` holds a block already in the report — a hand-written block with an empty Answer line passes neither. One validation, read by the writer and the check.

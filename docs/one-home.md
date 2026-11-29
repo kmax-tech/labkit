@@ -138,7 +138,7 @@ A second answer to any of these questions is drift: move the caller to the home,
 
 ## Is a labkit block in a report a real block or an example the document shows?
 
-`comment_blocks.example_fences`, `comment_blocks.example_lines` (a block inside a closed fenced code block outside every block is an example; an unclosed fence hides nothing here, unlike `markdown.fence_spans`)
+`comment_blocks.example_lines` (an example marks itself, from `<!-- labkit example KIND` to `<!-- /labkit example KIND -->`; nothing in it is read, and a block line outside one is read wherever it stands, inside a Markdown code block too); `report_blocks.example_line_numbers` is its form by line number for the run ids and numbers a report states
 
 ## Which values fill the `<area>` and audit-command slots a check leaves?
 

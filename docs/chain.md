@@ -439,7 +439,7 @@ This check reads a changed or staged Markdown file citing a run (not a protocol,
 * A report that is a symbolic link, wherever it points, blocks alone, naming the copy that replaces it (`report_hold.link_gap`); its other checks follow on the copy.
 * Every report result block names its protocol, shows the run that protocol declares now and equals what it renders: the registered Question / hypothesis and the Conclusion verbatim, the Recorded results and Limitation lines. That is exact for the block, nothing for the prose beside it.
 * `report_blocks.block_body` refuses while the question or the Conclusion is not written, for the writer and the check alike. `protocol-fill --into` writes the block and replaces the protocol's block after a new run is adopted.
-* A block shown inside a closed fenced code block outside every block is an example and not read (`comment_blocks.example_lines`).
+* An example marks itself, from `<!-- labkit example KIND` to `<!-- /labkit example KIND -->`, and nothing in it is read — no block, no run id, no number (`comment_blocks.example_lines`); a block line outside one is read wherever it stands, inside a Markdown code block too. An example that does not read (no kind, never closed, nested, a closing line alone) is refused by its line.
 * Every token that reads as a run id names a run of the repo.
 * A cited run that a protocol declares as its result is shown in that protocol's block, else the block is owed.
 * The answering run of a protocol that declares no result is not cited undiscussed — the promotion without the adoption.

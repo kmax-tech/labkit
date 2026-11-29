@@ -11,9 +11,11 @@ in a report result block, written by `protocol-fill <PROTOCOL> --into <FILE>`:
     auc = 0.69, n = 12 (run 2026-10-22T09-13-08_0dc3)
     <!-- /labkit result -->
 
-A block shown inside a closed fenced code block outside every block is an
-example the document shows, not a block, and is not read
-(`comment_blocks.example_lines`).
+A document that shows a block as an example marks it, from a line
+`<!-- labkit example result -->` to `<!-- /labkit example result -->` (the
+same for every kind, `comment_blocks.example_lines`). Nothing in an example is read
+— no block, no run id, no number; a block line outside one is read
+wherever it stands, inside a Markdown code block too.
 
 The opening line names the protocol the block belongs to — its path
 relative to the report, without spaces — and the run it shows. The body is
@@ -95,11 +97,9 @@ from labkit.formats.comment_blocks import (
     BLOCK_OPEN,
     HEAD_END,
     CommentBlockError,
-    block_end,
     closer,
     comment_blocks,
     head_table,
-    example_fences,
     example_lines,
     opener,
     with_comment_block,
@@ -233,16 +233,15 @@ def block_lines(protocol: str, run_id: str, body: str) -> list[str]:
 
 
 def blocks(text: str) -> list[Block]:
-    """Every generated block of TEXT in order. A block inside a closed fenced
-    code block outside every block is an example the document shows and is
-    not read (`comment_blocks.example_lines`); a fence no closing line
-    follows hides nothing, so a block appended after it is read. Raises ReportBlockError
-    on a block that does not read, its opening line among them."""
+    """Every generated block of TEXT in order. A block inside an example is
+    not read (`example_line_numbers`); every other one is, inside a Markdown
+    code block too. Raises ReportBlockError on a block or an example that
+    does not read, its opening line among them."""
     out: list[Block] = []
     opened: tuple[str, str, int] | None = None
     body: list[str] = []
     lines = text.split("\n")
-    shown = example_lines(lines)
+    shown = {n - 1 for n in example_line_numbers(text)}
     for n, line in enumerate(lines, 1):
         if n - 1 in shown:
             continue
@@ -449,39 +448,32 @@ def blocks_owed(
     return out
 
 
+def example_line_numbers(text: str) -> set[int]:
+    """The lines (1-based) of every example in TEXT, its opening and closing
+    lines included (`comment_blocks.example_lines`). Raises ReportBlockError
+    on an example that does not read."""
+    try:
+        return {i + 1 for i in example_lines(text.split("\n"))}
+    except CommentBlockError as exc:
+        raise ReportBlockError(str(exc)) from exc
+
+
 def cited_run_ids(text: str) -> list[tuple[int, str]]:
-    """(line, token) of every token in TEXT that reads as a run id."""
+    """(line, token) of every token in TEXT outside its examples
+    (`example_line_numbers`) that reads as a run id. Where an example does
+    not read, every line counts: the citations then select the file as a
+    report, and the gate's block readers refuse the example by its line —
+    a broken example takes nothing out of the checks."""
+    try:
+        shown = example_line_numbers(text)
+    except ReportBlockError:
+        shown = set()
     return [
         (n, m.group(0))
         for n, line in enumerate(text.split("\n"), 1)
+        if n not in shown
         for m in runs.RUN_ID_LIKE.finditer(line)
     ]
-
-
-def shown_block_lines(text: str) -> set[int]:
-    """The lines (1-based) of every labkit block an example code block of
-    TEXT shows — from its opening to its closing line, inside a closed
-    fence outside every block (`comment_blocks.example_fences`). A run id
-    there names the run of an example: the gate leaves it out of the
-    citations it passes to `blocks_owed` (`report_hold.owed_blocks`), so it
-    owes no generated block, though it is still a citation checked as
-    prose. The rest of that fence, and other fenced text such as quoted
-    console output, is not exempted. A shown block without its closing
-    line runs to the fence's end."""
-    lines = text.split("\n")
-    out: set[int] = set()
-    for first, last in example_fences(lines):
-        body = lines[first + 1 : last]
-        i = 0
-        while i < len(body):
-            if not BLOCK_OPEN.match(body[i].strip()):
-                i += 1
-                continue
-            end = block_end(body, i)
-            stop = len(body) - 1 if end is None else end
-            out.update(first + 2 + k for k in range(i, stop + 1))
-            i = stop + 1
-    return out
 
 
 def structured_lines(
@@ -948,9 +940,10 @@ def numbers_beside_discussed(
     lines: its why says what was found, numbers included, and whether it
     reports a result is a question of content, the report review's. Static
     evidence: a hint at a discussed run's number presented in a report,
-    never a blocker."""
+    never a blocker. An example (`example_line_numbers`) is no paragraph
+    line: its numbers are an example's."""
     lines = text.split("\n")
-    inside = generated_lines(text)
+    inside = generated_lines(text) | example_line_numbers(text)
 
     def in_paragraph(n: int) -> bool:
         return 1 <= n <= len(lines) and bool(lines[n - 1].strip()) and n not in inside
@@ -1012,10 +1005,10 @@ def _numbers_in(line: str) -> list[str]:
 
 def unsourced_numbers(text: str) -> list[tuple[int, list[str]]]:
     """(line, numbers) of every line of TEXT outside the generated blocks
-    (result and discussion blocks) that states a number. Static evidence: a
-    hint, never a blocker. Raises ReportBlockError on a block that does not
-    read."""
-    inside = generated_lines(text)
+    (`generated_lines`) and the examples (`example_line_numbers`) that
+    states a number. Static evidence: a hint, never a blocker. Raises
+    ReportBlockError on a block or an example that does not read."""
+    inside = generated_lines(text) | example_line_numbers(text)
     out: list[tuple[int, list[str]]] = []
     for n, line in enumerate(text.split("\n"), 1):
         if n in inside:

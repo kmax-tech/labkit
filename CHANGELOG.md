@@ -2,6 +2,14 @@
 
 labkit does not carry legacy paths: a format or API change is a break, announced here with the last version that still has the old behaviour. Reproduce an old run with the repo's own commit and the labkit version it pins (`requirements.txt` / `requirements.lock`).
 
+## Unreleased
+
+### Breaking
+
+0.118.0 is the last version with the old behaviour. No run is migrated.
+
+- **An example of a labkit block marks itself; a Markdown code block no longer makes one.** Since 0.115.0 a result, discussion, reported-through or handover block inside a closed fenced code block counted as an example and was not read. Whether a block was checked thus depended on the text around it: one stray ``` line above a real block, closed by a later one, turned the block into an unchecked example without a message, and `protocol-fill --into` then appended a second block. Now an example stands between a line `<!-- labkit example KIND -->` and `<!-- /labkit example KIND -->` (`comment_blocks.example_lines`; anything may follow KIND on the opening line), KIND being the block's own (`result`, `discussed`, `reported-through`, `handover`). Both marks are HTML comments, so a rendered note still shows the block as written, in a code block or not. Nothing in an example is read: no block, no run id (`report_blocks.cited_run_ids`), no number (`unsourced_numbers`, `numbers_beside_discussed`). Every block line outside an example is read wherever it stands, inside a code block too. An example that does not read — an opening line without a kind, one never closed, one opened inside another, a closing line without an opening — is refused by its line by every block reader. What breaks: a document that shows a block in a code block without the marks now carries a real block, which the gates hold to its protocol and run; put the marks around it. In this repo the two notes that show such a block carry the marks now. Removed: `comment_blocks.example_fences`, `comment_blocks.block_end`, `report_blocks.shown_block_lines` (none public API). Tests: `tests/test_report_blocks_text.py` (`ExamplesMarkThemselves`), `tests/test_report_blocks.py` (`test_an_example_block_of_the_declared_run_owes_no_block`).
+
 ## 0.118.0 — 2026-11-29
 
 ### In short

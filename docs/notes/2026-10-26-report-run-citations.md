@@ -10,6 +10,7 @@ The data the gate needs here — which run, of which protocol, and why it is not
 
 ## The form
 
+<!-- labkit example discussed -->
 ```
 <!-- labkit discussed
 protocol = "experiments/01-x/PROTOCOL-x.md"
@@ -19,6 +20,7 @@ why = "adoption refused — target leakage through G_VRH"
 Run 2026-10-26T08-18-33_7392 — discussed, not reported: adoption refused — target leakage through G_VRH
 <!-- /labkit discussed -->
 ```
+<!-- /labkit example discussed -->
 
 - **One block, one source.** The head is TOML inside the opening comment. It holds exactly `protocol` (relative to the report, as the result block names it), `run` and `why`, all strings. `tomllib` reads it, so quoting, missing and unknown keys get plain sentences. The visible line is written from the head (`discussion_body`). The author keeps one thing, not a declaration and its rendering side by side.
 - **Written by the tool.** `protocol-fill <PROTOCOL> --discuss RUN --why "…" --into REPORT` replaces the block of the same protocol and run in place, or appends one; other discussions stay. Two blocks of the same protocol and run are refused by the writer and blocked by the gate. The writer refuses the protocol's declared run (that run is reported: `--into` without `--discuss`) and a run its area lacks. The why is one line without `-->`.
