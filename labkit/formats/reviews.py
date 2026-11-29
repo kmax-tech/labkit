@@ -60,6 +60,11 @@ right stays the reviewer's judgement, as with every agent audit.
 report-check blocks on a BLOCKER limitation's `stands` nobody upheld and
 warns on a WARNING limitation's, and grades a closed contested finding the
 same way (`report_decisions.review_findings`).
+A decision that replaces one a review rejected keeps the rejection in
+view (`rejected_earlier`): the protocol and the report carry a line naming
+the review file and the decision since (`finding_limits.earlier_rejection_line`),
+and report-check warns once the new decision is upheld. `insufficient` is
+no rejection.
 
 Reading is loud: a file without its `[review]` table, a verdict outside
 VERDICTS, counts that are not the decisions' raise ReviewError naming the
@@ -406,6 +411,34 @@ def rejected(record: findings.Record, n: int, reviews: list[Review], text: str) 
     return any(
         d.verdict == REJECTED for d in verdicts_on_state(record, n, reviews, text)
     )
+
+
+def rejected_earlier(
+    record: findings.Record, n: int, reviews: Sequence[Review]
+) -> list[tuple[Review, Decision]]:
+    """(review, its verdict on N) for each of REVIEWS of RECORD that saw what
+    its auditor saw (`drawn_on`) and said `rejected` on an earlier decision
+    of finding N — a decision other than the one N stands at now
+    (`finding_decisions.decision_digest`) —, oldest first; [] when none did. A rejection of the decision as it
+    stands now is not earlier: that decision is held (`upholding`), and
+    `insufficient` is no rejection. The one rule behind the line that
+    shows such a rejection (`finding_limits.earlier_rejection_line`) and
+    report-check's warning (`report_decisions.check_earlier_rejections_shown`).
+    Pure."""
+    now = finding_decisions.decision_digest(record.findings[n - 1])
+    out: list[tuple[Review, Decision]] = []
+    for r in drawn_on(record, list(reviews)):
+        d = r.of(n)
+        if d is not None and d.verdict == REJECTED and d.decision_sha != now:
+            out.append((r, d))
+    return out
+
+
+def review_file(area: Path, review: Review) -> str:
+    """REVIEW's file as a person opens it from AREA (`audits/<name>.toml`),
+    either path given relative to the working directory or absolute.
+    Raises ValueError when the file lies outside AREA."""
+    return review.path.resolve().relative_to(area.resolve()).as_posix()
 
 
 def state(record: findings.Record, n: int, reviews: list[Review], text: str) -> str:

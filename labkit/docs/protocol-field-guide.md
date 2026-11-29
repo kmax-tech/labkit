@@ -319,7 +319,7 @@ result is only a plan.
   answers: a stand-in two runs read is counted twice.
   A quality check recorded as not met leaves each criterion not assessable; a
   limitation leaves not assessable only the promises it names. After a changed decision, `protocol-fill --render` writes it
-  again. The Limitation lines below it are rendered from the audit records.
+  again. The Limitation lines below it, and a line for each earlier decision a second reviewer rejected, are rendered from the audit records and reviews.
   Write what the number means in the Conclusion. Example (the rendered form
   is one line):
 

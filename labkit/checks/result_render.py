@@ -57,6 +57,7 @@ from labkit.checks.model_check import (
 from labkit.formats import (
     evidence,
     finding_limits,
+    findings,
     promises,
     protocol_block,
     reference,
@@ -94,6 +95,18 @@ class Rendering:
     # and refuses without them (`report_blocks.block_body`)
     question: str | None
     conclusion: str | None
+    # (label, value) per decided finding whose earlier decision a second
+    # reviewer rejected (`earlier_rejections_of`), in record order — generated
+    # lines like the limits, held by a parallel check of their own
+    # (`earlier_rejection_gaps`, missing, differing and stray)
+    earlier_rejections: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def lines_below(self) -> tuple[tuple[str, str], ...]:
+        """Every generated line below Recorded results, in the order the
+        protocol and the report carry them: the limits, then the earlier
+        rejections."""
+        return self.limits + self.earlier_rejections
 
 
 def kept_phrase(key: str, value: object, unit: str) -> str:
@@ -282,6 +295,37 @@ def limits_of(
     return out
 
 
+def earlier_rejections_of(
+    area: Path, text: str, run: Path, *, found: Sequence[reviews.Review]
+) -> list[tuple[str, str]]:
+    """(label, value) of the line for every decided finding of the analysis
+    records covering RUN whose earlier decision a review among FOUND
+    rejected (`reviews.rejected_earlier`), whatever it is decided now:
+    the rejection stays in view, not only where the new decision closes
+    the finding. FOUND: AREA's decision reviews. An area the gate cannot
+    hold to that run gives none, as `limits_of`."""
+    try:
+        records = covering_analysis(area, text, run)
+    except (AuditError, FileNotFoundError, ValueError):
+        return []
+    out: list[tuple[str, str]] = []
+    for r in records:
+        for n, f in enumerate(r.findings, 1):
+            if f.status not in findings.DECIDED:
+                continue
+            rejecting = reviews.rejected_earlier(r, n, found)
+            if not rejecting:
+                continue
+            shown = [(reviews.review_file(area, x), d.why) for x, d in rejecting]
+            out.append(
+                (
+                    finding_limits.earlier_rejection_label(r, n),
+                    finding_limits.earlier_rejection_line(f, shown),
+                )
+            )
+    return out
+
+
 def rendering(
     area: Path, text: str, run: Path, *, found: Sequence[reviews.Review]
 ) -> Rendering:
@@ -316,6 +360,7 @@ def rendering(
         tuple((label, value) for label, value, _ in limits),
         written_line(text, QUESTION_LABEL),
         written_line(text, CONCLUSION_LABEL),
+        tuple(earlier_rejections_of(area, text, run, found=found)),
     )
 
 
@@ -619,7 +664,7 @@ def render_gaps(text: str, expected: Rendering) -> list[GateFinding]:
         label
         for label in dict.fromkeys(labels)
         if label == RECORDED_RESULTS_LABEL
-        or label.startswith(finding_limits.LIMIT_PREFIX)
+        or label.startswith(finding_limits.GENERATED_PREFIXES)
     ]
     for label in generated:
         n = labels.count(label)
@@ -660,6 +705,7 @@ def render_gaps(text: str, expected: Rendering) -> list[GateFinding]:
                     rule=TECHNICAL_RULE,
                 )
             )
+    gaps += earlier_rejection_gaps(have, expected)
     expected_labels = {label for label, _ in expected.limits}
     for label in have:
         if (
@@ -673,6 +719,53 @@ def render_gaps(text: str, expected: Rendering) -> list[GateFinding]:
                     fix=f"`{RENDER}` drops it",
                     step=RENDER,
                     rule=LAB_015,
+                )
+            )
+    return gaps
+
+
+def earlier_rejection_gaps(
+    have: dict[str, str], expected: Rendering
+) -> list[GateFinding]:
+    """Why the earlier-rejection lines among HAVE (label → value of the
+    protocol's fields) are not EXPECTED's, one blocker each with the
+    `protocol-fill` step that writes them: one missing or differing, one no
+    covering record and review give. Exact, as `render_gaps`."""
+    gaps: list[GateFinding] = []
+    for label, value in expected.earlier_rejections:
+        got = have.get(label)
+        if got == value:
+            continue
+        what = (
+            f'no "{label}" line — a second reviewer rejected an earlier decision '
+            f"on the finding, and the protocol shows it"
+            if got is None
+            else f'"{label}" differs from the record and its reviews — a line '
+            f"written before the decision changed, or by hand"
+        )
+        gaps.append(
+            blocker(
+                what,
+                fix=f"`{RENDER}` writes the line from the record and its reviews",
+                step=RENDER,
+                # equality with the rendering, as for a Limitation line: a
+                # stale line is no finding of the audit's rule
+                rule=TECHNICAL_RULE,
+            )
+        )
+    expected_labels = {label for label, _ in expected.earlier_rejections}
+    for label in have:
+        if (
+            label.startswith(finding_limits.EARLIER_REJECTION_PREFIX)
+            and label not in expected_labels
+        ):
+            gaps.append(
+                blocker(
+                    f'"{label}" names an earlier rejection no covering record and '
+                    f"review give — written by hand or from an older record",
+                    fix=f"`{RENDER}` drops it",
+                    step=RENDER,
+                    rule=TECHNICAL_RULE,
                 )
             )
     return gaps

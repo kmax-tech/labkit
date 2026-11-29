@@ -106,6 +106,7 @@ A limit states its effect. The cases below say which decisions need a second, co
 * report-check blocks on a BLOCKER limitation's `stands` no review upholds and warns on a WARNING limitation's.
 * A `stands` a review of the decision as decided and claimed now did not uphold renders in the Limitation line as "a limit proposed, not confirmed by a second auditor — unresolved", neither standing nor falling (`result_render.limits_of`, `reviews.contested`).
 * A finding a review once did not uphold (`reviews.once_not_upheld`) and that is now `false-positive` or `fixed` (`findings.CLOSING`) is held the same way until a review upholds the new decision. The reviewer is asked whether the reason shows it inapplicable, gone or somebody else's.
+* A decision that replaces one a review rejected (`reviews.rejected_earlier`; `insufficient` is no rejection) keeps the rejection in view, whatever its status: the protocol and the report carry an `Earlier decision rejected (audit <record> #N)` line naming the review file, the reviewer's why and the decision since, held by equality like the Limitation lines (`result_render.earlier_rejection_gaps`), and report-check warns once the new decision is upheld (`report_decisions.check_earlier_rejections_shown`).
 * A BLOCKER on the Conclusion decided `fixed` (`finding_decisions.fixed_claim`) is held the same way: no follow-up audit is shown a rewritten claim, so the review judges the Conclusion as it stands.
 * The review's record (`audits/<minute>-review.toml`) is held three ways, unequally:
   - It is bound to its inputs: a changed decision or a rewritten Conclusion makes it stale (guaranteed).
@@ -437,7 +438,7 @@ A protocol whose TOML head declares a result goes through report-check at the st
 This check reads a changed or staged Markdown file citing a run (not a protocol, not under `runs/` or `data/`, both tested at its own path).
 
 * A report that is a symbolic link, wherever it points, blocks alone, naming the copy that replaces it (`report_hold.link_gap`); its other checks follow on the copy.
-* Every report result block names its protocol, shows the run that protocol declares now and equals what it renders: the registered Question / hypothesis and the Conclusion verbatim, the Recorded results and Limitation lines. That is exact for the block, nothing for the prose beside it.
+* Every report result block names its protocol, shows the run that protocol declares now and equals what it renders: the registered Question / hypothesis and the Conclusion verbatim, the Recorded results, Limitation and earlier-rejection lines. That is exact for the block, nothing for the prose beside it.
 * `report_blocks.block_body` refuses while the question or the Conclusion is not written, for the writer and the check alike. `protocol-fill --into` writes the block and replaces the protocol's block after a new run is adopted.
 * An example marks itself, from `<!-- labkit example KIND` to `<!-- /labkit example KIND -->`, and nothing in it is read — no block, no run id, no number (`comment_blocks.example_lines`); a block line outside one is read wherever it stands, inside a Markdown code block too. An example that does not read (no kind, never closed, nested, a closing line alone) is refused by its line.
 * Every token that reads as a run id names a run of the repo.

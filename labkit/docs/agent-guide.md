@@ -163,6 +163,7 @@ If you decide a BLOCKER `limitation` or `false-positive`, run `labkit-audit <are
 - A carried BLOCKER closed as `false-positive` needs an upholding review.
 - A changed Conclusion or decision makes its review stale. Review again where the decision needs a review.
 - `--again` never supplies a missing approval or overrules a rejection.
+- A decision that replaces one a review rejected stays marked, whatever its status: the protocol, the report and report-check show the earlier rejection with its review file. Rewording a reason until a reviewer agrees does not give a clean result.
 
 ### 6. Adopt and deliver
 

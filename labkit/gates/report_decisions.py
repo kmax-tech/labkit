@@ -1,7 +1,8 @@
 """The stations of `report_check` that hold a reported number to the audit
 decisions behind it: the generated Recorded results and Limitation lines
 (`limit_gaps`), the decision reviews of `stands` limits and of closing
-decisions a review once did not uphold (`review_findings`), and the
+decisions a review once did not uphold (`review_findings`, which also
+warns where an upheld decision replaced one a review rejected), and the
 follow-up of earlier decided BLOCKERs (`followup_findings`).
 
 The three stations read the covering records and compose; each condition
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import partial
+from pathlib import Path
 
 from labkit.formats.gate import TECHNICAL_RULE
 from labkit.formats.gate import GUARANTEED
@@ -145,6 +147,7 @@ def review_findings(ctx: Checked) -> list[GateFinding]:
         out += check_contested_closings_upheld(r, found, text=ctx.text, review_way=step)
         out += check_first_dismissals_upheld(r, found, text=ctx.text, review_way=step)
         out += check_repaired_claims_upheld(r, found, text=ctx.text, review_way=step)
+        out += check_earlier_rejections_shown(r, found, text=ctx.text, area=ctx.area)
     return out
 
 
@@ -326,6 +329,44 @@ def check_contested_closings_upheld(
                 f"decision is {reviews.state(record, n, found, text)}",
                 fix=f"{review_way()} asks a second auditor whether the "
                 f"reason shows it {_closing_question(f.status)}",
+                evidence_kind=GUARANTEED,
+                rule=LAB_015,
+            )
+        )
+    return out
+
+
+def check_earlier_rejections_shown(
+    record: findings.Record,
+    found: list[reviews.Review],
+    *,
+    text: str,
+    area: Path,
+) -> list[GateFinding]:
+    """A WARNING only once the decision is upheld; the protocol's and the
+    report's line shows regardless (`result_render.earlier_rejections_of`).
+    One WARNING for every decided finding of RECORD that a review among
+    FOUND upholds as decided now (`reviews.upholding`) although a review
+    rejected an earlier decision on it (`reviews.rejected_earlier`). A
+    finding not upheld now gets none: the checks above hold it. FOUND and TEXT as `check_limits_upheld`
+    takes them; AREA places the review files (`reviews.review_file`)."""
+    out: list[GateFinding] = []
+    for n, f in enumerate(record.findings, 1):
+        if f.status not in findings.DECIDED:
+            continue
+        rejecting = reviews.rejected_earlier(record, n, found)
+        if not rejecting or not reviews.upholding(record, n, found, text):
+            continue
+        files = ", ".join(reviews.review_file(area, r) for r, _ in rejecting)
+        out.append(
+            GateFinding(
+                WARNING,
+                f"audit {record.path.stem} #{n}: decided {f.status} after a second "
+                f"reviewer rejected an earlier decision on it ({files}) — released "
+                f"by the review of the decision as it stands; the protocol and the "
+                f"report show the rejection",
+                fix="nothing to do: the line stays while the record keeps the "
+                "rejection",
                 evidence_kind=GUARANTEED,
                 rule=LAB_015,
             )

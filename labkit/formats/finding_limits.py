@@ -7,11 +7,19 @@ not judge the named promises; `leaves_unjudged`, `effect_ids`). The protocol
 carries each limit as a `Limitation (audit <record> #N)` line (`limit_label`,
 `limit_line`) and a note in Recorded results (`answer_note`). An effect of
 another form raises ValueError.
+
+Below the Limitation lines the protocol carries one line per decided
+finding whose earlier decision a second reviewer rejected
+(`earlier_rejection_label`, `earlier_rejection_line`; the rule is
+`reviews.rejected_earlier`). Both kinds are generated lines
+(GENERATED_PREFIXES): written from the records, checked by equality,
+dropped when no record gives them.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from labkit.formats import promises
 from labkit.formats.findings import Finding, Record
@@ -81,6 +89,34 @@ def limit_line(finding: Finding, *, contested: bool) -> str:
     reason = " ".join(finding.reason.split())
     opening = UNCONFIRMED if contested else effect_sentence(finding.effect)
     return f"{opening} — {reason}"
+
+
+#: how the line opens that shows a second reviewer's rejection of an
+#: earlier decision on the finding
+EARLIER_REJECTION_PREFIX = "Earlier decision rejected (audit "
+
+#: the label openings of the lines generated below Recorded results
+GENERATED_PREFIXES = (LIMIT_PREFIX, EARLIER_REJECTION_PREFIX)
+
+
+def earlier_rejection_label(record: Record, n: int) -> str:
+    """The protocol label of the line showing that a second reviewer
+    rejected an earlier decision on finding N of RECORD."""
+    return f"{EARLIER_REJECTION_PREFIX}{record.path.stem} #{n})"
+
+
+def earlier_rejection_line(
+    finding: Finding, rejected: Sequence[tuple[str, str]]
+) -> str:
+    """The value of that line: the rejecting reviews, then FINDING's
+    decision since. REJECTED: (the review file as `reviews.review_file`
+    gives it, the reviewer's why) per rejecting review, oldest first."""
+    shown = "; ".join(f'{file}: "{" ".join(why.split())}"' for file, why in rejected)
+    reason = " ".join(finding.reason.split())
+    return (
+        f"a second reviewer rejected an earlier decision on this finding "
+        f"({shown}); decided since: {finding.status} — {reason}"
+    )
 
 
 def answer_note(limits: list[tuple[str, str]]) -> str:

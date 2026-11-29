@@ -631,6 +631,8 @@ Calls:
 | `result_render.render_gaps` | BLOCKER | GUARANTEED | LAB-015 Preflight audit before freezing | no "{…}" line — the limit's line belongs in the protocol | `{…}` writes it from the record |
 | `result_render.render_gaps` | BLOCKER | GUARANTEED | technical contract | "{…}" differs from the record and its decision reviews — a line written before the decisi… | `{…}` writes the record's line |
 | `result_render.render_gaps` | BLOCKER | GUARANTEED | LAB-015 Preflight audit before freezing | "{…}" names a limit no covering record decides — written by hand or from an older record | `{…}` drops it |
+| `result_render.earlier_rejection_gaps` | BLOCKER | GUARANTEED | technical contract | {…} | `{…}` writes the line from the record and its reviews |
+| `result_render.earlier_rejection_gaps` | BLOCKER | GUARANTEED | technical contract | "{…}" names an earlier rejection no covering record and review give — written by hand or … | `{…}` drops it |
 | `evidence.change_blockers` | BLOCKER | GUARANTEED | variable | {…} | `c.fix` |
 | `evidence.change_blockers` | BLOCKER | GUARANTEED | variable | {…} | `c.fix` |
 | `report_check.analysis_audit_gap` | BLOCKER | GUARANTEED | technical contract | no answering run to hold it to — {…} | measure: `{…}`, then audit that run |
@@ -677,6 +679,7 @@ Calls:
 | `report_decisions.check_decision_reviews_read` | WARNING | GUARANTEED | technical contract | a review nobody can read: {…} | — |
 | `report_decisions.check_limits_upheld` | variable | GUARANTEED | LAB-015 Preflight audit before freezing | {…}: `{…}` on a {…} decided limitation {…} — no decision review upholds that {…} | `fix` |
 | `report_decisions.check_contested_closings_upheld` | variable | GUARANTEED | LAB-015 Preflight audit before freezing | audit {…} #{…}: `{…}` on a {…} a review said {…} on ({…}) — closing a finding a reviewer … | {…} asks a second auditor whether the reason shows it {…} |
+| `report_decisions.check_earlier_rejections_shown` | WARNING | GUARANTEED | LAB-015 Preflight audit before freezing | audit {…} #{…}: decided {…} after a second reviewer rejected an earlier decision on it ({… | nothing to do: the line stays while the record keeps the rejection |
 | `report_decisions.check_repaired_claims_upheld` | BLOCKER | GUARANTEED | LAB-015 Preflight audit before freezing | audit {…} #{…}: `fixed` on a BLOCKER on the Conclusion {…} — no follow-up audit is shown … | {…} asks a second auditor whether the Conclusion as it stands no longer makes the claim the finding names; no new measurement and no analysis audit |
 | `report_decisions.check_first_dismissals_upheld` | BLOCKER | GUARANTEED | LAB-015 Preflight audit before freezing | audit {…} #{…}: `false-positive` on a BLOCKER {…} — a blocking finding is not released by… | {…} asks a second auditor whether the reason shows it {…} |
 | `report_decisions.check_earlier_blockers_released` | BLOCKER | GUARANTEED | LAB-015 Preflight audit before freezing | audit {…}: {…} | `h.step` |

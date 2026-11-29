@@ -179,7 +179,7 @@ class LimitLinesInRecordOrder(unittest.TestCase):
             "## Result\n\n- **Recorded results:** a = 1 (run x)\n- **Raw output:** r\n"
         )
         limits = tuple((f"Limitation (audit r #{n})", f"v{n}") for n in (1, 2, 3))
-        out, written = protocol_result.limit_lines(text, limits)
+        out, written = protocol_result.write_lines_below(text, limits)
         self.assertEqual(written, [label for label, _ in limits])
         rows = [ln for ln in out.splitlines() if ln.startswith("- **")]
         self.assertEqual(

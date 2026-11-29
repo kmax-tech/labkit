@@ -240,6 +240,10 @@ A second answer to any of these questions is drift: move the caller to the home,
 
 `report_blocks.blocks`, `report_blocks.block_body`, `report_blocks.block_gaps` (a report result block shows the run its protocol declares now and equals that protocol's Recorded results and full Limitation lines; `protocol-fill --into` writes it), `report_blocks.cited_gaps` (every token that reads as a run id names a run of the repo), `report_blocks.unsourced_numbers` (numbers outside every block — a hint); `report_check.hold_changed_paths` holds changed citing reports, the protocols their blocks name and the protocols declaring the runs they cite, and the committed reports citing a run a protocol among the paths newly declares against HEAD (`report_hold.newly_declared`, `report_hold.committed_reports` — the two-step commit of the sixth round, t5)
 
+## Did a second reviewer reject an earlier decision on a finding decided now?
+
+`reviews.rejected_earlier` (`rejected` only, on a decision other than the one the finding stands at now): the protocol's and the report's `Earlier decision rejected` line (`result_render.earlier_rejections_of`, `finding_limits.earlier_rejection_line`) and report-check's warning (`report_decisions.check_earlier_rejections_shown`)
+
 ## Which file owes a protocol its result, and what releases it?
 
 the head's `report` (`protocol_block.Head.report`, read by `protocol_block.report_field`: repo-relative, inside the repository, not a protocol, Markdown; stamped by `labkit-init exp --report-file`); `registered_report.report_owed` holds the delivered file to the result block of the declared run, the handover block as its record renders it (`handovers.block_mismatch`) or, while nothing is adopted, the reported-through block as the analysis run's record and adoption say it now (`report_hold.stated_through`, `through_gap`: another protocol of the area adopted the run, and it reads this protocol's runs as inputs), and names the ways out; `report_hold.registering_protocols` finds the protocols a change of that file reaches (pressure pilot 2026-10-29: the run id deleted, the commit passed)

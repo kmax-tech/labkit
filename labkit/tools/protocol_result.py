@@ -188,26 +188,31 @@ def from_run(
     )
     if changed:
         filled.append("Runs")
-    text, written = limit_lines(text, r.limits, force)
+    text, written = write_lines_below(text, r.lines_below, force)
     filled += written
     # a Limitation line of a record that no longer covers the run is labkit's own
     # stale line, never the author's prose: it goes with the write-back
-    text, dropped = drop_stray_limits(text, r.limits)
+    text, dropped = drop_stray_lines_below(text, r.lines_below)
     filled += [f"dropped {label}" for label in dropped]
     return text, filled, run.name
 
 
-def drop_stray_limits(
+def drop_stray_lines_below(
     text: str, keep: tuple[tuple[str, str], ...]
 ) -> tuple[str, list[str]]:
-    """TEXT without the Limitation lines no covering record decides (labels not in
-    KEEP) — written by hand or from an older record. (text, labels dropped)."""
+    """TEXT without the generated lines below Recorded results — Limitation
+    and earlier-rejection lines (`finding_limits.GENERATED_PREFIXES`) — that
+    no covering record gives (labels not in KEEP): written by hand or from an
+    older record. (text, labels dropped)."""
     keep_labels = {label for label, _ in keep}
     dropped: list[str] = []
     lines = field_lines(text)
     for f in sorted(fields(text), key=lambda f: -f.line):
         label = display_label(f.label)
-        if label.startswith(finding_limits.LIMIT_PREFIX) and label not in keep_labels:
+        if (
+            label.startswith(finding_limits.GENERATED_PREFIXES)
+            and label not in keep_labels
+        ):
             del lines[f.line - 1 : f.last]
             dropped.append(label)
     return "".join(lines), dropped
@@ -247,9 +252,9 @@ def render_result(text: str, area: Path) -> tuple[str, list[str]]:
     text = fill(text, RECORDED_RESULTS_LABEL, r.recorded_results, force=True)
     if text != before:
         written.append(RECORDED_RESULTS_LABEL)
-    text, limits_written = limit_lines(text, r.limits, force=True)
-    written += limits_written
-    text, dropped = drop_stray_limits(text, r.limits)
+    text, lines_written = write_lines_below(text, r.lines_below, force=True)
+    written += lines_written
+    text, dropped = drop_stray_lines_below(text, r.lines_below)
     written += [f"dropped {label}" for label in dropped]
     constants = prompt_constants(area)
     if constants:
@@ -260,11 +265,12 @@ def render_result(text: str, area: Path) -> tuple[str, list[str]]:
     return text, written
 
 
-def limit_lines(
+def write_lines_below(
     text: str, limits: tuple[tuple[str, str], ...], force: bool = False
 ) -> tuple[str, list[str]]:
-    """Each LIMITS entry (label, value — `result_render.Rendering.limits`) as
-    its `- **<label>:** <value>` line, below Recorded results: added when missing,
+    """Each LIMITS entry (label, value — `result_render.Rendering.lines_below`:
+    the Limitation lines, then the earlier-rejection lines) as its
+    `- **<label>:** <value>` line, below Recorded results: added when missing,
     left when it says that already, replaced only with FORCE. (text, labels
     written). Raises ValueError on a differing line without FORCE, or with
     no Recorded results line to stand under."""
@@ -294,12 +300,14 @@ def limit_lines(
             )
             if answer is None:
                 raise ValueError(f"no Recorded results line to write {label!r} under")
-            # below Recorded results and the Limitation lines already under it: in
-            # record order (inserted right below Recorded results, three limits
-            # would read #3, #2, #1)
+            # below Recorded results and the generated lines already under it:
+            # in record order (inserted right below Recorded results, three
+            # limits would read #3, #2, #1)
             at = answer.last
             for f in fields(text):
-                if f.line == at + 1 and f.label.startswith(finding_limits.LIMIT_PREFIX):
+                if f.line == at + 1 and f.label.startswith(
+                    finding_limits.GENERATED_PREFIXES
+                ):
                     at = f.last
             insert_line(lines, at, line)
         text = "".join(lines)
@@ -581,5 +589,5 @@ def withdraw(text: str, why: str, day: str) -> tuple[str, str]:
         WITHDRAWN_RESULTS.format(day=day, run=run_id, why=why.strip()),
         force=True,
     )
-    new, _ = drop_stray_limits(new, ())
+    new, _ = drop_stray_lines_below(new, ())
     return withdrawn_runs_entry(new, run_id, day, why.strip()), run_id

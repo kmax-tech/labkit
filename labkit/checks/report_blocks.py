@@ -23,8 +23,9 @@ what that protocol, declaring that run as its result, renders
 (`result_render.rendering`, `block_body`): its registered Question /
 hypothesis and its Conclusion verbatim, the Conclusion carried over as the
 author's answer and no recorded verdict; its Recorded results line, limits
-note included; and one line per Limit — the note's "Limitation lines
-below" stand below in the report too. No block renders while the question
+note included; one line per Limit — the note's "Limitation lines
+below" stand below in the report too —; and one line per finding whose
+earlier decision a second reviewer rejected (`reviews.rejected_earlier`). No block renders while the question
 or the Conclusion is not written. What each check
 here states, and no more:
 
@@ -182,7 +183,8 @@ ANSWER_LINE = "Answer: "
 def block_body(r: Rendering) -> str:
     """A block's body as R renders it: the registered question and the
     Conclusion, verbatim on one line each, then the Recorded results line,
-    then each Limit line as the protocol carries it. The one rendering, so
+    then each Limitation and earlier-rejection line as the protocol carries
+    it (`Rendering.lines_below`). The one rendering, so
     the writer (`--into`) and the check (`block_gaps`) refuse alike: raises
     ReportBlockError naming the field while the question or the Conclusion
     is not written (`protocol_check.written_line`) — a result is shown with
@@ -196,7 +198,7 @@ def block_body(r: Rendering) -> str:
             QUESTION_LINE + r.question,
             ANSWER_LINE + r.conclusion,
             r.recorded_results,
-            *(f"- **{label}:** {value}" for label, value in r.limits),
+            *(f"- **{label}:** {value}" for label, value in r.lines_below),
         ]
     )
 

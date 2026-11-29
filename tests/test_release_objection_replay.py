@@ -17,8 +17,9 @@ What it holds, per case, as labkit stands today:
   handover. A post-hoc change decided `fixed` that the follow-up judges
   `unresolved` is carried into the new record undecided. After a
   rejection another draw settles nothing, but a reworded reason owes a new
-  review; the first upholding one releases the number, and the adopted
-  result carries no line of the objection;
+  review; the first upholding one releases the number — since the release
+  after this replay marked by the earlier rejection's line and a warning,
+  until then clean;
 - a mixed finding has one status: decided `false-positive` on a reason
   that answers one of its two claims, it is held by a rejecting review and
   released whole by an upholding one — the reviewer's answer is fixed, so
@@ -278,12 +279,13 @@ class DisputedReading(Replay):
         self.assertIn(carried, self.adoption(ok=False))
         self.assertEqual(self.runs(), 2)
 
-    def test_a_reworded_reason_and_one_upholding_review_release_it_clean(self):
+    def test_a_reworded_reason_and_one_upholding_review_release_it_marked(self):
         """The loop: rejected, the reason reworded with nothing else changed,
-        reviewed again, upheld — adopted, report-check all clear, and the
-        protocol carries no line of the auditor's objection or of the
-        rejecting review; only the audit record and `--findings` keep the
-        replaced decision."""
+        reviewed again, upheld — adopted, but not clean: report-check warns
+        and the protocol carries the earlier rejection's line (since the
+        release after this replay; until then the result was all clear with
+        no trace). The auditor's objection itself is in no line; the audit
+        record and `--findings` keep the replaced decision."""
         record = self.audited(analysis(DISPUTED))
         self.decide(record, "false-positive", "reason A: the registered Unit")
         self.commit("finding 1 decided")
@@ -299,10 +301,11 @@ class DisputedReading(Replay):
             "every decision reviewed is released", self.reviewed(record, "upheld")
         )
         adopted = self.adoption(ok=True)
-        self.assertIn("report-check: all clear.", adopted)
+        self.assertIn("after a second reviewer rejected an earlier decision", adopted)
+        self.assertNotIn("report-check: all clear.", adopted)
         protocol = (self.lab / P).read_text(encoding="utf-8")
+        self.assertIn("Earlier decision rejected (audit ", protocol)
         self.assertNotIn("subfolder", protocol)
-        self.assertNotIn("Limitation", protocol)
         kept = self.run_(".venv/bin/labkit-audit", AREA, "--findings")
         self.assertIn("was false-positive — reason A", kept)
         self.assertEqual(
