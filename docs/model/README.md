@@ -83,15 +83,14 @@ Together they give: both forms reach the same working states with the same last 
 
 `check/CONFIG.txt` holds the full check, every rule with two runs and each kind of change drawn at most once:
 
-| Config                            | Repeat cost, type  | Kinds of change                               |
-|-----------------------------------|--------------------|-----------------------------------------------|
-| `low-2runs`                       | low, confirmatory  | all five                                      |
-| `low-2runs-exploratory`           | low, exploratory   | all five                                      |
-| `high-2runs-protocol`             | high, confirmatory | registration, code, Conclusion                |
-| `high-2runs-exploratory-protocol` | high, exploratory  | registration, code, Conclusion                |
-| `high-2runs-inputs`               | high, confirmatory | code, input outside the area, input inside it |
+| Config                   | Repeat cost, type  | Kinds of change |
+|--------------------------|--------------------|-----------------|
+| `low-2runs`              | low, confirmatory  | all five        |
+| `low-2runs-exploratory`  | low, exploratory   | all five        |
+| `high-2runs`             | high, confirmatory | all five        |
+| `high-2runs-exploratory` | high, exploratory  | all five        |
 
-At high the kinds are checked in two groups, because all five together did not finish while the model kept a whole copy of the commit in each state: TLC's states filled 24 GB of disk. With the flags it has not been tried again. A path that needs a registration or Conclusion change and a changed input in one area at high is not checked with two runs. The inputs group runs on one type only: without a registration change the two types do not differ.
+The five kinds are registration, code, an input outside the area, an input inside it and the Conclusion. `MaxEdits` bounds each kind on its own, so a path with several kinds of change in one area, such as a registration change and a changed input, is checked on both repeat costs.
 
 The comparisons the model now makes are pinned at the real code by rule tests: a confirmatory run compared with the first measurement and an exploratory one with its own text (`tests/test_registration_station.py`, `test_in_confirmation_both_compare_with_the_first_measurement`, `test_in_exploration_both_compare_with_the_answering_runs_own_text`); the adopted run answers though a newer run exists (`tests/test_answering_run.py`, `test_the_adopted_run_answers_past_a_newer_name`). Weakening each guard back to the newest run makes TLC report a broken rule: the registration anchor `CommittedNumberUnderItsRegistration` (confirmatory only), the code comparison `CommittedNumberFromCodeAsRun`, the audit record `CommittedNumberAudited`.
 
@@ -122,7 +121,7 @@ At the commit, the chain asks only whether the protocol is frozen *now* (station
 
 ## Build it again
 
-`just model` runs `build.sh`: it draws the eight charts and runs the five full checks. The high configs reach 3.0 to 4.3 million states each (`check/`); the whole build took 13 minutes on 11 cores on 2026-11-28, most of it for the high level-3b chart. It needs:
+`just model` runs `build.sh`: it draws the eight charts and runs the four full checks. The high configs reach 65 million states each (`check/`), about 7 minutes and 4.5 GB of memory each on 11 cores on 2026-11-29; the charts took most of the 13 minutes the build took on 2026-11-28, most of it for the high level-3b chart. It needs:
 
 - Java ≥ 11 and Node ≥ 22.18 on `PATH`;
 - `TLA2TOOLS`: `tla2tools.jar` v1.7.4, sha256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`;

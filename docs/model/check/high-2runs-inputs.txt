@@ -1,3 +1,0 @@
-high-2runs-inputs.cfg: every INVARIANT of the config holds.
-26314837 states generated, 4311190 distinct states found, 0 states left on queue.
-The depth of the complete state graph search is 28.

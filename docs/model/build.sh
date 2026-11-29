@@ -2,9 +2,9 @@
 # Draw the four views of AreaLifecycle.tla on both repeat costs into
 # docs/model/charts/LEVEL-LANE/ (chart.mmd, report.md), checking there also the
 # comparison with the whole-snapshot model, then check every rule on
-# the two-run configs and write each verdict to docs/model/check/CONFIG.txt: low
-# with every kind of change on both protocol types, high in two groups of
-# changes (README.md, "The full check and its limits").
+# the two-run configs and write each verdict to docs/model/check/CONFIG.txt: every
+# kind of change on both repeat costs and both protocol types (README.md, "The
+# full check and its limits").
 #
 # Inputs (environment):
 #   STATECHART  the pstack statechart command, pstack/skills/statechart/scripts/statechart,
@@ -80,7 +80,7 @@ draw 3b-changes view-3b-changes.ts 1run-1edit
 
 mkdir -p "$here/check"
 for cfg in low-2runs low-2runs-exploratory \
-    high-2runs-protocol high-2runs-exploratory-protocol high-2runs-inputs; do
+    high-2runs high-2runs-exploratory; do
     log="$tmp/tlc-$cfg.log"
     (cd "$tmp" && "$JAVA" -XX:+UseParallelGC -jar "$TLA2TOOLS" -config "$here/$cfg.cfg" \
         -workers auto -metadir "$tmp/meta-$cfg" "$here/AreaLifecycle.tla") > "$log" 2>&1 \

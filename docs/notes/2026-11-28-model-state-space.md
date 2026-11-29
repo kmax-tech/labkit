@@ -52,6 +52,8 @@ Not checked: the comparison on the two-run configs at high (with `commit` counte
 
 The build on the final state (`build.sh`, exit 0, 13 minutes on 11 cores, before about three hours): `high-2runs-protocol` 3 025 504 states, `high-2runs-exploratory-protocol` 3 034 716, `high-2runs-inputs` 4 311 190 (before 250 to 342 million), `low-2runs` 296 586, `low-2runs-exploratory` 339 962. The eight charts are byte for byte the ones of the full model; their reports count the states with `commit` and list the three comparisons as holding.
 
+2026-11-29: with the flags, all five kinds of change at high fit in one config, so the two groups are replaced by `high-2runs` and `high-2runs-exploratory`. A path with a registration or Conclusion change and a changed input in one area at high is now checked. TLC 1.7.4, exit 0, every rule holds: 64 985 932 states (confirmatory) and 65 167 484 (exploratory), depth 34, 6.5 and 6.8 minutes, about 4.5 GB resident memory each, on 11 cores.
+
 A subagent that had not built the reduction read the model diff and this argument twice, before and after the comparison moved into the model; it found no gap in the argument, and its four points on comments and README wording are fixed.
 
 Scripts, configs and logs internal (labkit-evidence, `2026-11-28-model-size/`).

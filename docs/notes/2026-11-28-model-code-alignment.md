@@ -49,4 +49,4 @@ A condition that breaks no rule here is not shown to be superfluous in the code.
 
 ## Limits of the check
 
-The full check runs every rule with two runs: at low with every kind of change, on both protocol types; at high in two groups, the protocol's side (registration, code, Conclusion) on both types and the inputs' side (code and both kinds of input). All five kinds together at high did not finish: TLC's states filled the disk at 24 GB. A path that needs a registration change and a changed input in one area at high is therefore not checked with two runs.
+The full check runs every rule with two runs: at low with every kind of change, on both protocol types; at high in two groups, the protocol's side (registration, code, Conclusion) on both types and the inputs' side (code and both kinds of input). All five kinds together at high did not finish: TLC's states filled the disk at 24 GB. A path that needs a registration change and a changed input in one area at high is therefore not checked with two runs. Since 2026-11-29 the reduced model checks all five kinds at high in one config ([the state-space note](2026-11-28-model-state-space.md)).
