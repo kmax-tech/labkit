@@ -158,7 +158,7 @@ class TwoProtocols(unittest.TestCase):
     def test_a_named_run_bound_elsewhere_is_refused(self):
         with self.assertRaises(SystemExit) as cm:
             recheck.run_dir(self.area, self.a, RUN_B)
-        self.assertIn(f"bound to {PID_B}, not to {PID_A}", str(cm.exception))
+        self.assertIn(f"cannot answer for {PID_A}: bound to {PID_B}", str(cm.exception))
 
     def test_no_bound_run_names_every_exclusion(self):
         c = self.area / "PROTOCOL-c.md"

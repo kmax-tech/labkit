@@ -100,7 +100,7 @@ from labkit.formats import (
     protocol_block,
     runs,
 )
-from labkit.formats.area_state import AreaState, state_of
+from labkit.formats.area_state import AreaState, Measured, state_of
 from labkit.formats.protocol_then import as_measured, bound_protocol_file
 from labkit.formats.repo import (
     ProtocolChoiceError,
@@ -108,7 +108,6 @@ from labkit.formats.repo import (
     blobs_in_history,
     file_text,
     git_root,
-    path_kind,
     the_protocol,
 )
 from labkit.formats.commands import adopt_command
@@ -168,8 +167,7 @@ def chosen_run(
     the same one finalize and intent-check make; RUN_ID names a run instead,
     which must be completed and bound to that id. Never a repeat draw, named
     or not. STATE is the area's state when the caller built it already
-    (`holds`: one build per check); None builds it here, and only when the
-    choice is asked (no RUN_ID).
+    (`holds`: one build per check); None builds it here.
     """
     try:
         pid = protocol_block.head(protocol_text).id
@@ -180,9 +178,9 @@ def chosen_run(
             "recheck: the protocol carries no stamped id ([protocol] id) — no run "
             "binds to it; `labkit-init exp` stamps it"
         )
-    if run_id is not None:
-        return _named_run(runs.run_path(area, run_id), pid)
     held = state if state is not None else state_of(area)
+    if run_id is not None:
+        return _named_run(held.measured_of(pid), run_id)
     choice, blocker, lines = held.measured_of(pid).told(protocol_text)
     if blocker or choice.run_dir is None:
         why = blocker.message if blocker else "no run answers"
@@ -190,29 +188,21 @@ def chosen_run(
     return choice.run_dir
 
 
-def _named_run(d: Path, pid: str) -> Path:
-    """RUN_ID as the explicit choice: completed, no repeat, bound to PID."""
-    try:
-        state = runs.completion_state(d) if path_kind(d) == "dir" else "missing"
-        if state != runs.COMPLETED:
-            raise SystemExit(f"recheck: {d} is not a completed run ({state})")
-        cfg = runs.read_run_config(d)
-        parent = cfg.repeat_of if cfg else None
-    except runs.RunConfigError as exc:
-        raise SystemExit(f"recheck: {exc}") from exc
-    if parent is not None:
-        # no --force past this: a repeat never answers, named or not
-        raise SystemExit(
-            f"recheck: {d.name} is a repeat of {parent} — supporting "
-            f"evidence, never the answer; `02_analyze.py --draws` shows it"
-        )
-    bound = cfg.protocol.id if cfg else None
-    if bound != pid:
-        raise SystemExit(
-            f"recheck: {d.name} is bound to {bound or 'no protocol'}, not to "
-            f"{pid} — it answers another question"
-        )
-    return d
+def _named_run(measured: Measured, run_id: str) -> Path:
+    """RUN_ID as the explicit choice: one of the runs an automatic choice
+    may take (`Measured.bound`: completed, no repeat, bound to the
+    protocol's id). Raises SystemExit with the reason `bound` left it out
+    for — a repeat never answers, named or not — or that the area holds no
+    such run."""
+    taken, rest = measured.bound()
+    for f in taken:
+        if f.dir.name == run_id:
+            return f.dir
+    why = next(
+        (f.why or f.state for f in rest if f.dir.name == run_id),
+        f"there is no runs/{run_id}/ in this area",
+    )
+    raise SystemExit(f"recheck: {run_id} cannot answer for {measured.pid}: {why}")
 
 
 def run_dir(
