@@ -62,6 +62,7 @@ with runlog.run(
 
 - Put the alias under `model` (or `<name>_model`): runlog resolves only those keys into `models_resolved`. An alias that stands only in an overrides list leaves `models_resolved` empty, and finalize blocks a call log whose alias no record names (LAB-027 Model discipline).
 - `config_input_paths(cfg)` returns the input files stagekit resolves from the config (data file, dataset and split file, pinned preloads, stage input paths), by name. labkit records each with its sha256. It does not include the config YAML, `.env`, prompt or parser code, or files a topic's loader opens beyond the listed keys; record what else the number depends on yourself.
+- Record the stagekit config YAML and every template file beside them, e.g. `data={**config_input_paths(cfg), "stagekit_config": CONFIG, "prompt_g": PROMPTS / "PROMPT_G.txt"}`. The run then records their bytes, and finalize holds an adopted run's inputs to those bytes. This record, not the audit, shows which version a run read.
 
 ### 5. Route stagekit's calls through labkit's cache
 
@@ -91,6 +92,8 @@ stagekit repairs malformed JSON answers before its parser reads them (`json_repa
 ### 7–8. Finalize and recheck
 
 `finalize AREA` checks the run as for any area. `02_analyze.py` must accept `--check --protocol FILE`: `report-check` runs exactly that command. With two or more row files, its check calls `recheck.holds_outputs(area, {"arguments": ARGS, "ranking": RANKING}, recompute, note, protocol=…)`: each file is pinned to the run (registered, recorded sha256), then the scopes, the code and the promise block are held, and the metrics are recomputed from the rows of all files together. `recheck.answering_run_dir(area, protocol)` gives the run to read; of `recheck`, these two names are public API (`docs/architecture.md`, "Public API"), the rest may change between releases.
+
+**Show the templates and the config to the audit.** The audit's stamp parses every file of a promise's scope as Python, so a template or a YAML file there makes the audit refuse ("cannot be read as Python"). Declare them as evidence files instead, one call per file: `protocol-fill PROTOCOL --evidence-file PATH`. The audit then shows each file in full and refuses before the call when one changed since its declaration; a new version is declared with `--replace-evidence-file`. The area's stamp covers the declared files, so an audit record stops covering the area once one changes. The declaration is neither part of the registration nor of a promise's hash: which version a run read is its `data=` record (step 4). Keep the templates and the config inside the area, or record them in `data=`: declaring a file outside the area alone does not make the commit and the stop hold the area when that file changes.
 
 Keep the area test (`tests/test_<NN>_<name>.py`) to checks from memory: finalize runs it, so an area test that itself starts `labkit-adopt` runs finalize again inside finalize. Put end-to-end scenarios in a separate test file.
 

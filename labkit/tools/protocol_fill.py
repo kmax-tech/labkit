@@ -85,7 +85,8 @@ command line.
                                                (`protocol_exploration`); an earlier link replaced
 
     protocol-fill PROTOCOL-x.md --evidence-file PATH [--replace-evidence-file]
-                                               a data or output file the audit reads
+                                               a data, output, prompt template or
+                                               configuration file the audit reads
                                                in full: `[[evidence_file]]` with its
                                                path (relative to the protocol) and
                                                its sha256, computed; checked as the

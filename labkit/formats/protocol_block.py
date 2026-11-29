@@ -6,7 +6,8 @@ holds the fields a machine reads — the head — and its optional
 names its kept number in a `[kept]` table (`kept`: the metrics key and its
 unit) and may carry a `[reference]` table, the stated value that number is
 compared with (`reference`); any protocol may declare `[[evidence_file]]`
-tables, data or output files the audit reads in full (`evidence_files`):
+tables, data, output, prompt template or configuration files the audit
+reads in full (`evidence_files`):
 
     [protocol]
     standard = "0.33"
@@ -1108,8 +1109,9 @@ SHA256_SHAPE = re.compile(r"^[0-9a-f]{64}$")
 
 @dataclass(frozen=True)
 class EvidenceFile:
-    """One `[[evidence_file]]` table: a data or output file the protocol
-    declares for the audit to read in full — PATH relative to the
+    """One `[[evidence_file]]` table: a data, output, prompt template or
+    configuration file the protocol declares for the audit to read in
+    full — PATH relative to the
     protocol's directory, lexically below it (a symlink on the way may
     lead elsewhere in the repository, as a `data/` link to another area
     does; one that leads out of it is refused where the file is read,
