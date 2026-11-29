@@ -712,7 +712,7 @@ def _not_checked(
     else:
         findings.note(
             "schema, gate labels: not checked — the preflight audit "
-            f"(`{audit_command(protocol.parent, '--mode', 'preflight', protocol=protocol)}`) "
+            f"(`{audit_command(protocol.parent, '--mode', standard_contract.PREFLIGHT_AUDIT, protocol=protocol)}`) "
             "reads the code before the "
             "freeze; --bundle extracts them for an agent you run (labkit ships "
             "none); the protocol's open fields: protocol-check"

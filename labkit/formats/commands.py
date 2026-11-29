@@ -421,6 +421,8 @@ def next_after_run(protocol: Path, run_id: str) -> str:
     area = protocol.parent
     return (
         f"next: finalize {shlex.quote(shown(area, Path.cwd()))} · "
+        # doctrine's step order in the core: TODO.md, Code-Klarheit 13
+        # home: not standard_contract.ANALYSIS_AUDIT (core may not import doctrine)
         f"{audit_command(area, '--mode', 'analysis', protocol=protocol)}, then "
         f"decide its findings · {report_fields_step(protocol)} · then "
         f"{adopt_command(protocol, run_id)} (writes Recorded results, [result] run "

@@ -141,7 +141,7 @@ from labkit.formats import (
     protocol_block,
     runs,
 )
-from labkit.formats.standard_contract import PREFLIGHT_AUDIT
+from labkit.formats.standard_contract import ANALYSIS_AUDIT, PREFLIGHT_AUDIT
 from labkit.checks.result_render import rendering
 from labkit.formats.gate import with_way_out
 from labkit.formats.repo import GitError, git_root, layout_root, shown, state_text
@@ -608,7 +608,7 @@ def _freeze_file(protocol: Path, text: str, named: str) -> int:
                 console.refuse(
                     "protocol-fill",
                     f"{shown(area, Path.cwd())} holds no preflight audit record — "
-                    f"`{audit_command(area, '--mode', 'preflight', protocol=protocol)}` "
+                    f"`{audit_command(area, '--mode', PREFLIGHT_AUDIT, protocol=protocol)}` "
                     "writes one; decide its findings, then --freeze",
                 )
                 return 2
@@ -809,13 +809,13 @@ def _withdraw_file(args: argparse.Namespace, text: str) -> int:
         print(
             f"  2. the measuring code changed since {run_id} ran: measure again "
             f"(`{measure_command(area)}`), then "
-            f"`{audit_command(area, '--mode', 'analysis', protocol=protocol)}` on that "
+            f"`{audit_command(area, '--mode', ANALYSIS_AUDIT, protocol=protocol)}` on that "
             f"run — it follows earlier decided BLOCKERs and corrections up; decide "
             f"its findings"
         )
     else:
         print(
-            f"  2. `{audit_command(area, '--mode', 'analysis', protocol=protocol)}` — the "
+            f"  2. `{audit_command(area, '--mode', ANALYSIS_AUDIT, protocol=protocol)}` — the "
             f"state moved, so it audits the run that answers and follows earlier decided "
             f"BLOCKERs up; decide its findings"
         )

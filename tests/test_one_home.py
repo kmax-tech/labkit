@@ -195,7 +195,7 @@ RULES: list[tuple[str, str, set[str]]] = [
         "an audit mode spelled by hand",
         r"[=!]= \"(?:analysis|preflight)\"|mode=\"(?:analysis|preflight)\""
         # the argument pair of a printed audit step
-        r"|\"--mode\",\s*\"(?:analysis|preflight|clarity)\"",
+        r"|[\"']--mode[\"'],\s*[\"'](?:analysis|preflight|clarity)[\"']",
         {"standard_contract"},
     ),
     (

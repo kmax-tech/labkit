@@ -200,6 +200,7 @@ from labkit.formats.scope_sha import area_files, areas_touched
 from labkit.formats.standard_contract import (
     ANALYSIS_AUDIT,
     CHECK_SCRIPT,
+    PREFLIGHT_AUDIT,
     check_command,
     lane,
 )
@@ -278,7 +279,7 @@ def freeze_gaps(ctx: Checked, *, repeated: bool) -> list[GateFinding]:
                 f"{name}: not `frozen = true` — a reported number owes the freeze",
                 fix=f"freeze it: `{preflight_command(ctx.area, ctx.protocol)}` "
                 f"clean, the preflight audit run and decided "
-                f"(`{audit_command(ctx.area, '--mode', 'preflight', protocol=ctx.protocol)}`), "
+                f"(`{audit_command(ctx.area, '--mode', PREFLIGHT_AUDIT, protocol=ctx.protocol)}`), "
                 f"then `{freeze_command(ctx.protocol)}`",
                 step=freeze_command(ctx.protocol),
                 rule=LAB_104,
