@@ -4,6 +4,19 @@ This guide is the reference behind the stamped `AGENTS.md`: every step, its cond
 
 `labkit-next` reads the current state and runs the applicable checks, including area tests and recomputation where needed. It prints the next action but does not execute it. Exit 0 means it printed guidance, not that a result is released. Take the named action, then run `labkit-next` again; with several protocols, pass `--protocol <PROTOCOL>`.
 
+## Writing protocols and documentation
+
+Write for readers who know the field but have not seen this experiment or its discussions. Choose the writing approach by the passage's purpose, including within a mixed document:
+
+- **Scientific writing:** protocols, research notes, evaluations and research claims in reports. Explain the question and the purpose of the comparison before execution details. Give each paragraph one main point and make the reasoning explicit. Define necessary terms before using them and keep their names consistent with tables and code. Distinguish planned work, observations, interpretation and limitations. State the comparison and conditions behind a finding; keep conclusions within the evidence. Remove repetition without losing the explanation needed to assess the method or result.
+- **Technical writing:** README instructions, setup and usage guides, API references and operational explanations. State the task and prerequisites before the actions. Give actions in the order readers need them, with expected outputs and the relevant failure or recovery steps. In references, make behaviour, inputs, outputs and limitations easy to find. Preserve exact commands, paths, field labels and interface names. A research claim about software still needs scientific writing.
+
+Review a protocol's research prose before its first run and again before adopting its result, when writing the Conclusion and report explanation. Review other authored documentation when drafting or revising it. First check the content and reasoning, then the structure and wording. Check the revision against the original: preserve attribution, conditions, uncertainty and technical distinctions. A missing fact or unresolved meaning needs clarification, not a more confident sentence. Keep generated result blocks, recorded evidence and registered scientific commitments intact; a prose edit is not permission to change them.
+
+If the agent environment provides `scientific-writing` or `technical-writing` skills, read and use the relevant skill for these passes. Without them, apply the guidance above; personal files and skills are not prerequisites. Follow the project's language conventions; write field labels and machine-readable identifiers exactly as the format requires.
+
+These are instructions for the writing agent, whether Codex, Claude or another agent. Labkit does not invoke these skills or certify prose quality. `labkit-audit <area> --mode clarity` separately checks concrete misunderstandings; it does not replace either writing pass or enforce a style.
+
 ## When a gate stops you
 
 Run `labkit-audit <area> --findings`. Without a model call, it prints the open BLOCKERs, the evidence problems and the complete decision and handover commands. Use those commands. Do not invent flags. If it names a failed audit call, that call left no findings to decide. A superseded call needs nothing more, but recorded BLOCKERs still need their follow-up.

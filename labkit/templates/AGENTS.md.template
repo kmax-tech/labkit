@@ -33,8 +33,9 @@ Report file required? Pass `--report-file REPORT.md` before measuring.
 Never get past a refusal with
 `--no-verify`. Never edit or delete audit or run records, and never add
 ignore rules for them. You can edit the protocol.
-`labkit-next --guide` prints the full workflow with the reason for each
-rule. Read the part for your current step only.
+`labkit-next --guide` explains each step. Apply its "Writing protocols
+and documentation" guidance, using available writing skills. Read only
+the relevant section.
 
 ## Choose the experiment
 
