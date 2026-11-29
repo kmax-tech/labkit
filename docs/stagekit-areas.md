@@ -39,6 +39,7 @@ What this guarantees: every listed template stands in the protocol, exact up to 
 What it does not guarantee:
 
 - It holds the template text, not the filled prompt. How placeholders are filled is the area's test's to show. A stand-in replay shows it for the fixed cases (below).
+- stagekit fills templates with `string.Template` (`$a`), labkit's stamped areas with `str.format` (`{a}`). An area that rebuilds a plain-script experiment cannot register the original's template blocks: it registers its own `$` version, and only the filled prompts can equal the original's.
 - `instrument_snapshot` is a fingerprint, not a record of use. It lists each stage's declared templates (`uses_prompts`, a stage's own `llm_task`) and also the global `llm_task`'s template even when no stage uses it. Registering that one is over-coverage, never evidence that it was sent.
 - A template a stage sends without declaring it is not in the list. stagekit refuses it in `LLMWorkflowStage.run_llm_step` (`StageValidationError`) right before sending it, not in advance: earlier steps and stages have already run.
 - The block shows no final line ending, but stagekit sends the template file's text, which may end with one. Whoever rebuilds a sent prompt from the block (a stand-in, an audit) appends it.
@@ -74,6 +75,10 @@ with answers_through(llm_cache.Cache(run, replay=REPLAY)):
 ```
 
 The model config uses stagekit's `labkit` backend (`backend: labkit`, `model_name: <alias>`). Every call then goes through `Cache.complete` and gets one line in the run's `llm-calls.jsonl`; finalize holds each line to a model record.
+
+**No token cap.** stagekit's `labkit` backend (v0.1.0) passes no `max_tokens` and ignores the model config's `max_tokens`; labkit then sends its default cap, `llm.DEFAULT_MAX_TOKENS` (512 tokens). A model whose reasoning trace counts against the cap (gpt-oss) is cut off long before its answer. Do not start a real run of such a model through this backend until stagekit passes the cap. A stand-in replay is not affected: the stored and the sent key both hold the default cap.
+
+**Served instrument.** The backend calls labkit's `llm` in the pipeline's own process, so an openai alias behind a vllm-swap proxy is held as in any area: the configuration digest is read when the alias is first resolved, the vLLM version after its first answer, and `runlog` compares both with the end of the run. This follows from the code (stagekit `labkit_backend.py`, labkit `llm._complete_once`); no run through stagekit against a served model has shown it yet.
 
 Do not use stagekit's own replay (`meta.cache_mode=replay`). It answers from stagekit's cache of parsed results, builds no backend and never reaches labkit: the labkit run holds no call line for those answers, and nothing in labkit sees them.
 
