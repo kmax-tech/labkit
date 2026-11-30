@@ -24,7 +24,7 @@ every declared key appears exactly in the code; every declared scope resolves
 
 ## promise → code (quality checks)
 
-every quality-check key the code writes is tested somewhere (`if`, `and`/`or`/`not`, `all()`/`any()`, a loop over a key tuple) — else the criterion verdict is reported whether the condition held or not
+every quality-check key the code writes is tested somewhere (`if`, `and`/`or`/`not`, `all()`/`any()`, a loop over a key tuple) — else the criterion verdict is reported whether the condition held or not; a block without a criterion owes no such test, since no verdict stands that the check could withhold
 
 - **Where:** `code_check.quality_check_reads`
 - **Command:** `code-check`, `preflight`
@@ -42,7 +42,7 @@ each intent id appears as a key; every `parse_*` is named in a test (static evid
 
 ## promise → code (stamp coverage)
 
-code the audit stamp cannot follow — a `sys.path` edit, a dynamic loader, an import outside `lib/` and `src/` — is named by line
+code the audit stamp cannot follow — a `sys.path` edit, a dynamic loader, a path into another area, an import outside `lib/` and `src/` — is named by line; the check does not resolve a computed path, so a loaded file a promise's scope declares (and the stamp therefore covers) is named too
 
 - **Where:** `import_check.stamp_coverage_findings`
 - **Command:** `code-check`, `preflight`

@@ -1,11 +1,18 @@
 """import_check — code that determines the number and that no stamp sees.
 
 The audit stamp follows `import` statements into `lib/` and `src/`
-(`scope_sha`); it cannot follow a `sys.path` edit, `importlib`, `runpy`
-or `exec`, a file the script loads from another area, or an import that
+(`scope_sha`) and covers the files a promise's scope declares, with their
+imports; it cannot follow a `sys.path` edit, `importlib`, `runpy` or
+`exec`, a file the script loads from another area, or an import that
 resolves to a repo file outside those roots. `stamp_coverage_findings`
 names each such line as a WARNING (static evidence, LAB-019 The stamp
-covers everything that determines the number).
+covers everything that determines the number). It resolves no computed
+path — only a literal `AREA / "…"` path to a file the area's stamp covers
+exempts a loader (`_loads_area_file`) — so it does not compare a loader or
+a path into another area with the declared scopes: a file loaded that way
+and declared still gets its finding, whose way out says so. A declared file
+is covered with the `lib/` and `src/` modules it imports
+(`scope_sha.area_snapshot`), not with the files it reads at run time.
 """
 
 from __future__ import annotations
@@ -166,6 +173,14 @@ def _coverage_in(
         "declare the file as a promise's scope (its declared_scope_sha then "
         "sees it) or copy it into the area"
     )
+    # a loaded file or a path into another area: the check cannot see
+    # whether a scope declares it (module docstring), so the way out says both
+    loaded_fix = (
+        "if no promise's scope declares the file, declare it (the stamp then "
+        "covers it and the lib/ and src/ modules it imports) or copy it into "
+        "the area; a declared file is covered, the files it reads at run time "
+        "are not — record those as the run's inputs"
+    )
     try:
         tree = parse_source(path)
     except SourceError:
@@ -206,10 +221,11 @@ def _coverage_in(
                         WARNING,
                         f"{where}:{node.lineno}",
                         f"`{_call_name(node)}(…)` loads code at run time · the "
-                        f"stamp follows `import` lines only, so it does not "
-                        f"cover what this loads",
+                        f"stamp covers a loaded file only when a promise's scope "
+                        f"declares it, and this check does not resolve the "
+                        f"path, so it cannot tell whether one does",
                         rule=LAB_019,
-                        fix=fix,
+                        fix=loaded_fix,
                         evidence_kind=STATIC_EVIDENCE,
                     ),
                 )
@@ -225,10 +241,12 @@ def _coverage_in(
                         coded(
                             WARNING,
                             f"{where}:{node.lineno}",
-                            f"names area `{foreign[0]}` · this area's stamp "
-                            f"does not follow a path into it",
+                            f"names area `{foreign[0]}` · the stamp follows no "
+                            f"path into another area; a file there is covered "
+                            f"only when a promise's scope declares it, which "
+                            f"this check does not compare",
                             rule=LAB_019,
-                            fix=fix,
+                            fix=loaded_fix,
                             evidence_kind=STATIC_EVIDENCE,
                         ),
                     )
@@ -243,10 +261,11 @@ def stamp_coverage_findings(area: Path, repo: Path) -> list[GateFinding]:
     `sys.path` edit that does not point at `lib/` or `src/`, a dynamic
     loader, a path naming another area, an import resolving outside
     `lib/` and `src/`. The stamp (`scope_sha.area_stamp`) walks static
-    imports into LOCAL_ROOTS and nothing else, so no stamp sees a change to
-    what these lines pull in. Each finding is the line's form (a call by
-    that name, a string naming an area): whether the line runs, and whether
-    what it pulls in reaches the number, is not checked."""
+    imports into LOCAL_ROOTS and the files a promise's scope declares, so it
+    sees a change to what these lines pull in only where a scope declares
+    it. Each finding is the line's form (a call by that name, a string
+    naming an area): whether the line runs, whether a scope declares what
+    it pulls in, and whether that reaches the number, is not checked."""
     out: list[tuple[str, int, GateFinding]] = []
     try:
         helpers = imported_repo_helpers(area, repo)

@@ -17,6 +17,7 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 from labkit.checks import code_check, gate_label_scan, import_check  # noqa: E402
+from labkit.formats import scope_sha  # noqa: E402
 from command_fixture import run_main  # noqa: E402
 
 rules = code_check.rules  # the module the bundle quotes from
@@ -493,15 +494,69 @@ class TestStampCoverage(unittest.TestCase):
         self.assertIn(":5 · `exec(…)`", found[4])
         # the line's form is all the check saw: no sentence says that what
         # it pulls in changes or determines the number
-        self.assertIn("this area's stamp does not follow a path into it", found[1])
-        self.assertIn("it does not cover what this loads", found[3])
+        self.assertIn(
+            "the stamp follows no path into another area; a file there is "
+            "covered only when a promise's scope declares it",
+            found[1],
+        )
+        self.assertIn(
+            "the stamp covers a loaded file only when a promise's scope "
+            "declares it, and this check does not resolve the path",
+            found[3],
+        )
         self.assertFalse([f for f in found if "the number unseen" in f], found)
+        # only a loader and a path into another area get the way out that
+        # names the limit; a sys.path edit names no file and keeps its own
+        self.assertIn("Next: declare the file as a promise's scope", found[0])
+        self.assertIn("Next: if no promise's scope declares the file", found[1])
+        self.assertIn("Next: if no promise's scope declares the file", found[3])
         self.assertFalse([f for f in found if "determines this number" in f], found)
         self.assertTrue(
             all(
                 "LAB-019 The stamp covers everything that determines the number" in f
                 for f in found
             )
+        )
+
+    def test_a_declared_loaded_file_still_warns_and_the_line_says_why(self):
+        """The limit, not a miss: the loaded file stands in a promise's
+        scope, so the stamp covers it, but the check does not resolve the
+        computed path and warns as before; the sentence says it cannot tell,
+        and the way out names what a declared file does not cover."""
+        repo, area = self._repo(
+            "import importlib.util\n"
+            "spec = importlib.util.spec_from_file_location(\n"
+            "    'm14', REPO / 'experiments' / '14-other' / 'scripts' / '01_measure.py')\n"
+        )
+        other = repo / "experiments" / "14-other" / "scripts"
+        other.mkdir(parents=True)
+        (other / "01_measure.py").write_text(
+            "from lib import scoring\nW = 4\n", encoding="utf-8"
+        )
+        (area / "PROTOCOL-x.md").write_text(
+            "[quality-check-1]\n\n```toml\n[[promise]]\n"
+            'id = "quality-check-1"\nkey = "quality_check_1_pass"\n'
+            'sentence = "s"\nscope = ["scripts/01_measure.py", '
+            '"../14-other/scripts/01_measure.py"]\n```\n',
+            encoding="utf-8",
+        )
+        stamped = {
+            f.resolve() for f in scope_sha.area_snapshot(area, use_pin=False).files
+        }
+        self.assertIn((other / "01_measure.py").resolve(), stamped)
+        # and the lib/ module the declared file imports, which the area's own
+        # script does not
+        self.assertIn((repo / "lib" / "scoring.py").resolve(), stamped)
+        found = [f.line for f in import_check.stamp_coverage_findings(area, repo)]
+        self.assertEqual(len(found), 2, found)
+        self.assertIn(":2 · `spec_from_file_location(…)`", found[0])
+        self.assertIn("so it cannot tell whether one does", found[0])
+        self.assertIn(":3 · names area `14-other`", found[1])
+        self.assertIn("which this check does not compare", found[1])
+        self.assertIn(
+            "a declared file is covered, the files it reads at run time are "
+            "not — record those as the run's inputs",
+            found[0],
         )
 
     def test_a_path_string_into_another_area_warns_the_own_area_does_not(self):
