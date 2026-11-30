@@ -1,4 +1,4 @@
-# traced: 4941 passed, 4 skipped, 7984 subtests passed in 562.73s (0:09:22)
+# traced: 4942 passed, 4 skipped, 7984 subtests passed in 630.80s (0:10:30)
 unit	channel	nth	wording	standing	tests	rule_tests	test_files
 labkit.checks.audit_binding.check_audit_findings_decided	finding	1	{…} — {…}	direct	10	1	tests/test_adopt_per_protocol.py tests/test_end_to_end.py tests/test_finalize_open_findings.py tests/test_handovers.py tests/test_next_step.py tests/test_protocol_runs.py tests/test_rules_audit_binding.py
 labkit.checks.audit_binding.check_audit_findings_decided	finding	2	{…} — {…}	direct	2	1	tests/test_finalize_open_findings.py tests/test_rules_audit_binding.py
@@ -27,7 +27,7 @@ labkit.checks.file_record_check.source_finding	finding	1	source {…} is not the
 labkit.checks.import_check._coverage_in	finding	1	`sys.path` gains {…} · imports after it may resolve outside lib/ and src/, which the stam…	direct	2	0	tests/test_code_check.py
 labkit.checks.import_check._coverage_in	finding	1	`{…}(…)` loads code at run time · the stamp covers a loaded file only when a promise's sc…	direct	3	0	tests/test_code_check.py
 labkit.checks.import_check._coverage_in	finding	1	names area `{…}` · the stamp follows no path into another area; a file there is covered o…	direct	3	0	tests/test_code_check.py
-labkit.checks.import_check._import_findings	finding	1	`{…}` resolves to {…}, outside lib/ and src/ · the stamp does not cover it, a change ther…	direct	1	0	tests/test_code_check.py
+labkit.checks.import_check._import_findings	finding	1	`{…}` resolves to {…}, outside lib/ and src/ · the stamp does not follow this import; it …	direct	2	0	tests/test_code_check.py
 labkit.checks.intent_check.check_block_against_run	finding	1	{…}	only through commands	3	0	tests/test_promises.py
 labkit.checks.intent_check.check_block_against_run	finding	1	{…}: [{…}] declares key '{…}', which the run does not report.	direct	12	0	tests/test_end_to_end.py tests/test_finalize.py tests/test_origin_scenario.py tests/test_promises.py
 labkit.checks.intent_check.check_block_against_run	finding	1	{…}: {…}.	direct	2	0	tests/test_intent_check.py tests/test_promises.py
@@ -332,7 +332,7 @@ labkit.run.start_check.completed_parent	exit	1	runlog: {…}={…} names no comp
 labkit.run.start_check.completed_parent	exit	1	runlog: {…}={…}: {…}	direct	2	0	tests/test_repeats.py
 labkit.run.start_check.foreground_timeout	exit	1	runlog: {…}={…} is not a number of seconds >= 0	direct	1	0	tests/test_runlog_freeze_gate.py
 labkit.run.start_check.freeze_gate	exit	1	runlog: {…}, and a preflight audit found BLOCKER(s) nobody decided — not an unfrozen prot…	direct	2	0	tests/test_runlog_unfrozen_blocker.py
-labkit.run.start_check.freeze_gate	exit	1	runlog: {…}, but its protocol is not ready for one: {…}	direct	22	0	tests/test_exploration_hold.py tests/test_obligations_scenario.py tests/test_runlog_freeze_gate.py tests/test_runlog_unfrozen_failed_audit.py
+labkit.run.start_check.freeze_gate	exit	1	runlog: {…}, but its protocol is not ready for one: {…}	direct	23	0	tests/test_exploration_hold.py tests/test_obligations_scenario.py tests/test_run_record_atomic.py tests/test_runlog_freeze_gate.py tests/test_runlog_unfrozen_failed_audit.py
 labkit.run.start_check.prepare	exit	1	runlog: run_kind='probe' is not allowed at repeat_cost='low' — this repeat cost has no se…	direct	3	0	tests/test_registration_contract.py tests/test_run_kind.py tests/test_runlog_freeze_gate.py
 labkit.run.start_check.protocol_binding	exit	1	runlog: protocol={…} is not one of the PROTOCOL-*.md in the run's area ({…}): {…}	direct	1	0	tests/test_run_start_refusals.py
 labkit.run.start_check.protocol_binding	exit	1	runlog: {…} protocols in {…} — nothing would say which one this run belongs to: {…}	direct	2	0	tests/test_run_start_refusals.py tests/test_run_starts.py
@@ -343,7 +343,7 @@ labkit.run.start_check.require_answer_reading	exit	1	runlog: answer_reading = {�
 labkit.run.start_check.require_answer_reading	exit	1	runlog: answer_reading declares what a derived run re-reads its parent's answers with — i…	direct	1	0	tests/test_answer_reading_start.py
 labkit.run.start_check.require_answer_reading	exit	1	runlog: answer_reading: the code {…} imports cannot be read: {…}	direct	1	0	tests/test_run_start_refusals.py
 labkit.run.start_check.require_answer_reading	exit	1	runlog: answer_reading: {…} lies in no git repository, so the module cannot be compared w…	direct	1	0	tests/test_run_start_refusals.py
-labkit.run.start_check.require_detached	exit	1	runlog: this run declares run_kind='measurement' and sits in a foreground shell an agent …	direct	6	0	tests/test_audit_robustness.py tests/test_run_record_atomic.py tests/test_runlog_freeze_gate.py tests/test_runlog_wait.py
+labkit.run.start_check.require_detached	exit	1	runlog: this run declares run_kind='measurement' and sits in a foreground shell an agent …	direct	5	0	tests/test_audit_robustness.py tests/test_runlog_freeze_gate.py tests/test_runlog_wait.py
 labkit.run.start_check.require_exploration_link	exit	1	runlog: this is the first measurement of {…}, and its [explored_in] is no valid link to a…	direct	2	0	tests/test_explored_in.py
 labkit.run.start_check.require_exploration_link	exit	1	runlog: {…}	direct	1	0	tests/test_explored_in.py
 labkit.run.start_check.require_registration	exit	1	runlog: {…}: {…}	direct	3	0	tests/test_registration_contract.py tests/test_runlog_freeze_gate.py

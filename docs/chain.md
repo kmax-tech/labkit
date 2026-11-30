@@ -42,7 +42,7 @@ each intent id appears as a key; every `parse_*` is named in a test (static evid
 
 ## promise → code (stamp coverage)
 
-code the audit stamp cannot follow — a `sys.path` edit, a dynamic loader, a path into another area, an import outside `lib/` and `src/` — is named by line; the check does not resolve a computed path, so a loaded file a promise's scope declares (and the stamp therefore covers) is named too
+code the audit stamp cannot follow — a `sys.path` edit, a dynamic loader, a path into another area, an import outside `lib/` and `src/` — is named by line; the check resolves no computed path and an import by its first name only, so a loaded or imported file a promise's scope declares (and the stamp therefore covers) is named too
 
 - **Where:** `import_check.stamp_coverage_findings`
 - **Command:** `code-check`, `preflight`

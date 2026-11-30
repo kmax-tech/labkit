@@ -2,7 +2,7 @@
 
 Generated, do not edit: `python -m labkit.tools.check_overview` writes this page from the source and from `docs/checks-reach.tsv`, and `tests/test_check_overview.py` holds it equal to what the command writes. After a change to a finding site run the command again; the reach columns change only with a traced run of the suite (`python -m labkit.tools.test_inventory --reach docs/checks-reach.tsv`).
 
-360 finding sites: 268 gate findings, 86 exits (`raise SystemExit(<message>)`), 6 printed lines. Reach as traced: 4941 passed, 4 skipped, 7984 subtests passed in 562.73s (0:09:22). 0 sites are not in that trace (added or reworded since, or the reach file holds no row yet), 0 rows of the trace name a site that is gone and are left out, the 6 printed lines are never traced.
+360 finding sites: 268 gate findings, 86 exits (`raise SystemExit(<message>)`), 6 printed lines. Reach as traced: 4942 passed, 4 skipped, 7984 subtests passed in 630.80s (0:10:30). 0 sites are not in that trace (added or reworded since, or the reach file holds no row yet), 0 rows of the trace name a site that is gone and are left out, the 6 printed lines are never traced.
 
 How to read it. *Tells* is the constant text of the site's message, every value as `{…}` — the site's own words, not the name of the condition it checks; which condition a site holds, and whether a test asserts it, is established by reading the code and the test. *Rule* is the rule assignment the finding records as data; an exit and a printed line record none. *Reached*: `direct` — some test entered below a whole command; `only through commands`; `unreached`. Reaching a site is not asserting it. *Rule tests* counts the tests marked `rule` among those that reach the site. The commands of a module are a static estimate (a call graph by name), not a trace. Line numbers are left out on purpose: `python -m labkit.tools.check_inventory` prints them.
 
@@ -75,7 +75,7 @@ How to read it. *Tells* is the constant text of the site's message, every value 
 
 | Function | Tells | Channel | Grade | Evidence kind | Rule | Reached | Tests | Rule tests | Test files |
 |---|---|---|---|---|---|---|---|---|---|
-| `_import_findings` | `{…}` resolves to {…}, outside lib/ and src/ · the stamp does not cover it, a change ther… | finding | WARNING | STATIC_EVIDENCE | LAB-019 The stamp covers everything that determines the number | direct | 1 | 0 | `tests/test_code_check.py` |
+| `_import_findings` | `{…}` resolves to {…}, outside lib/ and src/ · the stamp does not follow this import; it … | finding | WARNING | STATIC_EVIDENCE | LAB-019 The stamp covers everything that determines the number | direct | 2 | 0 | `tests/test_code_check.py` |
 | `_coverage_in` | `sys.path` gains {…} · imports after it may resolve outside lib/ and src/, which the stam… | finding | WARNING | STATIC_EVIDENCE | LAB-019 The stamp covers everything that determines the number | direct | 2 | 0 | `tests/test_code_check.py` |
 | `_coverage_in` | `{…}(…)` loads code at run time · the stamp covers a loaded file only when a promise's sc… | finding | WARNING | STATIC_EVIDENCE | LAB-019 The stamp covers everything that determines the number | direct | 3 | 0 | `tests/test_code_check.py` |
 | `_coverage_in` | names area `{…}` · the stamp follows no path into another area; a file there is covered o… | finding | WARNING | STATIC_EVIDENCE | LAB-019 The stamp covers everything that determines the number | direct | 3 | 0 | `tests/test_code_check.py` |
@@ -597,9 +597,9 @@ How to read it. *Tells* is the constant text of the site's message, every value 
 | `require_exploration_link` | runlog: {…} | exit | exit | none | not recorded | direct | 1 | 0 | `tests/test_explored_in.py` |
 | `require_exploration_link` | runlog: this is the first measurement of {…}, and its [explored_in] is no valid link to a… | exit | exit | none | not recorded | direct | 2 | 0 | `tests/test_explored_in.py` |
 | `prepare` | runlog: run_kind='probe' is not allowed at repeat_cost='low' — this repeat cost has no se… | exit | exit | none | not recorded | direct | 3 | 0 | `tests/test_registration_contract.py`, `tests/test_run_kind.py`, `tests/test_runlog_freeze_gate.py` |
-| `require_detached` | runlog: this run declares run_kind='measurement' and sits in a foreground shell an agent … | exit | exit | none | not recorded | direct | 6 | 0 | `tests/test_audit_robustness.py`, `tests/test_run_record_atomic.py`, `tests/test_runlog_freeze_gate.py`, `tests/test_runlog_wait.py` |
+| `require_detached` | runlog: this run declares run_kind='measurement' and sits in a foreground shell an agent … | exit | exit | none | not recorded | direct | 5 | 0 | `tests/test_audit_robustness.py`, `tests/test_runlog_freeze_gate.py`, `tests/test_runlog_wait.py` |
 | `freeze_gate` | runlog: {…}, and a preflight audit found BLOCKER(s) nobody decided — not an unfrozen prot… | exit | exit | none | not recorded | direct | 2 | 0 | `tests/test_runlog_unfrozen_blocker.py` |
-| `freeze_gate` | runlog: {…}, but its protocol is not ready for one: {…} | exit | exit | none | not recorded | direct | 22 | 0 | `tests/test_exploration_hold.py`, `tests/test_obligations_scenario.py`, `tests/test_runlog_freeze_gate.py`, `tests/test_runlog_unfrozen_failed_audit.py` |
+| `freeze_gate` | runlog: {…}, but its protocol is not ready for one: {…} | exit | exit | none | not recorded | direct | 23 | 0 | `tests/test_exploration_hold.py`, `tests/test_obligations_scenario.py`, `tests/test_run_record_atomic.py`, `tests/test_runlog_freeze_gate.py`, `tests/test_runlog_unfrozen_failed_audit.py` |
 
 ## `labkit/tools/protocol_fill.py`
 

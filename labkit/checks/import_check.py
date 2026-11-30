@@ -4,14 +4,15 @@ The audit stamp follows `import` statements into `lib/` and `src/`
 (`scope_sha`) and covers the files a promise's scope declares, with their
 imports; it cannot follow a `sys.path` edit, `importlib`, `runpy` or
 `exec`, a file the script loads from another area, or an import that
-resolves to a repo file outside those roots. `stamp_coverage_findings`
+resolves to a repo file outside those roots (read by its first name only:
+`tools.helper` resolves to `tools`). `stamp_coverage_findings`
 names each such line as a WARNING (static evidence, LAB-019 The stamp
 covers everything that determines the number). It resolves no computed
 path — only a literal `AREA / "…"` path to a file the area's stamp covers
-exempts a loader (`_loads_area_file`) — so it does not compare a loader or
-a path into another area with the declared scopes: a file loaded that way
-and declared still gets its finding, whose way out says so. A declared file
-is covered with the `lib/` and `src/` modules it imports
+exempts a loader (`_loads_area_file`) — so it does not compare a loader, a
+path into another area or an import with the declared scopes: a file loaded
+that way and declared still gets its finding, whose way out says so. A
+declared file is covered with the `lib/` and `src/` modules it imports
 (`scope_sha.area_snapshot`), not with the files it reads at run time.
 """
 
@@ -105,7 +106,10 @@ def _import_findings(
     where: str,
     fix: str,
 ) -> list[tuple[int, GateFinding]]:
-    """The imports of NODE that resolve outside lib/ and src/."""
+    """The imports of NODE that resolve outside lib/ and src/, by their
+    first name (`scope_sha.import_target`: `tools.helper` → `tools`), so
+    the file an import loads is not known and not compared with the
+    declared scopes; FIX is the way out to name."""
     names = (
         [a.name for a in node.names]
         if isinstance(node, ast.Import)
@@ -122,8 +126,10 @@ def _import_findings(
                         WARNING,
                         f"{where}:{node.lineno}",
                         f"`{name}` resolves to {found.relative_to(repo)}, outside "
-                        f"lib/ and src/ · the stamp does not cover it, a change "
-                        f"there moves the number unseen",
+                        f"lib/ and src/ · the stamp does not follow this import; "
+                        f"it covers the file the import loads only when a "
+                        f"promise's scope declares it, and this check resolves "
+                        f"the first name only, so it cannot tell whether one does",
                         rule=LAB_019,
                         fix=fix,
                         evidence_kind=STATIC_EVIDENCE,
@@ -172,6 +178,13 @@ def _coverage_in(
     fix = (
         "declare the file as a promise's scope (its declared_scope_sha then "
         "sees it) or copy it into the area"
+    )
+    # an import outside lib/ and src/: resolved by its first name only, so
+    # whether a scope declares the file it loads is not seen either
+    import_fix = (
+        "check that a promise's scope declares the file this import loads "
+        "(the stamp then covers it and the lib/ and src/ modules it imports); "
+        "if not, declare it, move it to lib/ or src/, or copy it into the area"
     )
     # a loaded file or a path into another area: the check cannot see
     # whether a scope declares it (module docstring), so the way out says both
@@ -252,7 +265,7 @@ def _coverage_in(
                     )
                 )
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            out += _import_findings(node, area, repo, where, fix)
+            out += _import_findings(node, area, repo, where, import_fix)
     return out
 
 

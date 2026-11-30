@@ -606,6 +606,40 @@ class TestStampCoverage(unittest.TestCase):
         self.assertEqual(len(found), 2, found)
         self.assertIn("`tools` resolves to tools, outside lib/ and src/", found[0])
         self.assertIn("`experiments` resolves to experiments", found[1])
+        # the claim is the limit, not "not covered": the check resolves the
+        # first name only and cannot see a declaration
+        self.assertIn(
+            "the stamp does not follow this import; it covers the file the "
+            "import loads only when a promise's scope declares it, and this "
+            "check resolves the first name only, so it cannot tell whether one does",
+            found[0],
+        )
+        self.assertNotIn("moves the number unseen", found[0])
+        self.assertIn(
+            "Next: check that a promise's scope declares the file this import loads",
+            found[0],
+        )
+
+    def test_a_declared_imported_file_still_warns(self):
+        """The limit, not a miss: `tools/helper.py` stands in a promise's
+        scope, so the stamp covers it, but the check resolves `tools` only
+        and warns as before."""
+        repo, area = self._repo("from tools import helper\n")
+        (area / "PROTOCOL-x.md").write_text(
+            "[quality-check-1]\n\n```toml\n[[promise]]\n"
+            'id = "quality-check-1"\nkey = "quality_check_1_pass"\n'
+            'sentence = "s"\nscope = ["scripts/01_measure.py", '
+            '"../../tools/helper.py"]\n```\n',
+            encoding="utf-8",
+        )
+        stamped = {
+            f.resolve() for f in scope_sha.area_snapshot(area, use_pin=False).files
+        }
+        self.assertIn((repo / "tools" / "helper.py").resolve(), stamped)
+        found = [f.line for f in import_check.stamp_coverage_findings(area, repo)]
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("`tools` resolves to tools", found[0])
+        self.assertIn("so it cannot tell whether one does", found[0])
 
     def test_the_command_counts_it_as_a_warning_and_exits_0(self):
         """A warning is static evidence to read, not a stop: exit 0, as the
