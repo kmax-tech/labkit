@@ -114,10 +114,10 @@ from labkit.formats.commands import adopt_command
 from labkit.checks import run_code_check, file_record_check
 from labkit.checks.origin_check import origin_gap, origin_now
 
-#: keys labkit writes into metrics.json itself — not evaluate()'s to
-#: reproduce: runlog's duration, llm's retry counter (the stamped evaluate()
-#: records it)
-LABKIT_KEYS = frozenset({"duration_s", "llm_retries"})
+#: the run metrics labkit records itself, not evaluate()'s to reproduce —
+#: an internal alias of `runs.LABKIT_METRIC_KEYS`, public as
+#: `runlog.LABKIT_METRIC_KEYS`
+LABKIT_KEYS = runs.LABKIT_METRIC_KEYS
 
 
 @dataclass(frozen=True)

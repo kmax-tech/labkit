@@ -224,6 +224,13 @@ FAILURE_FILE = "failure.json"
 #: reported through `run.metrics(...)` — the one spelling of each
 RUNS_DIR = "runs"
 METRICS_FILE = "metrics.json"
+#: the run metrics labkit records itself in METRICS_FILE — the run time
+#: `runlog` adds, the retry count of `llm` the measuring lane adds (`lanes`)
+#: — whose values need not agree when the results are recomputed: `recheck`
+#: does not require the recomputation to give them. The set may grow.
+#: Public as `runlog.LABKIT_METRIC_KEYS`; defined here, below `runlog`, so
+#: `recheck` reads it without loading a model backend
+LABKIT_METRIC_KEYS: frozenset[str] = frozenset({"duration_s", "llm_retries"})
 #: the run record's other files, one spelling each
 CONFIG_FILE = "config.json"
 COMPLETION_FILE = "completion.json"

@@ -798,6 +798,73 @@ class HoldsOutputs(unittest.TestCase):
         with self.assertRaises(SystemExit):
             recheck.holds_outputs(self.area, self.outs, self.recompute, self.note)
 
+    def _metrics(self, **extra: object) -> None:
+        """The run's metrics.json: the fixture's numbers and EXTRA."""
+        metrics = self.area / "runs" / "2026-10-05T19-00-00_ab12" / "metrics.json"
+        metrics.write_text(
+            json.dumps({"mean_n": 3.5, "n_labels": 2, **extra}), encoding="utf-8"
+        )
+
+    def test_the_keys_labkit_records_may_be_missing_from_a_recompute(self) -> None:
+        """A run time and a retry count labkit wrote (`LABKIT_METRIC_KEYS`)
+        need not come out of the recomputation: without the set they would
+        count as vanished."""
+        self._metrics(duration_s=0.1, llm_retries=2)
+        verdict = recheck.holds_outputs(self.area, self.outs, self.recompute, self.note)
+        self.assertEqual(verdict.outs, self.outs)
+
+    def test_another_run_time_does_not_fail_the_check(self) -> None:
+        self._metrics(duration_s=0.1)
+
+        def recompute(rows: Mapping[str, list[dict]]) -> dict:
+            return {**self.recompute(rows), "duration_s": 99.0}
+
+        verdict = recheck.holds_outputs(self.area, self.outs, recompute, self.note)
+        self.assertEqual(verdict.outs, self.outs)
+
+    def test_the_twin_a_result_metric_the_recompute_lacks_ends_the_check(self) -> None:
+        self._metrics(duration_s=0.1)
+
+        def recompute(rows: Mapping[str, list[dict]]) -> dict:
+            return {"n_labels": len(rows["labels"])}
+
+        with self.assertRaisesRegex(SystemExit, r"vanished \['mean_n'\]"):
+            recheck.holds_outputs(self.area, self.outs, recompute, self.note)
+
+    def test_the_twin_a_promised_number_that_differs_ends_the_check(self) -> None:
+        self._metrics(duration_s=0.1, criterion_1_pass=True)
+
+        def recompute(rows: Mapping[str, list[dict]]) -> dict:
+            return {**self.recompute(rows), "criterion_1_pass": False}
+
+        with self.assertRaisesRegex(SystemExit, "differs from metrics.json"):
+            recheck.holds_outputs(self.area, self.outs, recompute, self.note)
+
+
+class LabkitMetricKeys(unittest.TestCase):
+    """`runlog.LABKIT_METRIC_KEYS`: the run metrics labkit records itself,
+    whose values a recompute of the results need not reproduce; the set may
+    grow."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.area = Path(tmp.name)
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+
+    def test_it_holds_the_run_time_and_the_retry_count(self) -> None:
+        self.assertIsInstance(runlog.LABKIT_METRIC_KEYS, frozenset)
+        self.assertLessEqual({"duration_s", "llm_retries"}, runlog.LABKIT_METRIC_KEYS)
+
+    def test_the_run_time_a_run_adds_is_one(self) -> None:
+        with runlog.run("e", {}, self.area, data=runlog.NO_INPUTS) as run:
+            run.metrics(n=1)
+        written = json.loads((run.dir / "metrics.json").read_text(encoding="utf-8"))
+        self.assertLessEqual(written.keys() - {"n"}, runlog.LABKIT_METRIC_KEYS)
+
+    def test_recheck_leaves_out_the_same_set(self) -> None:
+        self.assertIs(recheck.LABKIT_KEYS, runlog.LABKIT_METRIC_KEYS)
+
 
 class RowsOf(unittest.TestCase):
     """`recheck.rows_of`: the data rows of a row file, in order — every

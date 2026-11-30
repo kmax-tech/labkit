@@ -141,7 +141,7 @@ from labkit.formats.runs import (
 from labkit.run import batch, code_repos, detached, llm, served_instrument
 from labkit.formats.answer_reading import AnswerReading, write_answer_reading
 from labkit.run.detached import DetachedStart
-from labkit.formats import console, repo
+from labkit.formats import console, repo, runs
 from labkit.formats.files import write_atomic
 from labkit.formats.gate import with_way_out
 from labkit.formats.standard_contract import lane
@@ -207,6 +207,12 @@ from labkit.run.start_check import (
     require_valid_reseed,
     foreground_timeout,
 )
+
+
+#: public: the run metrics labkit records itself, whose values need not
+#: agree when the results are recomputed (`runs.LABKIT_METRIC_KEYS`, the
+#: one definition)
+LABKIT_METRIC_KEYS: frozenset[str] = runs.LABKIT_METRIC_KEYS
 
 
 def notify_desktop(title: str, body: str) -> None:
