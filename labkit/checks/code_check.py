@@ -434,8 +434,12 @@ def quality_check_reads(
     (`m[f"quality_check_{n}_pass"]`) above all, which the finding's sentence
     names as the limit — so the finding is a WARNING, and silence means only
     "decided on somewhere". A key the code does not mention at all is the
-    blocker `promise_block_findings` already reports.
+    blocker `promise_block_findings` already reports. A block that declares
+    no criterion owes no read: no verdict stands that a quality check could
+    withhold (a computation, an exploration without its offered criterion).
     """
+    if not any(p.kind == "criterion" for p in block.promises):
+        return []  # no criterion: nothing a quality check withholds
     owed = [p for p in block.promises if p.kind == "quality-check" and p.key in keys]
     if not owed:
         return []

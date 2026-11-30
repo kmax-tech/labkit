@@ -102,6 +102,23 @@ class PromisePreflight(unittest.TestCase):
             findings[0],
         )
 
+    def test_without_a_criterion_an_unread_quality_check_is_silent(self):
+        """A block with no criterion (a computation reporting its quality
+        check beside the number): no verdict stands that the check could
+        withhold, so an unread key is no finding. The twin with a criterion
+        is the test above."""
+        script = 'def evaluate(rows):\n    return {"quality_check_1_anchor_ok": True}\n'
+        protocol = PROTOCOL.replace(
+            "Criterion [criterion-1], admissibility", "Admissibility"
+        )
+        protocol = protocol.replace(
+            '[[promise]]\nid = "criterion-1"\nkey = "criterion_1_pass"\n'
+            'sentence = "macro-F1 >= min_f1"\nscope = ["scripts/01_measure.py:evaluate"]\n\n',
+            "",
+        )
+        self.assertNotIn("criterion-1", protocol)
+        self.assertEqual(intent_id_lines(*area_with(script, protocol)), [])
+
     def test_passing_the_value_into_its_own_key_is_not_a_read(self):
         script = (
             "quality_check_1_anchor_ok = True\n"
