@@ -842,11 +842,29 @@ def read_data(run_dir: Path) -> list[DataEntry] | None:
     return data_entries(cfg.data, str(run_dir / CONFIG_FILE))
 
 
+def _record_root(inside: Path) -> Path:
+    """The root a run's record writes its paths against and reads them
+    back from: `repo.layout_root` of INSIDE, an area or a run's directory —
+    a run's directory (under `runs/`, holding its `config.json`) counts as
+    its area. The writer of the inputs is given the area
+    (`provenance.describe_data`, before the run's directory exists), a
+    reader the area or the run; with git or a marker both give one root,
+    but in a tree none marks `layout_root` falls back to the path it is
+    given, and the two would differ. Only INSIDE itself is asked, no
+    ancestor: a repository a run keeps in its own directory is its own
+    root."""
+    resolved = inside.resolve()
+    if resolved.parent.name == RUNS_DIR and (resolved / CONFIG_FILE).is_file():
+        return layout_root(resolved.parent.parent)
+    return layout_root(inside)
+
+
 def recorded_path(path: Path, inside: Path, *, keep_links: bool = False) -> str:
     """How a run's record (outputs.json, config.json `data`) writes PATH:
-    relative to the root of the repo INSIDE lies in, when PATH lies in that
-    repo, so a clone elsewhere reads the same record; absolute only for a file
-    outside the repo. `resolve_recorded` reads it back. An absolute path
+    relative to the record's root (`_record_root`: the root of the repo
+    INSIDE lies in, a run's directory counting as its area), when PATH lies
+    below it, so a clone elsewhere reads the same record; absolute only for
+    a file outside it. `resolve_recorded` reads it back. An absolute path
     would break `02_analyze.py --check` and finalize's source check on every
     machine but the one that measured, a path relative to the working
     directory in every other directory.
@@ -858,7 +876,7 @@ def recorded_path(path: Path, inside: Path, *, keep_links: bool = False) -> str:
     lies outside the root or names another file than PATH (a `..` after a
     linked folder), PATH resolved: an output is matched to the inputs of
     later runs by its resolved path (`input_origins.eligible_runs`)."""
-    root = layout_root(inside).resolve()
+    root = _record_root(inside).resolve()
     resolved = path.resolve()
     if keep_links:
         below = as_written_below(path, root)
@@ -871,9 +889,10 @@ def recorded_path(path: Path, inside: Path, *, keep_links: bool = False) -> str:
 
 def resolve_recorded(recorded: str, inside: Path) -> Path:
     """A path as `recorded_path` wrote it, made absolute against the root of
-    the repo INSIDE lies in; an absolute record stays as it is."""
+    the repo INSIDE lies in (`_record_root`); an absolute record stays as
+    it is."""
     p = Path(recorded)
-    return p if p.is_absolute() else layout_root(inside) / p
+    return p if p.is_absolute() else _record_root(inside) / p
 
 
 def read_outputs(run_dir: Path) -> list[OutputEntry] | None:
