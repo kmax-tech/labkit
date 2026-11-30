@@ -515,6 +515,23 @@ def resolves_under(root: Path, path: Path) -> bool:
     return path.resolve().is_relative_to(root.resolve())
 
 
+def as_written_below(given: Path, home: Path) -> str | None:
+    """GIVEN relative to the folder HOME, `/`-separated, the part below
+    HOME as written: GIVEN is made absolute lexically (`os.path.abspath`,
+    no link followed), and its nearest folder that resolves to HOME's
+    resolved path is HOME, however the prefix is spelled (`/var` or
+    `/private/var` on macOS, a link to the repo). Below it nothing is
+    resolved, so a link on the way — a `data/` link, a file that is a
+    link — stays as written. None when no folder above GIVEN is HOME
+    (HOME itself included). The path an `[[evidence_file]]` and a run's
+    input are bound to: what is read again later is read through the same
+    links."""
+    target = Path(os.path.abspath(given))
+    resolved_home = home.resolve()
+    folder = next((a for a in target.parents if a.resolve() == resolved_home), None)
+    return None if folder is None else target.relative_to(folder).as_posix()
+
+
 def own_path(path: Path) -> Path:
     """PATH with its directory resolved and its own name kept: a symbolic
     link stays the link, where `resolve()` would give the file it names.

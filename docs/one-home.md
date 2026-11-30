@@ -286,7 +286,7 @@ the head's `report` (`protocol_block.Head.report`, read by `protocol_block.repor
 
 ## How is a path shown in a report line, a bundle or a refusal?
 
-`repo.shown(path, base)` — relative to the base when below it, else absolute, both resolved; a repo-relative key as git names it is `repo.rel_posix` (a link by its own name, loud outside the base); a record's path is `runs.recorded_path`, a stamp's hashed key `scope_sha._key`
+`repo.shown(path, base)` — relative to the base when below it, else absolute, both resolved; a repo-relative key as git names it is `repo.rel_posix` (a link by its own name, loud outside the base); a record's path is `runs.recorded_path` (an input's with its links kept, an output's resolved); a path as written below a folder, links kept, is `repo.as_written_below` (an evidence file's and an input's), a stamp's hashed key `scope_sha._key`
 
 ## How does a record state a time?
 

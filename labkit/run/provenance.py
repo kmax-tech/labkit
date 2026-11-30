@@ -485,7 +485,8 @@ BINARY_INPUT_WAY = (
 
 
 def describe_data(paths: dict, base_dir: Path) -> dict:  # noqa: C901 complexity baseline 2026-10-08
-    """path (as `runs.recorded_path` writes it, against BASE_DIR's repo) +
+    """path (as `runs.recorded_path` writes an input, links kept, against
+    BASE_DIR's repo) +
     sha256 + rows per split, and the leakage verdict across splits.
 
     Each value is taken apart by `declared_input` first: a `RunOutput`
@@ -524,7 +525,7 @@ def describe_data(paths: dict, base_dir: Path) -> dict:  # noqa: C901 complexity
                 ),
             ) from exc
         out[key] = {
-            "path": recorded_path(p, base_dir),
+            "path": recorded_path(p, base_dir, keep_links=True),
             "sha256": source_digest(p)[:RECORD_SHA_CHARS],
             "rows": rows,
         }

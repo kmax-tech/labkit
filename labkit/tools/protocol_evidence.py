@@ -20,13 +20,13 @@ writes it.
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path, PurePosixPath
 
 from labkit.formats import digests, protocol_block
+from labkit.formats.repo import as_written_below
 from labkit.formats.protocol_block import EvidenceFile, toml_string
 from labkit.formats.scope_sha import (
     EvidenceBytes,
@@ -74,22 +74,16 @@ class Declaration:
 def declared_path(protocol: Path, given: Path) -> str:
     """GIVEN as an `[[evidence_file]]` path: relative to PROTOCOL's
     directory, `/`-separated, the part below it as written — the path the
-    audit joins to that directory again. GIVEN is made absolute lexically
-    (`os.path.abspath`, no link followed); its nearest folder that resolves
-    to PROTOCOL's resolved directory is that directory, however the prefix
-    is spelled (`/var` or `/private/var` on macOS, a link to the repo).
-    Below it nothing is resolved, so a `data/` link on the way stays as
-    written. Raises ValueError when no folder above GIVEN is that
+    audit joins to that directory again (`repo.as_written_below`: a
+    `data/` link on the way stays as written). Raises ValueError when no folder above GIVEN is that
     directory (the directory itself included)."""
-    target = Path(os.path.abspath(given))
-    home = protocol.parent.resolve()
-    folder = next((a for a in target.parents if a.resolve() == home), None)
-    if folder is None:
+    below = as_written_below(given, protocol.parent)
+    if below is None:
         raise ValueError(
             f"{given} is not below {protocol.parent} — an evidence file is "
             f"declared relative to the protocol's directory"
         )
-    return target.relative_to(folder).as_posix()
+    return below
 
 
 def declare_evidence_file(

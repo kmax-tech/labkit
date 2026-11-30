@@ -519,8 +519,9 @@ def _reaches(changed: set[Path], deps: Iterable[Path], *, under: bool = False) -
 
 def adopted_inputs(area: Path, protocols: list[Path]) -> list[Path]:
     """The inputs the runs PROTOCOLS of AREA have adopted (`[result] run`)
-    recorded in `data=` — files and directories, resolved, each once, in
-    order. A protocol without an adopted run, and an adopted run whose
+    recorded in `data=` — files and directories, as recorded with their
+    links kept (`_reaches` compares them both ways), each once, in order.
+    A protocol without an adopted run, and an adopted run whose
     directory holds no record, give none: the chain names a missing run
     where it reads the declaration. Reads the protocols and the runs'
     records, writes nothing. Raises OSError or UnicodeError when a
@@ -535,7 +536,7 @@ def adopted_inputs(area: Path, protocols: list[Path]) -> list[Path]:
             continue
         run_dir = run_path(area, run_id)
         for entry in read_data(run_dir) or []:
-            path = resolve_recorded(entry.recorded, run_dir).resolve()
+            path = resolve_recorded(entry.recorded, run_dir)
             if path not in out:
                 out.append(path)
     return out

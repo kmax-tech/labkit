@@ -32,6 +32,7 @@ from labkit.formats.files import (
 )
 from labkit.formats import jsonl
 from labkit.formats.repo import (
+    as_written_below,
     commit_known,
     experiment_areas,
     lab_root,
@@ -841,16 +842,28 @@ def read_data(run_dir: Path) -> list[DataEntry] | None:
     return data_entries(cfg.data, str(run_dir / CONFIG_FILE))
 
 
-def recorded_path(path: Path, inside: Path) -> str:
+def recorded_path(path: Path, inside: Path, *, keep_links: bool = False) -> str:
     """How a run's record (outputs.json, config.json `data`) writes PATH:
     relative to the root of the repo INSIDE lies in, when PATH lies in that
     repo, so a clone elsewhere reads the same record; absolute only for a file
     outside the repo. `resolve_recorded` reads it back. An absolute path
     would break `02_analyze.py --check` and finalize's source check on every
     machine but the one that measured, a path relative to the working
-    directory in every other directory."""
+    directory in every other directory.
+
+    KEEP_LINKS (an input, `provenance.describe_data`): PATH as written below
+    the root (`repo.as_written_below`), its links kept, so a check that
+    reads the recorded path again reads through the same links — a link
+    bent to other bytes is a change. Otherwise, and when PATH as written
+    lies outside the root or names another file than PATH (a `..` after a
+    linked folder), PATH resolved: an output is matched to the inputs of
+    later runs by its resolved path (`input_origins.eligible_runs`)."""
     root = layout_root(inside).resolve()
     resolved = path.resolve()
+    if keep_links:
+        below = as_written_below(path, root)
+        if below is not None and (root / below).resolve() == resolved:
+            return below
     if resolved.is_relative_to(root):
         return rel_posix(resolved, root)
     return str(resolved)

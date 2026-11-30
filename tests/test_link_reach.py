@@ -33,6 +33,7 @@ class LinkReach(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
+        (self.root / "CLAUDE.md").write_text("", encoding="utf-8")  # layout root
         self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         # area a holds a data file its adopted run read
         self.a = self.root / "experiments" / "14-a"

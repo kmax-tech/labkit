@@ -202,7 +202,9 @@ class SourceNow:
     opens no file and asks no git.
 
     Attributes:
-        path: The source as the record names it, resolved against the repo.
+        path: The source as the record names it, joined to the repo root
+            with its links kept (an input, `runs.recorded_path`); `loose`
+            names resolved files, and the link itself when git lacks it.
         sha: The sha256 the run recorded for it (cut as recorded).
         kind: "file", "dir" or None when nothing stands at PATH
             (`repo.path_kind`).
@@ -327,7 +329,9 @@ NAMED_UNTRACKED = 3
 def _untracked_files(repo: Path, source: Path) -> list[Path]:
     """The files of SOURCE that git does not track in REPO — ignored ones
     included, `repo.ignoring_rules` tells them apart —, [] when it tracks them
-    all: SOURCE itself for a file; for a directory each visible file
+    all: SOURCE itself first when it is a link (a file or a directory),
+    which a clone needs as well as what it names; then the file SOURCE
+    names, resolved, for a file; for a directory each visible file
     under it (`provenance.visible_files`) — the files the run's digest and
     row count covered, since the record keeps no list of them. A directory
     is tracked only when every one of them is: `git ls-files --error-unmatch
@@ -337,14 +341,20 @@ def _untracked_files(repo: Path, source: Path) -> list[Path]:
     counts as tracked when git holds the link, not its target's content.
     The directory is resolved first and lies in REPO (`source_finding`
     passes one outside it over). Raises GitError when git fails."""
+    # the record names the input as the run was given it: a link there must
+    # be in the clone as well as the bytes it names
+    link = own_path(source)
+    loose_link = [link] if link != source.resolve() and not tracked(repo, link) else []
     if path_kind(source) != "dir":
-        return [] if tracked(repo, source) else [source]
+        return loose_link + (
+            [] if tracked(repo, source.resolve()) else [source.resolve()]
+        )
     base = source.resolve()
     files = visible_files(base)
     # both sides resolved: git lists paths under REPO (git_root resolves it)
     # and BASE is resolved, so a file is the same Path in either set
     held = tracked_under(repo, base)
-    return [f for f in files if f not in held]
+    return loose_link + [f for f in files if f not in held]
 
 
 def _untracked_source(source: SourceNow) -> GateFinding:
