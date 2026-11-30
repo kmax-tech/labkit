@@ -21,11 +21,16 @@ from labkit.formats import (
     protocol_block,
 )
 from labkit.formats.protocol_fields import FIELD_LEAD
+from labkit.formats.standard_contract import QUALITY_CHECK_FIELD
+from labkit.formats import markdown
 from labkit.formats.protocol_check import (
+    FIELDS,
+    FieldLine,
     FieldPlaceError,
     field_lines,
     field_meant,
     fields,
+    insert_line,
     placeholder_fields,
     replace_lines,
 )
@@ -132,9 +137,24 @@ def fill(
     An id the stamp wrote before the placeholder (`[criterion-1] <…>`) stays when
     VALUE names no id; a VALUE with its own ids replaces it.
 
+    The Quality check field is added where the protocol has none — a
+    computation's stamp carries none — once the block declares a quality
+    check (`_add_quality_check`); FORCE then has nothing to overwrite, and
+    LINE_NO is refused, since no line holds the field yet.
+
     Raises ValueError with a human-readable reason (unknown label, ambiguous
-    label, already filled without force) — the CLI prints it verbatim.
+    label, already filled without force, a Quality check without a declared
+    one) — the CLI prints it verbatim.
     """
+    if field_name(field) == field_name(QUALITY_CHECK_FIELD) and not any(
+        f.name == field_name(QUALITY_CHECK_FIELD) for f in fields(text)
+    ):
+        if line_no is not None:
+            raise ValueError(
+                f"no {QUALITY_CHECK_FIELD!r} field at line {line_no} — without "
+                "--line it is written below the Intent's fields"
+            )
+        return _add_quality_check(text, value)
     want = field_for(text, field, line_no)
     hits = [
         f
@@ -162,6 +182,91 @@ def fill(
     assert lead is not None, "the pattern matches the empty prefix"
     replace_lines(lines, f.line, f.last, f"{lead.group(0)}**{f.label}:** {value}")
     return "".join(lines)
+
+
+def _add_quality_check(text: str, value: str) -> str:
+    """TEXT, which has no Quality check field (`fill` asks), with a
+    `- **Quality check:** VALUE` line added: the field a computation's stamp
+    does not carry, owed in the prose once its block declares a quality
+    check (`intent_check`: every declared id is named in the text). The line
+    goes below the last of the fields the template puts before it
+    (`protocol_check.FIELDS`: Terms of this protocol, Question / hypothesis,
+    Inference criterion) and below what stands under that field (a code
+    fence, deeper-indented lines: `_field_end`), with that line's bullet. A
+    VALUE that names none of the declared quality-check ids gets them before
+    it, as the stamp writes them (`[quality-check-1] VALUE`); a VALUE that
+    names one stays as written.
+
+    Raises ValueError when the block declares no quality check (the prose
+    names only what the block promises: declare the table first) or when
+    none of the fields above it stands. Raises promises.PromiseError on a
+    malformed block."""
+    present = fields(text)
+    block = promises.parse_block(text)
+    checks = [
+        p.id
+        for p in (block.promises if block is not None else ())
+        if promises.kind_of(p.id) == "quality-check"
+    ]
+    if not checks:
+        raise ValueError(
+            f"no {QUALITY_CHECK_FIELD!r} field, and the TOML head declares no "
+            'quality check — add its [[promise]] table (id = "quality-check-1", '
+            "key, sentence, scope; docs/promise-block.md in the labkit "
+            "repository) first: the prose names only what the block promises"
+        )
+    above = [
+        f.label for f in FIELDS[: [f.label for f in FIELDS].index(QUALITY_CHECK_FIELD)]
+    ]
+    anchors = [f for f in present if f.name in {field_name(a) for a in above}]
+    if not anchors:
+        raise ValueError(
+            f"no {QUALITY_CHECK_FIELD!r} field, and none of the fields it follows "
+            f"({' · '.join(above)}) to write it below"
+        )
+    if not promises.ids_in_prose(value) & set(checks):
+        value = " ".join(f"[{pid}]" for pid in checks) + " " + value
+    anchor = max(anchors, key=lambda f: f.last)
+    lines = field_lines(text)
+    lead = FIELD_LEAD.match(lines[anchor.line - 1])
+    assert lead is not None, "the pattern matches the empty prefix"
+    insert_line(
+        lines,
+        _field_end(text, anchor),
+        f"{lead.group(0)}**{QUALITY_CHECK_FIELD}:** {value}",
+    )
+    return "".join(lines)
+
+
+def _field_end(text: str, field: FieldLine) -> int:
+    """The 1-based last line of FIELD in TEXT with what stands below its
+    value (`FieldLine.block`): deeper-indented lines and fences, and a fence
+    at the field's own indent only when it opens on the first non-blank
+    line below the value, as `protocol_check.fields` reads it; blank lines
+    after it not counted — `FieldLine.last` ends at the value."""
+    if not field.block:
+        return field.last
+    lines = text.splitlines()
+    indent = len(lines[field.line - 1]) - len(lines[field.line - 1].lstrip())
+    first = next(
+        (i for i in range(field.last, len(lines)) if lines[i].strip()), len(lines)
+    )
+    fenced = {
+        i
+        for _, start, end in markdown.fence_spans(lines)
+        if start - 1 == first
+        or len(lines[start - 1]) - len(lines[start - 1].lstrip()) > indent
+        for i in range(start - 1, end + 1)
+    }
+    last = field.last
+    for i in range(field.last, len(lines)):
+        line = lines[i]
+        deeper = len(line) - len(line.lstrip()) > indent
+        if line.strip() and i not in fenced and not deeper:
+            break
+        if line.strip():
+            last = i + 1
+    return last
 
 
 #: what `--list` says a free head value takes, by its label in protocol_block.FILLABLE_HEAD_KEYS

@@ -150,7 +150,7 @@ labkit-init exp NAME --kind KIND --change-kind # another kind before the first m
 labkit-init numbers [--staged]      # one number per area (--staged: the index); the next free one over every branch and worktree
 protocol-check [--staged] [--template PATH] PROTOCOL # check required fields and promise tables (--staged: as git's index holds the protocol; --template: against this template, not the packaged one)
 protocol-check [PROTOCOL] --contract | --guide # field contract (with PROTOCOL: the fields it owes and its row) or field-guide path
-protocol-fill PROTOCOL "LABEL=VALUE" ... # fill fields
+protocol-fill PROTOCOL "LABEL=VALUE" ... # fill fields; "Quality check=…" also writes the field a computation's stamp lacks, once its head declares a quality check
 protocol-fill PROTOCOL type=exploratory|confirmatory # the type; no measurement starts while it is a placeholder
 protocol-fill PROTOCOL --list | --prompts | --render | --from-run [RUN]
 protocol-fill PROTOCOL --prompts --prompt-file NAME=PATH ... # also a block per template file, under the name its pipeline (stagekit) registers it under

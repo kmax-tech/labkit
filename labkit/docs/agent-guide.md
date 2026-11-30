@@ -77,7 +77,7 @@ A promise id is its kind and a number:
 - `quality-check-1`: what must hold for the measurement to carry that conclusion.
 - `branch-1`: what follows from each outcome, such as `criterion-1 met → supported: reported as meeting the criterion; otherwise → missed: reported as a miss`.
 
-Fill values with `protocol-fill <PROTOCOL> "type=exploratory" "criterion-1 sentence=<value>" "<Label>=<value>"`. A computation without promises omits the criterion-1 assignment. Set criteria and constants before you see results.
+Fill values with `protocol-fill <PROTOCOL> "type=exploratory" "criterion-1 sentence=<value>" "<Label>=<value>"`. A computation without promises omits the criterion-1 assignment. A computation's stamp has no Quality check field: when you add a `quality-check-1` table to its head, `protocol-fill <PROTOCOL> "Quality check=<what must hold, and why its failure makes the number uninterpretable>"` writes the field below the Intent's fields, with the declared id before the value. Set criteria and constants before you see results.
 
 State each promise value in its sentence before the commit. `margin` is the smallest lead over the null lane that you call success. Where the task states the bar itself ("accuracy at least 0.90"), register it as `at_least` in place of `margin` in criterion-1's constants, its source named in the sentence: the run compares with exactly that value. A task's bar written as a margin moves with the predictions. The permitted deviation is how far the null lane's score may lie from its target, in score units; the null check passes inside that interval:
 

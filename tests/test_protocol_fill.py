@@ -28,7 +28,7 @@ from labkit.tools import protocol_edit
 from labkit.tools import protocol_result
 from labkit.checks import audit_binding  # noqa: E402
 from labkit.checks import prompt_check  # noqa: E402
-from labkit.formats import protocol_block, protocol_check  # noqa: E402
+from labkit.formats import promises, protocol_block, protocol_check  # noqa: E402
 from protocol_fixture import (  # noqa: E402
     completion_record,
     protocol_id_of,
@@ -775,6 +775,143 @@ class StampedId(unittest.TestCase):
             out,
             "- **Inference criterion:** [criterion-1] acc >= 0.8 and [criterion-2] f1 >= 0.5\n",
         )
+
+
+QC_TABLE = """[[promise]]
+id = "quality-check-1"
+key = "quality_check_1_rows_one_to_one"
+sentence = "every input row has exactly one row in the run, by id"
+scope = ["scripts/01_measure.py"]
+"""
+
+#: a computation as its low stamp reads: no Quality check field, the
+#: quality check's table added to the head by hand
+COMPUTE_TEXT = (
+    "# Experiment protocol: x\n\n"
+    "## Intent (before the run)\n\n"
+    "- **Terms of this protocol:** n/a — standard vocabulary\n"
+    "- **Question / hypothesis:** how many keys differ? Computed\n"
+    "  over every key of the run's metrics.json\n\n"
+    "## Setup\n\n"
+    "- **Data / scope:** 12 rows\n\n"
+    + head(kind="compute", repeat_cost="low", promises=QC_TABLE)
+)
+
+QC_LINE = (
+    "- **Quality check:** [quality-check-1] every row once; a lost row "
+    "would shift the count unseen\n"
+)
+
+
+class QualityCheckField(unittest.TestCase):
+    """`"Quality check=…"` writes the field a computation's stamp does not
+    carry, once the head declares a quality check; the protocol reader
+    (`protocol_check.fields`, `promises.prose_mismatch`) then finds the id
+    where intent-check looks for it."""
+
+    VALUE = "every row once; a lost row would shift the count unseen"
+
+    def test_the_line_goes_below_the_intent_fields_with_the_declared_id(self):
+        out = protocol_edit.fill(COMPUTE_TEXT, "Quality check", self.VALUE)
+        self.assertEqual(
+            out,
+            COMPUTE_TEXT.replace(
+                "  over every key of the run's metrics.json\n",
+                "  over every key of the run's metrics.json\n" + QC_LINE,
+            ),
+        )
+
+    def test_the_protocol_reader_finds_the_field_and_the_id(self):
+        out = protocol_edit.fill(COMPUTE_TEXT, "quality check", self.VALUE)
+        (f,) = [x for x in protocol_check.fields(out) if x.name == "quality check"]
+        self.assertFalse(f.placeholder)
+        self.assertEqual(f.value, "[quality-check-1] " + self.VALUE)
+        block = promises.parse_block(out)
+        assert block is not None
+        self.assertEqual(promises.prose_mismatch(out, block), ([], []))
+        # before the fill the reader finds the declared id missing from the text
+        before = promises.parse_block(COMPUTE_TEXT)
+        assert before is not None
+        self.assertEqual(
+            promises.prose_mismatch(COMPUTE_TEXT, before), ([], ["quality-check-1"])
+        )
+
+    def test_a_value_with_its_own_ids_stays_as_written(self):
+        out = protocol_edit.fill(
+            COMPUTE_TEXT, "Quality check", "[quality-check-1] every row once"
+        )
+        self.assertIn("- **Quality check:** [quality-check-1] every row once\n", out)
+        self.assertNotIn("[quality-check-1] [quality-check-1]", out)
+
+    def test_a_value_naming_only_another_id_gets_the_declared_one(self):
+        out = protocol_edit.fill(
+            COMPUTE_TEXT, "Quality check", "as [criterion-1] reads it, every row once"
+        )
+        self.assertIn(
+            "- **Quality check:** [quality-check-1] as [criterion-1] reads it, "
+            "every row once\n",
+            out,
+        )
+
+    def test_a_block_below_the_field_above_stays_with_it(self):
+        text = COMPUTE_TEXT.replace(
+            "  over every key of the run's metrics.json\n",
+            "  over every key of the run's metrics.json\n\n"
+            "  ```text\n  a key\n\n  another\n  ```\n"
+            "  - a sub-bullet\n",
+        )
+        out = protocol_edit.fill(text, "Quality check", self.VALUE)
+        self.assertEqual(
+            out,
+            text.replace("  - a sub-bullet\n", "  - a sub-bullet\n" + QC_LINE),
+        )
+
+    def test_a_later_fence_at_the_fields_indent_is_not_its_block(self):
+        # the field's block is the indented paragraph below its value; the
+        # fence after it, at the field's indent, is no part of it (a fence
+        # on the first line below the value would be: `protocol_check.fields`)
+        text = COMPUTE_TEXT.replace(
+            "  over every key of the run's metrics.json\n",
+            "  over every key of the run's metrics.json\n\n"
+            "  an indented paragraph\n\n```text\nnot the field's\n```\n",
+        )
+        out = protocol_edit.fill(text, "Quality check", self.VALUE)
+        self.assertIn("  an indented paragraph\n" + QC_LINE + "\n```text\n", out)
+
+    def test_without_a_declared_quality_check_nothing_is_written(self):
+        text = COMPUTE_TEXT.replace(QC_TABLE.strip() + "\n", "")
+        with self.assertRaisesRegex(ValueError, r"declares no\s+quality check"):
+            protocol_edit.fill(text, "Quality check", self.VALUE)
+
+    def test_it_stands_below_the_inference_criterion_where_that_stands(self):
+        text = COMPUTE_TEXT.replace(
+            "## Setup", "- **Inference criterion:** n/a — a computation\n\n## Setup"
+        )
+        out = protocol_edit.fill(text, "Quality check", self.VALUE)
+        self.assertIn("- **Inference criterion:** n/a — a computation\n" + QC_LINE, out)
+
+    def test_a_stamped_field_is_filled_in_place_not_added(self):
+        text = COMPUTE_TEXT.replace(
+            "## Setup",
+            "- **Quality check:** [quality-check-1] <what must hold>\n\n## Setup",
+        )
+        out = protocol_edit.fill(text, "Quality check", self.VALUE)
+        self.assertEqual(out.count("**Quality check:**"), 1)
+        self.assertIn(QC_LINE + "\n## Setup", out)
+
+    def test_a_line_number_for_the_missing_field_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "without --line"):
+            protocol_edit.fill(COMPUTE_TEXT, "Quality check", self.VALUE, line_no=6)
+
+    def test_the_command_writes_the_line_into_the_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "PROTOCOL-x.md"
+            f.write_text(COMPUTE_TEXT, encoding="utf-8")
+            rc, out = run_main(
+                protocol_fill.main, [str(f), f"Quality check={self.VALUE}"]
+            )
+            self.assertEqual(rc, 0, out)
+            self.assertIn(QC_LINE, f.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

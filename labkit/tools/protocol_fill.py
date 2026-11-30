@@ -14,6 +14,10 @@ command line.
     protocol-fill PROTOCOL-x.md "Meaning of the gold label" "positive = ..."   the same, one field
     protocol-fill PROTOCOL-x.md --line 27 Question "does Y move X?"
     protocol-fill PROTOCOL-x.md "criterion-1 sentence=<the promise>"   a [[promise]]'s sentence, as a TOML string
+    protocol-fill PROTOCOL-x.md "Quality check=<what must hold>"   written below the Intent's fields
+                                               where the stamp carries none (a computation), once
+                                               the head declares a quality check; its ids go before
+                                               a value that names none of them (`protocol_edit.fill`)
     protocol-fill PROTOCOL-x.md type=exploratory repeat_cost=low kind=fit "model alias=haiku"   the TOML head's stamped placeholders
     protocol-fill PROTOCOL-x.md kept.key=HRV_MeanNN kept.unit=ms   a computation's [kept]: its kept number's key and unit
     protocol-fill PROTOCOL-x.md report=REPORT.md   the head's [protocol] report, before the first measurement

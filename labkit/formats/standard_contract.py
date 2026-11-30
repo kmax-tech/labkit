@@ -180,9 +180,12 @@ def lane(repeat_cost: str | None) -> Lane:
 REGISTRATION_FIELDS = ("Question / hypothesis",)
 #: the field that states the bar, owed with it (`criterion_owed`)
 CRITERION_FIELD = "Inference criterion"
+#: the field that names the quality checks; a computation's stamp carries
+#: none, `protocol-fill "Quality check=…"` writes it once one is declared
+QUALITY_CHECK_FIELD = "Quality check"
 REGISTRATION_FIELDS_WITH_BAR = (
     CRITERION_FIELD,
-    "Quality check",
+    QUALITY_CHECK_FIELD,
     "Null condition / anchors",
 )
 REGISTRATION_FIELDS_WITH_MODEL = ("Data profile",)
