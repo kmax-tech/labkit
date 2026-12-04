@@ -116,7 +116,7 @@ from labkit.gates.undecided import undecided_state
 from labkit.formats.run_index import RunIndexError
 from labkit.formats.repo import (
     rel_posix,
-    is_protocol_name,
+    is_protocol_path,
     git_root,
     indexed_changes,
     head_sha,
@@ -449,7 +449,8 @@ def commit_gates(argv: list[str]) -> int:
     """`claude-hook pre-commit`: the commit's gates on the index in one
     entry, run by the stamped `.githooks/pre-commit` from the repository's
     root — the MUST fields of every protocol the commit adds or changes
-    (`protocol_report.check_files`, the index's text), `report-check
+    (`repo.is_protocol_path`: a copy under `data/` or `runs/` is none;
+    `protocol_report.check_files`, the index's text), `report-check
     --if-reported --staged` over every staged path, and the undecided
     state (`undecided_state`). Each gate tells its own findings; what to do
     is `next`'s step per protocol touched, printed once (`steps_for`), from
@@ -476,7 +477,7 @@ def commit_gates(argv: list[str]) -> int:
     protocols = [
         Path(p)
         for p in indexed_changes(repo, diff_filter="ACMR")
-        if is_protocol_name(Path(p).name)
+        if is_protocol_path(Path(p))
     ]
     if protocols:
         template = protocol_report.template_lines(protocol_report.find_template(None))

@@ -58,7 +58,7 @@ A second answer to any of these questions is drift: move the caller to the home,
 
 ## Which protocols does an area hold? Which does the repo?
 
-`repo.area_protocols`; `repo.repo_protocols` (outside `repo.SKIP_DIRS`); per file state `repo.protocols_in` (the index's at the commit); `repo.PROTOCOL_GLOB`, `repo.PROTOCOL_NAME` are the name; a protocol is a regular file in the tree and in the index — a symbolic link, valid or broken, is refused with `repo.protocol_link` (`repo.protocol_links` finds them per state; the protocol choice, report-check, protocol-check and the handover ask it)
+`repo.area_protocols`; `repo.repo_protocols` (outside `repo.SKIP_DIRS`), `repo.is_protocol_path` for one path git names (the committed state's protocols, the commit hook's staged ones); per file state `repo.protocols_in` (the index's at the commit); `repo.PROTOCOL_GLOB`, `repo.PROTOCOL_NAME` are the name; a protocol is a regular file in the tree and in the index — a symbolic link, valid or broken, is refused with `repo.protocol_link` (`repo.protocol_links` finds them per state; the protocol choice, report-check, protocol-check and the handover ask it)
 
 ## Which area does a bare name name?
 

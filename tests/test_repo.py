@@ -120,6 +120,21 @@ class RepoWide(unittest.TestCase):
             self.assertTrue(repo.is_protocol_name("PROTOCOL-s2-foo.md"))
             self.assertFalse(repo.is_protocol_name("PROTOCOL-x.md.bak"))
 
+    def test_a_protocol_path_is_a_protocol_name_outside_the_skipped_dirs(self):
+        """The selection of `repo_protocols`, asked of one relative path."""
+        for rel, is_one in (
+            ("experiments/01-x/PROTOCOL-x.md", True),
+            ("PROTOCOL-x.md", True),
+            ("data/reference/PROTOCOL-x.md", False),
+            ("experiments/01-x/runs/r1/PROTOCOL-x.md", False),
+            ("experiments/01-x/data/PROTOCOL-x.md", False),
+            ("experiments/01-x/notes.md", False),
+            # a directory named like a skipped one only in part is none
+            ("experiments/01-database/PROTOCOL-x.md", True),
+        ):
+            with self.subTest(rel=rel):
+                self.assertEqual(repo.is_protocol_path(Path(rel)), is_one)
+
     def test_the_name_test_and_the_glob_agree(self):
         for name in (
             "PROTOCOL-x.md",

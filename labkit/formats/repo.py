@@ -26,7 +26,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, TypeVar
 
 from labkit.formats import console
@@ -329,6 +329,14 @@ OUTPUT_DIR = "output"
 SKIP_DIRS_AND_OUTPUT = SKIP_DIRS | {OUTPUT_DIR}
 
 
+def is_protocol_path(rel: PurePath) -> bool:
+    """Is REL, a path relative to the repository's root, a protocol of the
+    lab — a protocol's name (`is_protocol_name`) under none of SKIP_DIRS?
+    A copy under `data/` or `runs/` is none. The test for a path git
+    names; `repo_protocols` is the same selection over the tree."""
+    return is_protocol_name(rel.name) and not SKIP_DIRS & set(rel.parts[:-1])
+
+
 def repo_protocols(root: Path) -> list[Path]:
     """Every protocol anywhere under ROOT, outside SKIP_DIRS, sorted — the
     repo-wide form of `area_protocols`."""
@@ -347,12 +355,7 @@ def protocols_at(root: Path, rev: str) -> list[Path]:
     names = files_at(root, root, rev)
     if names is None:
         raise GitError(f"{rev[:12]} names no state of the repository {root}")
-    return [
-        root / n
-        for n in sorted(names)
-        if is_protocol_name(PurePosixPath(n).name)
-        and not SKIP_DIRS & set(PurePosixPath(n).parts[:-1])
-    ]
+    return [root / n for n in sorted(names) if is_protocol_path(PurePosixPath(n))]
 
 
 #: the lab's model file at its repository root: aliases, endpoints, slots

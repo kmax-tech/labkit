@@ -330,6 +330,31 @@ class Undecided(unittest.TestCase):
                 rc = claude_hooks.main(["pre-commit"])
         self.assertEqual((rc, out.getvalue()), (0, ""))
 
+    def test_a_protocol_copy_under_data_is_no_protocol_of_the_commit(self):
+        """A protocol's text with MUST fields open: staged as a copy under
+        `data/` the commit passes in silence (`repo.is_protocol_path`, the
+        selection of every other command); the twin, the same text staged
+        as the area's protocol, is held for its fields."""
+        open_fields = head(frozen=True)  # frozen: should → MUST
+        copy = self.root / "data" / "reference" / "PROTOCOL-x.md"
+        copy.parent.mkdir(parents=True)
+        copy.write_text(open_fields, encoding="utf-8")
+        _git(self.root, "add", "-f", str(copy))
+        with contextlib.chdir(self.root):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = claude_hooks.main(["pre-commit"])
+        self.assertEqual((rc, out.getvalue()), (0, ""))
+        _git(self.root, "reset", "-q")
+        (self.area / "PROTOCOL-x.md").write_text(open_fields, encoding="utf-8")
+        _git(self.root, "add", str(self.area / "PROTOCOL-x.md"))
+        with contextlib.chdir(self.root):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = claude_hooks.main(["pre-commit"])
+        self.assertEqual(rc, 1)
+        self.assertIn("experiments/01-x/PROTOCOL-x.md", out.getvalue())
+
     def test_a_failed_read_no_check_caught_exits_1_in_every_hook(self):
         """Exit 1 holds the commit and blocks no stop: exit 2, which every
         other command gives such a read, would send the agent back on
