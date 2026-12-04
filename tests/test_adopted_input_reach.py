@@ -9,11 +9,17 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from labkit.formats.scope_sha import adopted_inputs, areas_touched
+from labkit.formats import runs
+from labkit.formats.scope_sha import (
+    adopted_inputs,
+    areas_touched,
+    inputs_not_compared,
+)
 from labkit.run import runlog
 from protocol_fixture import head
 
@@ -88,6 +94,56 @@ class AdoptedInputs(unittest.TestCase):
         config.write_text("{", encoding="utf-8")
         stray = self.root / "data" / "raw" / "other.jsonl"
         self.assertEqual(areas_touched([stray], self.root, staged=False), [self.area])
+        # damage is no other schema: nothing is named as not compared
+        self.assertEqual(inputs_not_compared(self.root, staged=False), [])
+
+    def other_schema(self) -> None:
+        """The adopted run's record as another labkit wrote it."""
+        config = self.area / "runs" / self.run_id / runs.CONFIG_FILE
+        record = json.loads(config.read_text(encoding="utf-8"))
+        record["schema_version"] = runs.RUN_SCHEMA - 1
+        config.write_text(json.dumps(record), encoding="utf-8")
+
+    def test_a_record_of_another_schema_is_not_reached_from_outside(self) -> None:
+        """The labkit that wrote the record reads it: a path outside the
+        area does not reach the area through it — a recorded input
+        neither, since the inputs are not known here — and the run is
+        named as not compared. The twin above: a damaged record still
+        touches its area."""
+        self.adopt(self.run_id)
+        self.other_schema()
+        stray = self.root / "data" / "raw" / "other.jsonl"
+        self.assertEqual(areas_touched([stray], self.root, staged=False), [])
+        self.assertEqual(areas_touched([self.cases], self.root, staged=False), [])
+        self.assertEqual(adopted_inputs(self.area, [self.protocol]), [])
+        self.assertEqual(
+            inputs_not_compared(self.root, staged=False), [(self.area, self.run_id)]
+        )
+
+    def test_a_path_in_the_area_of_such_a_record_still_touches_it(self) -> None:
+        """An edit of the record itself, or of any file of the area, lies
+        in the area and touches it, as before the exception for a path
+        outside."""
+        self.adopt(self.run_id)
+        self.other_schema()
+        config = self.area / "runs" / self.run_id / runs.CONFIG_FILE
+        self.assertEqual(areas_touched([config], self.root, staged=False), [self.area])
+
+    def test_a_record_without_a_schema_version_still_touches_its_area(self) -> None:
+        """No version named: damage cannot be told from a record written
+        before versions, so the gate stays the safer answer."""
+        self.adopt(self.run_id)
+        config = self.area / "runs" / self.run_id / runs.CONFIG_FILE
+        record = json.loads(config.read_text(encoding="utf-8"))
+        del record["schema_version"]
+        config.write_text(json.dumps(record), encoding="utf-8")
+        stray = self.root / "data" / "raw" / "other.jsonl"
+        self.assertEqual(areas_touched([stray], self.root, staged=False), [self.area])
+        self.assertEqual(inputs_not_compared(self.root, staged=False), [])
+
+    def test_a_readable_record_is_compared(self) -> None:
+        self.adopt(self.run_id)
+        self.assertEqual(inputs_not_compared(self.root, staged=False), [])
 
 
 if __name__ == "__main__":

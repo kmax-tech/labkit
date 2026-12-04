@@ -428,7 +428,7 @@ A protocol whose TOML head declares a result goes through report-check at the st
 * A `[result]` that does not read (a typed id, a stray key) is a blocker where it stands.
 * An Recorded results written under no declaration is a warning.
 
-- **Where:** `report_check.hold_changed_paths`, `report_check.reached_by` (the one reader of the protocols a change reaches, for the gate and for the step printed beside its hold), `report_check.affected_protocols`, `scope_sha.areas_touched`, `scope_sha.adopted_inputs`, `protocol_block.declared_run`, `finalize.declared_run_gaps`, `protocol_check.recorded_results_without_run`
+- **Where:** `report_check.hold_changed_paths`, `report_check.reached_by` (the one reader of the protocols a change reaches, for the gate and for the step printed beside its hold), `report_check.affected_protocols`, `scope_sha.areas_touched`, `scope_sha.adopted_inputs` (an adopted run whose record is of another schema version gives no input: the commit names it, `scope_sha.inputs_not_compared`, and holds nothing for it), `protocol_block.declared_run`, `finalize.declared_run_gaps`, `protocol_check.recorded_results_without_run`
 - **Command:** `claude-hook stop`, `.githooks/pre-commit` (`report-check --if-reported --staged`: the answer as the index holds it, the area's tree equal to the index), `protocol-check`
 - **Tier:** guaranteed (the warning: static evidence)
 - **When:** ending the turn, committing

@@ -117,13 +117,14 @@ from labkit.formats.run_index import RunIndexError
 from labkit.formats.repo import (
     rel_posix,
     is_protocol_path,
+    own_path,
     git_root,
     indexed_changes,
     head_sha,
     shown,
     touched_paths,
 )
-from labkit.formats.scope_sha import areas_touched
+from labkit.formats.scope_sha import areas_touched, inputs_not_compared
 
 
 # ------------------------------------------------------------ post-change
@@ -445,6 +446,23 @@ def session_evidence(
     return out
 
 
+def inputs_not_compared_lines(repo: Path, paths: list[Path]) -> list[str]:
+    """A line per adopted run of REPO's index whose record is of another
+    schema version (`scope_sha.inputs_not_compared`), for an area none of
+    PATHS lies in: the commit was not compared with that run's inputs. An
+    area a path lies in is reached by that path, and its gates tell the
+    record themselves. A note, never a hold."""
+    changed = {own_path(p) for p in paths}
+    return [
+        f"{rel_posix(area, repo)}: the adopted run {run_id} carries a record "
+        f"of another schema version — whether this commit changes an input "
+        f"of it was not compared; the run is reproduced with the labkit "
+        f"that wrote it"
+        for area, run_id in inputs_not_compared(repo, staged=True)
+        if not any(area in p.parents for p in changed)
+    ]
+
+
 def commit_gates(argv: list[str]) -> int:
     """`claude-hook pre-commit`: the commit's gates on the index in one
     entry, run by the stamped `.githooks/pre-commit` from the repository's
@@ -452,7 +470,9 @@ def commit_gates(argv: list[str]) -> int:
     (`repo.is_protocol_path`: a copy under `data/` or `runs/` is none;
     `protocol_report.check_files`, the index's text), `report-check
     --if-reported --staged` over every staged path, and the undecided
-    state (`undecided_state`). Each gate tells its own findings; what to do
+    state (`undecided_state`). An adopted run whose inputs the commit
+    could not be compared with is named, and holds nothing
+    (`inputs_not_compared_lines`). Each gate tells its own findings; what to do
     is `next`'s step per protocol touched, printed once (`steps_for`), from
     the index the commit carries. Exit 0 when nothing holds, 1 held, 2
     outside a repository or with arguments (it reads the index itself)."""
@@ -486,6 +506,8 @@ def commit_gates(argv: list[str]) -> int:
     held = reported.exit != 0 or held
     state = undecided_state(repo, paths, staged=True)
     for line in state.acknowledged:
+        print(f"claude-hook pre-commit: {line}")
+    for line in inputs_not_compared_lines(repo, paths):
         print(f"claude-hook pre-commit: {line}")
     if state.blockers:
         print(

@@ -58,6 +58,7 @@ from labkit.formats.runs import (
     metrics_path,
     outputs_now,
     patch_path,
+    other_schema_version,
     read_data,
     recorded_runs,
     resolve_recorded,
@@ -438,8 +439,12 @@ def areas_touched(paths: list[Path], repo: Path, *, staged: bool) -> list[Path]:
     is read from the working tree, as the area's code is. An area whose protocol
     or code cannot be read counts as touched: whether it rests on the path
     cannot be told, and the gate is the safer answer; the other areas
-    answer as if it were not there. The one answer for the stop, the
-    commit's undecided gate and report-check."""
+    answer as if it were not there. The one exception is an adopted run
+    whose record is of another schema version: the labkit that wrote it
+    reads it, its inputs are not known here, and a path outside its area
+    does not reach the area through it (`inputs_not_compared` names it).
+    The one answer for the stop, the commit's undecided gate and
+    report-check."""
     root = repo.resolve()
     protocols = protocols_in(root, staged=True) if staged else None
     out = areas_of(paths, root, protocols)
@@ -470,7 +475,9 @@ def reached_from_outside(
     a recorded directory), and — for the SHARED paths under a LOCAL_ROOT
     of ROOT — a module its code imports. True as well when what decides
     cannot be read (a promise block, a protocol or its `[result]` table,
-    an adopted run's record, the area's code): the gate is the safer answer (`areas_touched`)."""
+    an adopted run's record, the area's code): the gate is the safer answer
+    (`areas_touched`). An adopted run's record of another schema version
+    is not such a failed read: its inputs count as none (`adopted_inputs`)."""
     try:
         declared = _declared_scope_links_kept(protocols)
     except (ValueError, OSError):
@@ -523,11 +530,14 @@ def adopted_inputs(area: Path, protocols: list[Path]) -> list[Path]:
     links kept (`_reaches` compares them both ways), each once, in order.
     A protocol without an adopted run, and an adopted run whose
     directory holds no record, give none: the chain names a missing run
-    where it reads the declaration. Reads the protocols and the runs'
-    records, writes nothing. Raises OSError or UnicodeError when a
-    protocol does not read, BlockError when its `[result]` table does not
-    (`protocol_block.declared_run`), RunConfigError when an adopted run's
-    record does not, ArtefactError when its `data=` does not
+    where it reads the declaration. So does an adopted run whose record is
+    of another schema version (`_of_another_schema`): the labkit that
+    wrote it reads it, and `inputs_not_compared` names it. Reads the
+    protocols and the runs' records, writes nothing. Raises OSError or
+    UnicodeError when a protocol does not read, BlockError when its
+    `[result]` table does not (`protocol_block.declared_run`),
+    RunConfigError when an adopted run's record is missing a readable
+    file or damaged, ArtefactError when its `data=` does not read
     (`runs.read_data`)."""
     out: list[Path] = []
     for protocol in protocols:
@@ -535,11 +545,43 @@ def adopted_inputs(area: Path, protocols: list[Path]) -> list[Path]:
         if run_id is None:
             continue
         run_dir = run_path(area, run_id)
+        if _of_another_schema(run_dir):
+            continue
         for entry in read_data(run_dir) or []:
             path = resolve_recorded(entry.recorded, run_dir)
             if path not in out:
                 out.append(path)
     return out
+
+
+def _of_another_schema(run_dir: Path) -> bool:
+    """Does RUN_DIR's record name a schema version other than this
+    labkit's (`runs.other_schema_version`)? False for a record that reads,
+    for none, and for one that is damaged or names no version — those
+    stay failed reads."""
+    return other_schema_version(run_dir) is not None
+
+
+def inputs_not_compared(repo: Path, *, staged: bool) -> list[tuple[Path, str]]:
+    """(area, run id) of every adopted run in REPO whose record is of
+    another schema version, by area: `areas_touched` does not know these
+    runs' inputs, so a changed path was not compared with them. The
+    protocols are the file state's, as `areas_touched` takes them (STAGED:
+    the index's). A protocol or `[result]` table that does not read names
+    no run here; `areas_touched` counts its area as touched. Judged per
+    protocol: a run is named also where its area is touched for another
+    cause. Reads the protocols and the runs' records, writes nothing."""
+    out: list[tuple[Path, str]] = []
+    for protocol in protocols_in(repo.resolve(), staged=staged):
+        try:
+            text = protocol.read_text(encoding="utf-8")
+            run_id = protocol_block.declared_run(text)
+        except (protocol_block.BlockError, OSError, UnicodeError):
+            continue
+        area = protocol.parent
+        if run_id is not None and _of_another_schema(run_path(area, run_id)):
+            out.append((area, run_id))
+    return sorted(out)
 
 
 def repo_imports(files: list[Path], repo: Path) -> list[Path]:

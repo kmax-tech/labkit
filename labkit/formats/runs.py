@@ -576,6 +576,25 @@ class RunConfigError(Unread):
         self.cause = cause
 
 
+def other_schema_version(run_dir: Path) -> int | None:
+    """The schema version RUN_DIR's config.json names when it is an integer
+    other than RUN_SCHEMA — a record another labkit wrote —, else None: no
+    config.json, one that does not open or parse, one that names no
+    integer version (a damaged record cannot be told from one written
+    before versions), or one of RUN_SCHEMA. Narrower than the cause
+    OTHER_SCHEMA, which a record without a version carries too."""
+    try:
+        obj: object = json.loads((run_dir / CONFIG_FILE).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+        return None
+    if not isinstance(obj, dict):
+        return None
+    sv = cast(JsonObject, obj).get("schema_version")
+    if not isinstance(sv, int) or isinstance(sv, bool) or sv == RUN_SCHEMA:
+        return None
+    return sv
+
+
 def read_run_config(run_dir: Path) -> RunConfig | None:
     """A run's metadata, read and checked once (`parse_run_config`), None
     when the directory has no config.json.

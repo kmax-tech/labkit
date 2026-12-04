@@ -355,6 +355,68 @@ class Undecided(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("experiments/01-x/PROTOCOL-x.md", out.getvalue())
 
+    def test_a_commit_outside_an_area_with_a_run_of_another_schema_passes_and_names_it(
+        self,
+    ):
+        """The other area's adopted run carries a record this labkit does
+        not read: a commit outside it passes, and one line says the run's
+        inputs were not compared. The twin: the same record damaged holds
+        the commit."""
+        run_id = "2026-01-01T00-00-01_a1b2"
+        record = self.other / "runs" / run_id / "config.json"
+        record.parent.mkdir(parents=True)
+        record.write_text('{"schema_version": 4}', encoding="utf-8")
+        (self.other / "PROTOCOL-x.md").write_text(head(result=run_id), encoding="utf-8")
+        _git(self.root, "add", "-A")
+        _git(self.root, "commit", "-qm", "an area as an older labkit left it")
+        (self.root / "README.md").write_text("# r\n", encoding="utf-8")
+        _git(self.root, "add", "README.md")
+        with contextlib.chdir(self.root):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = claude_hooks.main(["pre-commit"])
+        self.assertEqual(rc, 0, out.getvalue())
+        self.assertEqual(
+            out.getvalue(),
+            f"claude-hook pre-commit: experiments/02-y: the adopted run {run_id} "
+            "carries a record of another schema version — whether this commit "
+            "changes an input of it was not compared; the run is reproduced "
+            "with the labkit that wrote it\n",
+        )
+        record.write_text("{", encoding="utf-8")
+        _git(self.root, "add", "-A")
+        _git(self.root, "commit", "-qm", "the record damaged")
+        (self.root / "README.md").write_text("# r2\n", encoding="utf-8")
+        _git(self.root, "add", "README.md")
+        with contextlib.chdir(self.root):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(claude_hooks.main(["pre-commit"]), 1)
+
+    def test_the_stop_is_not_held_by_an_untouched_area_with_a_run_of_another_schema(
+        self,
+    ):
+        """The session changes a file outside every area; the other area's
+        adopted run carries a record this labkit does not read, committed
+        before the session: the stop passes. The twin: the same record
+        damaged holds the stop."""
+        run_id = "2026-01-01T00-00-01_a1b2"
+        record = self.other / "runs" / run_id / "config.json"
+        record.parent.mkdir(parents=True)
+        record.write_text('{"schema_version": 4}', encoding="utf-8")
+        (self.other / "PROTOCOL-x.md").write_text(head(result=run_id), encoding="utf-8")
+        _git(self.root, "add", "-A")
+        with _dated(1800):  # still before the session
+            _git(self.root, "commit", "-qm", "an area as an older labkit left it")
+        (self.root / "README.md").write_text("# r\n", encoding="utf-8")
+        rc, _, err = self._stop()
+        self.assertEqual(rc, 0, err)
+        record.write_text("{", encoding="utf-8")
+        _git(self.root, "add", "-A")
+        with _dated(1700):
+            _git(self.root, "commit", "-qm", "the record damaged")
+        (self.root / "README.md").write_text("# r2\n", encoding="utf-8")
+        self.assertEqual(self._stop()[0], 2)
+
     def test_a_failed_read_no_check_caught_exits_1_in_every_hook(self):
         """Exit 1 holds the commit and blocks no stop: exit 2, which every
         other command gives such a read, would send the agent back on
