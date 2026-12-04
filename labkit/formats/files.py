@@ -30,7 +30,15 @@ MALFORMED = "malformed"
 READ_CAUSES = (MISSING, ACCESS, MALFORMED)
 
 
-class ReadError(ValueError):
+class Unread(ValueError):
+    """A file a reader could not give — the base of the readers' errors
+    (`ReadError`, `runs.RunConfigError`), which carry the cause. A check
+    catches its reader's own error and says what the failure means for its
+    question; one that no check caught ends its command as a refusal
+    instead of a traceback (`console.exit_with`)."""
+
+
+class ReadError(Unread):
     """A file a reader could not give, and why: CAUSE, one of READ_CAUSES,
     MALFORMED by default — every shape error is one. The readers' own errors
     derive from it (`runs.ArtefactError`, `scope_sha.SourceError`)."""

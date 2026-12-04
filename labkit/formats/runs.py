@@ -27,6 +27,7 @@ from labkit.formats.files import (
     MISSING,
     READ_CAUSES,
     ReadError,
+    Unread,
     read_cause,
     write_atomic,
 )
@@ -561,7 +562,7 @@ RECORD_CAUSE_TOLD = {
 }
 
 
-class RunConfigError(ValueError):
+class RunConfigError(Unread):
     """A run directory whose config.json exists but cannot be read. CAUSE,
     one of RECORD_CAUSES, says which kind: the file could not be opened
     (missing, access), its content is not the record labkit writes
@@ -841,8 +842,10 @@ def declares_no_inputs(data: JsonObject, where: str) -> bool:
 
 def read_data(run_dir: Path) -> list[DataEntry] | None:
     """The inputs RUN_DIR's record names (`data_entries`), [] when it gave
-    none; None when the run has no readable record (`read_run_config`).
-    Raises ArtefactError as `data_entries` does."""
+    none; None when the directory has no config.json (`read_run_config`).
+    Raises RunConfigError when the record does not read — damaged, or of
+    another schema version (`read_run_config`) —, ArtefactError when its
+    `data=` does not (`data_entries`)."""
     cfg = read_run_config(run_dir)
     if cfg is None:
         return None

@@ -19,7 +19,10 @@ import os
 import sys
 from collections.abc import Callable, Hashable, Iterator
 from importlib.metadata import PackageNotFoundError, distribution, version
+from pathlib import Path
 from typing import TypeVar, cast
+
+from labkit.formats.files import Unread
 
 T = TypeVar("T")
 
@@ -144,13 +147,20 @@ class Refused(Exception):
 
 def exit_with(main: Callable[[list[str]], int]) -> None:
     """Exit with `main(argv)`'s code; a `Refused` raised out of it is printed
-    through `refuse` and exits 2; a pipe closed by the reader is exit 0.
-    MAIN runs as one command (`one_command`)."""
+    through `refuse` and exits 2, and so is a failed read no check caught
+    (`files.Unread`, under the program's name, `sys.argv[0]`) — never exit 0, the command
+    did not check; a pipe closed by the reader is exit 0. MAIN runs as one
+    command (`one_command`)."""
     try:
         with one_command():
             code = main(sys.argv[1:])
     except Refused as exc:
         refuse(exc.tool, exc.why)
+        code = 2
+    except Unread as exc:
+        # a failed read no check caught: the reader's sentence names the
+        # file; any other exception is a defect and keeps its traceback
+        refuse(Path(sys.argv[0]).name, str(exc))
         code = 2
     except BrokenPipeError:
         devnull = os.open(os.devnull, os.O_WRONLY)

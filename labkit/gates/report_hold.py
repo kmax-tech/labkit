@@ -668,7 +668,7 @@ def drawn_citations(
         run_dir = run_path(block_protocol(report, b).parent, b.run_id)
         try:
             entries = runs.read_data(run_dir) or []
-        except runs.ArtefactError:
+        except (runs.ArtefactError, runs.RunConfigError):
             continue
         origins = {e.origin_run for e in entries if e.origin_run is not None}
         out |= {(n, r) for n, r in cited if b.first <= n <= b.last and r in origins}

@@ -32,6 +32,7 @@ from labkit.formats.repo import layout_root, shown
 from labkit.formats.runs import (
     MEASUREMENT,
     ArtefactError,
+    RunConfigError,
     MetricsError,
     RunConfig,
     as_stored,
@@ -245,18 +246,22 @@ def sources_text(area: Path, adopted: str) -> str | None:
     of the adopted number, as the result's source line shows it
     (`result_render.source_phrases`), not a result of the protocol under
     review and none of its own here —, or None when the run draws on no
-    other run, its directory is gone, or its input record does not read
-    (the record checks name that). None keeps the inputs, and so the
-    fingerprint, of a report on a run without sources."""
+    other run, its directory is gone, or its record does not read (the
+    record checks name that). None keeps the inputs, and so the
+    fingerprint, of a report on a run without sources. An origin run
+    whose own record is gone or does not read is named as such."""
     run_dir = run_path(area, adopted)
     try:
         entries = read_data(run_dir) or []
-    except ArtefactError:
+    except (ArtefactError, RunConfigError):
         return None
     origins = dict.fromkeys(e.origin_run for e in entries if e.origin_run is not None)
     lines: list[str] = []
     for run_id in origins:
-        cfg = read_run_config(run_path(area, run_id))
+        try:
+            cfg = read_run_config(run_path(area, run_id))
+        except RunConfigError:
+            cfg = None
         bound = (
             f"protocol {cfg.protocol.id}"
             if cfg is not None and cfg.protocol.id is not None

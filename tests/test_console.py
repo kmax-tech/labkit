@@ -63,6 +63,40 @@ class Refusal(unittest.TestCase):
             (r.returncode, r.stdout, r.stderr), (2, "", "some-tool: no such area: x\n")
         )
 
+    def test_a_failed_read_no_check_caught_is_a_refusal_not_a_traceback(self):
+        prog = (
+            "from labkit.formats import console, files\n"
+            "def main(argv):\n"
+            "    raise files.ReadError('runs/x/config.json: does not read')\n"
+            "console.exit_with(main)\n"
+        )
+        r = subprocess.run(
+            [sys.executable, "-c", prog], cwd=ROOT, capture_output=True, text=True
+        )
+        self.assertEqual(
+            (r.returncode, r.stdout, r.stderr),
+            (2, "", "-c: runs/x/config.json: does not read\n"),
+        )
+
+    def test_an_unreadable_run_record_is_such_a_failed_read(self):
+        from labkit.formats import files, runs
+
+        self.assertTrue(issubclass(runs.RunConfigError, files.Unread))
+
+    def test_any_other_error_keeps_its_traceback(self):
+        prog = (
+            "from labkit.formats import console\n"
+            "def main(argv):\n"
+            "    raise ValueError('a defect')\n"
+            "console.exit_with(main)\n"
+        )
+        r = subprocess.run(
+            [sys.executable, "-c", prog], cwd=ROOT, capture_output=True, text=True
+        )
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Traceback", r.stderr)
+        self.assertIn("ValueError: a defect", r.stderr)
+
 
 class RefusalsOnStderr(unittest.TestCase):
     """A refusal goes through console.refuse to stderr; stdout carries only

@@ -330,6 +330,37 @@ class Undecided(unittest.TestCase):
                 rc = claude_hooks.main(["pre-commit"])
         self.assertEqual((rc, out.getvalue()), (0, ""))
 
+    def test_a_failed_read_no_check_caught_exits_1_in_every_hook(self):
+        """Exit 1 holds the commit and blocks no stop: exit 2, which every
+        other command gives such a read, would send the agent back on
+        every turn for a check that could not run. The twin: an error that
+        is no failed read is not caught."""
+        from unittest import mock
+
+        from labkit.formats.runs import RunConfigError
+
+        unread = RunConfigError("runs/r/config.json: unreadable run metadata")
+        for hook, entry in (("pre-commit", "commit_gates"), ("stop", "stop")):
+            with self.subTest(hook=hook):
+                err = io.StringIO()
+                with (
+                    mock.patch.object(agent_hooks, entry, side_effect=unread),
+                    mock.patch.object(sys, "stdin", io.StringIO("{}")),
+                    contextlib.redirect_stderr(err),
+                ):
+                    rc = claude_hooks.main([hook])
+                self.assertEqual(
+                    (rc, err.getvalue()),
+                    (
+                        1,
+                        f"claude-hook {hook}: could not check — "
+                        "runs/r/config.json: unreadable run metadata\n",
+                    ),
+                )
+        with mock.patch.object(agent_hooks, "commit_gates", side_effect=KeyError("x")):
+            with self.assertRaises(KeyError):
+                claude_hooks.main(["pre-commit"])
+
     def test_the_commit_reads_the_decisions_the_index_holds(self):
         """The pre-commit reads the decisions from the index, as the
         journal: a BLOCKER decided in the tree and never staged holds the

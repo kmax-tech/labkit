@@ -12,11 +12,14 @@ from labkit.gates import hook_post_change
 from labkit.gates import hook_pre_run
 from labkit.gates import hook_session
 from labkit.formats import console
+from labkit.formats.files import Unread
 from labkit.gates import agent_hooks
 
 
 def main(argv: list[str]) -> int:
-    """Command line of `claude-hook`: dispatch the hook named in argv, the event JSON on stdin."""
+    """Command line of `claude-hook`: dispatch the hook named in argv, the
+    event JSON on stdin. A failed read no check caught (`files.Unread`) is
+    told on stderr and exits 1."""
     if not argv or console.asks_help(argv):
         text = (
             (__doc__ or "").strip().splitlines()[0] + "\n"
@@ -25,9 +28,22 @@ def main(argv: list[str]) -> int:
             "       claude-hook sessions [--run RUN_ID]\n"
             "exit codes: pre-run 0 or 2 (block); stop 0 or 2 (keep working); "
             "post-change 0; pre-commit 0 or 1 (held); sessions 0 or 1 (none "
-            "made the run); usage error 2"
+            "made the run); usage error 2; a failed read no check caught 1"
         )
         return console.usage("claude-hook", text, asked=bool(argv))
+    try:
+        return _dispatch(argv)
+    except Unread as exc:
+        # exit 1, never the 2 `console.exit_with` gives a failed read: 2
+        # blocks a stop or a run on every turn for a check that could not
+        # run, and 1 holds the commit
+        console.refuse(f"claude-hook {argv[0]}", f"could not check — {exc}")
+        return 1
+
+
+def _dispatch(argv: list[str]) -> int:
+    """The hook ARGV names, run: its exit code. The event hooks read their
+    JSON from stdin."""
     if argv[0] == "sessions":
         return hook_session.sessions(argv[1:])
     if argv[0] == "pre-commit":

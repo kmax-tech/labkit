@@ -2,6 +2,12 @@
 
 labkit does not carry legacy paths: a format or API change is a break, announced here with the last version that still has the old behaviour. Reproduce an old run with the repo's own commit and the labkit version it pins (`requirements.txt` / `requirements.lock`).
 
+## Unreleased
+
+### Fixed
+
+- **A run record that does not read ends a command in a finding or a refusal, never in a traceback.** A report whose result block showed a run with a damaged record, or one of another schema version, ended `report-check` and the commit hook in a traceback after the blocker: `runs.read_data` raises `RunConfigError` for such a record, and the lookup of the block's source runs (`report_hold.drawn_citations`) caught only the error of its `data=` table. That lookup and the review's (`report_review_inputs.sources_text`) now give what they give for a run without sources; the block's own check names the record. Beyond these two: a failed read that no check catches (`files.Unread`, the base of `files.ReadError` and `runs.RunConfigError`) ends its command as a refusal with exit 2 under the program's name (`console.exit_with`) — the command did not check, and says so. `claude-hook` exits 1 for it, as it did with the traceback: the commit is held, and a stop, a run or an edit is not blocked by a check that could not run there. Any exception that is no failed read keeps its traceback.
+
 ## 0.119.0 — 2026-12-04
 
 ### Breaking
