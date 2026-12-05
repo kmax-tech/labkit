@@ -54,7 +54,7 @@ VARIABLES
     recState,       \* recState[i]: how run i's record reads: "readable" | "missing" (no
                     \* config.json) | "damaged" (or no schema version) | "incompatible"
                     \* (another schema version)
-    evid,           \* a record a commit held is changed or gone in the tree (evidence.changes)
+    evid,           \* a record the commit hook holds is changed or gone in the tree
     fault,          \* "none", or the one fault that happened on this path
     taint,          \* model only, no guard reads it: the artefacts a fault wrote or removed
                     \* that no command has written again
@@ -205,22 +205,27 @@ AreaTouched ==
 Differs == cm.changed \/ cm.dataChanged
 
 \* every command but Commit ends with this: what it leaves of the last commit
-\* the names of the records evidence.changes compares with the last commit
+\* the names of the audit records and of the run records
 AudName(i) == IF i = 1 THEN "aud1" ELSE "aud2"
 RecName(i) == IF i = 1 THEN "rec1" ELSE "rec2"
 
-\* the records this step creates: a new preflight record, a new analysis audit
-\* record, a run's record. Kept only where a fault can ask for it: the faults
-\* that remove or damage a record (FaultEnds, HELD).
-RecordFaults == {"preflight record deleted", "audit record deleted",
-                 "run record missing", "run record damaged"}
+\* the run records this step creates. Kept only where a fault can ask for it:
+\* evidence.changes compares a run's record with the last commit, so a record
+\* no commit held is not held when it goes (FaultRunRecord). An audit or
+\* preflight record needs no such account: labkit-audit logs each one it
+\* writes (audits/attempts.jsonl and its copy in the git directory), and the
+\* commit holds a logged record that is gone (attempts.unstaged_losses).
+RecordFaults == {"run record missing", "run record damaged"}
 Created ==
     IF Faults \cap RecordFaults = {} THEN {}
-    ELSE (IF preflight' = "findings" /\ preflight /= "findings" THEN {"pre"} ELSE {})
-         \cup {AudName(i) : i \in {j \in Runs : aud'[j].state = "findings" /\ aud[j].state /= "findings"}}
-         \cup {RecName(i) : i \in {j \in Runs : rec'[j].status /= "none" /\ rec[j].status = "none"}}
+    ELSE {RecName(i) : i \in {j \in Runs : rec'[j].status /= "none" /\ rec[j].status = "none"}}
 
-\* the tainted artefacts this step writes again, by a command
+\* the tainted artefacts this step writes again, by a command, and the head's
+\* freeze or result once the step leaves the state the command would have
+\* written (`--freeze`: a decided record of this code and registration named;
+\* labkit-adopt: the chain clean on the run): labkit cannot tell such a head
+\* from the command's, and nothing started while it differed is cleared by
+\* this (rec[i].tainted, first.tainted)
 Rewritten ==
     (IF frozen' /= frozen \/ named' /= named THEN {"frozen"} ELSE {})
     \cup (IF adopted' /= adopted THEN {"adopted", "report"} ELSE {})
@@ -228,6 +233,10 @@ Rewritten ==
     \cup (IF reg' /= reg \/ regVer' /= regVer THEN {"reg"} ELSE {})
     \cup (IF preflight' = "findings" /\ preflight /= "findings" THEN {"pre"} ELSE {})
     \cup {AudName(i) : i \in {j \in Runs : aud'[j].state = "findings" /\ aud[j].state /= "findings"}}
+    \cup (IF frozen' /\ reg' = "written" /\ preflight' = "decided" /\ named' = preAt'
+              /\ preAt' = [code |-> code', reg |-> regVer']
+           THEN {"frozen"} ELSE {})
+    \cup (IF adopted' /= 0 /\ ChainClean(adopted, FALSE)' THEN {"adopted"} ELSE {})
 
 CommitKept ==
     cm' = [regHeld     |-> cm.regHeld /\ regVer' = regVer,
@@ -535,7 +544,7 @@ Commit ==
 MayFault(name) == name \in Faults /\ fault = "none"
 
 \* every fault ends with this. AREA: the fault changes a file of the area;
-\* HELD: it changes or removes a record the last commit holds
+\* HELD: it changes or removes a record the commit hook holds
 FaultEnds(name, area, held, tainted) ==
     /\ fault' = name
     /\ taint' = taint \cup tainted
@@ -544,21 +553,33 @@ FaultEnds(name, area, held, tainted) ==
     /\ UNCHANGED commit
     /\ ReviewStands
 
-\* `frozen = true` typed into the head, with or without naming the newest record
+\* `frozen = true` typed into the head, naming the newest preflight record or
+\* none. A head that names no record is refused wherever the record is read
+\* (audit_gaps.audit_record_gap); the model writes "names none" as Nowhere, which
+\* is also the place of a record made before any edit, so naming none is left
+\* out where it would read as naming a record of this state.
 FaultHeadFrozen ==
     /\ MayFault("head frozen by hand") /\ Lane = "high" /\ ~frozen
-    /\ frozen' = TRUE /\ named' \in {named, preAt}
+    /\ frozen' = TRUE
+    /\ named' \in (IF preflight /= "none" THEN {preAt} ELSE {})
+                  \cup (IF named /= Here THEN {named} ELSE {})
     /\ UNCHANGED <<reg, regVer, preflight, preAt, code, data, areaData, runs, rec, first,
                    aud, adopted, claim, report, recState>>
-    /\ FaultEnds("head frozen by hand", TRUE, FALSE, {"frozen"})
+    \* what `--freeze` would have written here is no fault left standing
+    /\ FaultEnds("head frozen by hand", TRUE, FALSE,
+                 IF reg = "written" /\ preflight = "decided" /\ preAt = Here /\ named' = preAt
+                 THEN {} ELSE {"frozen"})
 
 \* `[result] run = D` typed into the head; the report is left as it is
 FaultHeadResult ==
     /\ MayFault("head result by hand") /\ adopted = 0
-    /\ \E D \in 1..runs : adopted' = D
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
                    runs, rec, first, aud, claim, report, recState>>
-    /\ FaultEnds("head result by hand", TRUE, FALSE, {"adopted"})
+    \* a run labkit-adopt would have taken here is no fault left standing
+    /\ \E D \in 1..runs :
+        /\ adopted' = D
+        /\ FaultEnds("head result by hand", TRUE, FALSE,
+                     IF ChainClean(D, FALSE) THEN {} ELSE {"adopted"})
 
 \* a result block typed into the registered report
 FaultReportBlock ==
@@ -566,7 +587,11 @@ FaultReportBlock ==
     /\ report' = "result"
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
                    runs, rec, first, aud, adopted, claim, recState>>
-    /\ FaultEnds("report block by hand", TRUE, FALSE, {"report"})
+    \* beside an adopted run the hook holds a block that differs from the
+    \* protocol's rendering (report_blocks.block_gaps), so one that passes is
+    \* the block `--into` writes; the model has no text to tell them apart
+    /\ FaultEnds("report block by hand", TRUE, FALSE,
+                 IF adopted /= 0 THEN {} ELSE {"report"})
 
 \* a required registration field emptied by hand; the commit still holds it
 FaultRegistrationEmptied ==
@@ -584,7 +609,7 @@ FaultPreflightDeleted ==
     /\ named' = IF named = preAt THEN Nowhere ELSE named
     /\ UNCHANGED <<reg, regVer, frozen, code, data, areaData, runs, rec, first, aud,
                    adopted, claim, report, recState>>
-    /\ FaultEnds("preflight record deleted", TRUE, "pre" \notin cm.fresh, {"pre"})
+    /\ FaultEnds("preflight record deleted", TRUE, TRUE, {"pre"})
 
 \* the newest analysis audit record of one run removed
 FaultAuditDeleted ==
@@ -594,7 +619,7 @@ FaultAuditDeleted ==
     /\ \E i \in Runs :
         /\ aud[i].state /= "none"
         /\ aud' = [aud EXCEPT ![i] = NoAudit]
-        /\ FaultEnds("audit record deleted", TRUE, AudName(i) \notin cm.fresh, {AudName(i)})
+        /\ FaultEnds("audit record deleted", TRUE, TRUE, {AudName(i)})
 
 \* the registered report removed
 FaultReportDeleted ==
