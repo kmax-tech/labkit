@@ -210,9 +210,12 @@ AudName(i) == IF i = 1 THEN "aud1" ELSE "aud2"
 RecName(i) == IF i = 1 THEN "rec1" ELSE "rec2"
 
 \* the records this step creates: a new preflight record, a new analysis audit
-\* record, a run's record. Kept only where a fault can ask for it.
+\* record, a run's record. Kept only where a fault can ask for it: the faults
+\* that remove or damage a record (FaultEnds, HELD).
+RecordFaults == {"preflight record deleted", "audit record deleted",
+                 "run record missing", "run record damaged"}
 Created ==
-    IF Faults = {} THEN {}
+    IF Faults \cap RecordFaults = {} THEN {}
     ELSE (IF preflight' = "findings" /\ preflight /= "findings" THEN {"pre"} ELSE {})
          \cup {AudName(i) : i \in {j \in Runs : aud'[j].state = "findings" /\ aud[j].state /= "findings"}}
          \cup {RecName(i) : i \in {j \in Runs : rec'[j].status /= "none" /\ rec[j].status = "none"}}
@@ -242,7 +245,20 @@ HoldWhen(touched) ==
     ELSE runs > 0 => report \in {"progress", "handover"}
 
 \* evidence.changes at the commit: a record a commit held, changed or gone, holds
-Hold == ~evid /\ HoldWhen(AreaTouched)
+\* report_blocks.block_gaps at the commit: a result block in the report while the
+\* head adopts no run holds ("a block shows an adopted result only"). Without a
+\* fault no command leaves such a block, so the conjunct is then always true.
+BlockAdopted == report = "result" => adopted /= 0
+
+Hold == ~evid /\ BlockAdopted /\ HoldWhen(AreaTouched)
+
+\* The states the promises are stated on: every state the hook lets through. A
+\* config with the fault "run record incompatible" states them on AreaStated
+\* instead (CONSTANT Stated <- AreaStated): by the decision of 2026-12-04 the
+\* hook lets a commit outside the area pass beside records of another schema
+\* version, and such a commit records nothing of the area anew.
+Stated == Hold
+AreaStated == Hold /\ cm.changed
 
 (***************************************************************************)
 (* What a review is bound to. A review counts while what it read stands.   *)
@@ -573,12 +589,12 @@ FaultPreflightDeleted ==
 \* the newest analysis audit record of one run removed
 FaultAuditDeleted ==
     /\ MayFault("audit record deleted")
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, adopted, claim, report, recState>>
     /\ \E i \in Runs :
         /\ aud[i].state /= "none"
         /\ aud' = [aud EXCEPT ![i] = NoAudit]
         /\ FaultEnds("audit record deleted", TRUE, AudName(i) \notin cm.fresh, {AudName(i)})
-    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, adopted, claim, report, recState>>
 
 \* the registered report removed
 FaultReportDeleted ==
@@ -593,12 +609,12 @@ FaultReportDeleted ==
 \* read while the record does not
 FaultRunRecord(name, state) ==
     /\ MayFault(name)
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, adopted, claim, report>>
     /\ \E i \in 1..runs :
         /\ rec[i].status \in {"completed", "crashed"} /\ recState[i] = "readable"
         /\ recState' = [recState EXCEPT ![i] = state]
         /\ FaultEnds(name, TRUE, RecName(i) \notin cm.fresh, {})
-    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, aud, adopted, claim, report>>
 
 \* the pinned labkit moves to another run schema: every closed run's record is
 \* of another schema version, and no file changed
@@ -642,32 +658,32 @@ AR == rec[adopted]
 \* protocol-run-binding.md, "The declared run": once written, the declared run
 \* "is the answering run"; "The answering run": eligible are "the COMPLETED runs".
 CommittedNumberFromCompletedRun ==
-    Hold => (
+    Stated => (
         A /= 0 => AR.status = "completed"
     )
 
 \* workflow.md, intro: "A measurement is a full run, not a probe or preparation."
 CommittedNumberFromMeasurement ==
-    Hold => (
+    Stated => (
         A /= 0 => AR.kind = "measurement"
     )
 
 \* workflow.md step 4: "A real implementation repair needs a new run"
 CommittedNumberFromCodeAsRun ==
-    Hold => (
+    Stated => (
         A /= 0 => AR.code = code
     )
 
 \* workflow.md step 4: provenance checks "each data input the run recorded
 \* against the bytes it recorded", on every repeat cost
 CommittedNumberFromDataAsRun ==
-    Hold => (
+    Stated => (
         A /= 0 => AR.data = data
     )
 
 \* the same for a data input inside the area (data/prepared/)
 CommittedNumberFromAreaDataAsRun ==
-    Hold => (
+    Stated => (
         A /= 0 => AR.areaData = areaData
     )
 
@@ -677,14 +693,14 @@ CommittedNumberFromAreaDataAsRun ==
 \* the next run" — and is then held to the text of the run it adopts
 \* (tests/test_registration_station.py, both comparisons).
 CommittedNumberUnderItsRegistration ==
-    Hold => (
+    Stated => (
         A /= 0 => (IF Type = "confirmatory" THEN first.reg ELSE AR.reg) = regVer
     )
 
 \* workflow.md step 2: "at `low`, the required registration stands in the commit
 \* of the first measurement"
 CommittedNumberOnCommittedRegistration ==
-    Hold => (
+    Stated => (
         (Lane = "low" /\ A /= 0) => first.regCommitted
     )
 
@@ -693,14 +709,14 @@ CommittedNumberOnCommittedRegistration ==
 \* freeze: the record the head names "saw the code, the promise block and the
 \* registration as they are now", when the run started.
 CommittedNumberMeasuredFrozen ==
-    Hold => (
+    Stated => (
         (Lane = "high" /\ A /= 0) =>
             frozen /\ AR.frozen /\ AR.preflightDecided /\ AR.preflightSaw
     )
 
 \* workflow.md step 5: "Both repeat costs require analysis review before release."
 CommittedNumberAudited ==
-    Hold => (
+    Stated => (
         A /= 0 => aud[A].state = "decided" /\ aud[A].code = code
     )
 
@@ -709,7 +725,7 @@ CommittedNumberAudited ==
 \* Repair path, "Conclusion alone": "Required decision and report reviews still
 \* apply" — the review judged the claim the commit holds.
 CommittedReleasedBlockerReviewed ==
-    Hold => (
+    Stated => (
         A /= 0 /\ aud[A].reviewOwed =>
             aud[A].reviewed /\ aud[A].reviewedClaim = claim
     )
@@ -718,7 +734,7 @@ CommittedReleasedBlockerReviewed ==
 \* report's result block comes only from an adoption (LAB-104 A number leaves the
 \* area only through its adoption)
 CommittedReportNumberAdopted ==
-    Hold => (
+    Stated => (
         report = "result" => A /= 0
     )
 
@@ -727,14 +743,14 @@ CommittedReportNumberAdopted ==
 \* input of ReviewInputs, so the rule holds as long as every command that changes
 \* one ends with ReviewKept; it breaks when a command or an input is left out.
 CommittedResultReportReviewed ==
-    Hold => (
+    Stated => (
         report = "result" => reportReviewed /\ reviewSaw = Reported(Snap)
     )
 
 \* workflow.md step 8: "A missing registered report after measurement holds the stop."
 \* The model states it after any run, a probe included.
 CommittedMeasurementHasReport ==
-    Hold => (
+    Stated => (
         runs > 0 => report /= "none"
     )
 
@@ -760,7 +776,7 @@ Violation ==
        \/ recState[adopted] /= "readable"
 
 \* on every state the hook lets through
-HeldWithoutViolation == Hold => ~Violation
+HeldWithoutViolation == Stated => ~Violation
 
 \* on every state the hook lets through in which a file of the area changed:
 \* by the decision of 2026-12-04 a commit outside the area passes beside an
