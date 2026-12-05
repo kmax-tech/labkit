@@ -14,12 +14,21 @@
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS Lane, Type, MaxRuns, MaxEdits, Edits
+CONSTANTS Lane, Type, MaxRuns, MaxEdits, Edits, Faults
 
 ASSUME Lane \in {"low", "high"}
 ASSUME Type \in {"confirmatory", "exploratory"}
 \* the kinds of change a config draws, each up to MaxEdits times
 ASSUME Edits \subseteq {"registration", "code", "outside data", "area data", "claim"}
+
+\* the fault classes a config draws (the fault pilot): at most one fault on a path,
+\* a change no command makes. {} gives the model without faults.
+FaultNames == {"head frozen by hand", "head result by hand", "report block by hand",
+               "registration emptied", "preflight record deleted", "audit record deleted",
+               "report deleted", "run record missing", "run record damaged",
+               "run record incompatible"}
+ASSUME Faults \subseteq FaultNames
+ASSUME Faults /= {} => MaxRuns <= 2
 
 Runs == 1..MaxRuns
 
@@ -42,11 +51,19 @@ VARIABLES
     report,         \* "none" | "progress" | "result" | "handover": the registered report
     reportReviewed, \* a report review of exactly this state named no claim
     reviewSaw,      \* what that review read of the result (Reported), else NoReview
+    recState,       \* recState[i]: how run i's record reads: "readable" | "missing" (no
+                    \* config.json) | "damaged" (or no schema version) | "incompatible"
+                    \* (another schema version)
+    evid,           \* a record a commit held is changed or gone in the tree (evidence.changes)
+    fault,          \* "none", or the one fault that happened on this path
+    taint,          \* model only, no guard reads it: the artefacts a fault wrote or removed
+                    \* that no command has written again
     cm,             \* the last commit, as far as a guard reads it (see Rest)
     commit          \* the whole last commit, a snapshot of the above; no step reads it
 
 work == <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData, runs,
-          rec, first, aud, adopted, claim, report, reportReviewed, reviewSaw>>
+          rec, first, aud, adopted, claim, report, reportReviewed, reviewSaw,
+          recState, evid, fault, taint>>
 vars == <<work, cm, commit>>
 \* what the full check counts (VIEW): `commit` follows the steps and is read by
 \* none, so states that differ only in it have the same future
@@ -84,11 +101,11 @@ Rest == <<reg, regVer, preflight, preAt, frozen, named, code, areaData, runs, re
 \* status: "none" | "running" | "completed" | "crashed"
 NoRun == [status |-> "none", kind |-> "none", code |-> 0, data |-> 0, areaData |-> 0,
           reg |-> 0, frozen |-> FALSE, regCommitted |-> FALSE, preflightDecided |-> FALSE,
-          preflightSaw |-> FALSE]
+          preflightSaw |-> FALSE, regWritten |-> FALSE, tainted |-> FALSE]
 
 \* answering_run.first_measurement_groups: a run that declared itself a
 \* measurement, finished or not, from its start on
-NoFirst == [set |-> FALSE, reg |-> 0, regCommitted |-> FALSE]
+NoFirst == [set |-> FALSE, reg |-> 0, regCommitted |-> FALSE, tainted |-> FALSE]
 
 \* state: "none" | "findings" | "decided"; bound to its run and to the code.
 \* reviewed: a decision review of the decision and the claim as they stand upheld it
@@ -111,7 +128,8 @@ Init ==
     /\ aud = [i \in Runs |-> NoAudit]
     /\ adopted = 0 /\ claim = 0 /\ report = "none" /\ reportReviewed = FALSE
     /\ reviewSaw = NoReview
-    /\ cm = [regHeld |-> FALSE, changed |-> FALSE, dataChanged |-> FALSE]
+    /\ recState = [i \in Runs |-> "readable"] /\ evid = FALSE /\ fault = "none" /\ taint = {}
+    /\ cm = [regHeld |-> FALSE, changed |-> FALSE, dataChanged |-> FALSE, fresh |-> {}]
     /\ commit = Snap
 
 Newest == IF runs = 0 THEN NoRun ELSE rec[runs]
@@ -121,7 +139,7 @@ Newest == IF runs = 0 THEN NoRun ELSE rec[runs]
 \* keys, so a probe can answer (and the chain refuses it at station 4).
 Answering ==
     IF adopted /= 0 THEN adopted
-    ELSE LET done == {i \in 1..runs : rec[i].status = "completed"}
+    ELSE LET done == {i \in 1..runs : rec[i].status = "completed" /\ recState[i] = "readable"}
          IN IF done = {} THEN 0 ELSE CHOOSE i \in done : \A j \in done : j <= i
 
 (***************************************************************************)
@@ -149,8 +167,10 @@ RegAnchor(D) == IF Type = "confirmatory" THEN first.reg ELSE rec[D].reg
 
 \* finalize.finalize_area (labkit/gates/finalize.py) on the answering run D
 FinalizeClean(D) ==
-    /\ D /= 0 /\ rec[D].status = "completed" \* 1. answering run
+    /\ D /= 0 /\ recState[D] = "readable"     \* a record that does not read refuses (console.exit_with)
+    /\ rec[D].status = "completed"           \* 1. answering run
     /\ RegAnchor(D) = regVer                 \* 2. the registration as the first measurement recorded it
+    /\ reg = "written"                       \*    (an emptied field is not the recorded text)
     /\ rec[D].code = code                    \* 4. the run's code and the declared scopes
     /\ rec[D].data = data                    \* 6. provenance: each recorded input's bytes,
     /\ rec[D].areaData = areaData            \*    on every repeat cost (recorded_bytes_findings)
@@ -174,19 +194,45 @@ ChainClean(D, withReport) ==
 \* area, a promise's scope, bound validation, an input the adopted run
 \* recorded (adopted_inputs), lib/ or src/ modules the code imports, and a
 \* report that registers or cites the protocol.
+\* A record that does not read (scope_sha.reached_from_outside, adopted_inputs):
+\* damaged, the area counts as reached; without config.json or of another
+\* schema version, its inputs count as none.
 AreaTouched ==
     \/ cm.changed
-    \/ adopted /= 0 /\ cm.dataChanged
+    \/ adopted /= 0 /\ cm.dataChanged /\ recState[adopted] \in {"readable", "damaged"}
 
 \* the working state differs from the last commit (see Rest)
 Differs == cm.changed \/ cm.dataChanged
 
 \* every command but Commit ends with this: what it leaves of the last commit
+\* the names of the records evidence.changes compares with the last commit
+AudName(i) == IF i = 1 THEN "aud1" ELSE "aud2"
+RecName(i) == IF i = 1 THEN "rec1" ELSE "rec2"
+
+\* the records this step creates: a new preflight record, a new analysis audit
+\* record, a run's record. Kept only where a fault can ask for it.
+Created ==
+    IF Faults = {} THEN {}
+    ELSE (IF preflight' = "findings" /\ preflight /= "findings" THEN {"pre"} ELSE {})
+         \cup {AudName(i) : i \in {j \in Runs : aud'[j].state = "findings" /\ aud[j].state /= "findings"}}
+         \cup {RecName(i) : i \in {j \in Runs : rec'[j].status /= "none" /\ rec[j].status = "none"}}
+
+\* the tainted artefacts this step writes again, by a command
+Rewritten ==
+    (IF frozen' /= frozen \/ named' /= named THEN {"frozen"} ELSE {})
+    \cup (IF adopted' /= adopted THEN {"adopted", "report"} ELSE {})
+    \cup (IF report' /= report THEN {"report"} ELSE {})
+    \cup (IF reg' /= reg \/ regVer' /= regVer THEN {"reg"} ELSE {})
+    \cup (IF preflight' = "findings" /\ preflight /= "findings" THEN {"pre"} ELSE {})
+    \cup {AudName(i) : i \in {j \in Runs : aud'[j].state = "findings" /\ aud[j].state /= "findings"}}
+
 CommitKept ==
     cm' = [regHeld     |-> cm.regHeld /\ regVer' = regVer,
            changed     |-> cm.changed \/ Rest' /= Rest,
-           dataChanged |-> cm.dataChanged \/ data' /= data]
-    /\ UNCHANGED commit
+           dataChanged |-> cm.dataChanged \/ data' /= data,
+           fresh       |-> cm.fresh \cup Created]
+    /\ taint' = taint \ Rewritten
+    /\ UNCHANGED <<commit, evid, fault>>
 
 \* hold_declared_result: a declared result is held to the whole chain; an
 \* undeclared protocol only to its registered report (hold_registered_report)
@@ -195,7 +241,8 @@ HoldWhen(touched) ==
     ELSE IF adopted /= 0 THEN ChainClean(adopted, TRUE)
     ELSE runs > 0 => report \in {"progress", "handover"}
 
-Hold == HoldWhen(AreaTouched)
+\* evidence.changes at the commit: a record a commit held, changed or gone, holds
+Hold == ~evid /\ HoldWhen(AreaTouched)
 
 (***************************************************************************)
 (* What a review is bound to. A review counts while what it read stands.   *)
@@ -210,15 +257,19 @@ Hold == HoldWhen(AreaTouched)
 ReviewInputs ==
     [adopted |-> adopted, report |-> report, reg |-> regVer, claim |-> claim,
      frozen |-> frozen, named |-> named, preflight |-> preflight, preAt |-> preAt,
-     runs |-> [i \in Runs |-> rec[i].status],
+     runs |-> [i \in Runs |-> rec[i].status], records |-> recState,
      aud |-> [i \in Runs |-> [aud[i] EXCEPT !.reviewed = FALSE, !.reviewedClaim = 0]]]
 
 \* Every command but the report review and the commit ends with this: the review stands only
 \* while its inputs do. Stricter than labkit, which counts an old review again
 \* once the state returns to the one it read.
-ReviewKept ==
+ReviewStands ==
     /\ reportReviewed' = (reportReviewed /\ ReviewInputs' = ReviewInputs)
     /\ reviewSaw' = IF reportReviewed' THEN reviewSaw ELSE NoReview
+
+\* No command changes how a run's record reads; only a fault does. It stands
+\* first because ReviewInputs' reads recState'.
+ReviewKept == UNCHANGED recState /\ ReviewStands
 
 \* what the report's result block states, for the rule on the reviewed report:
 \* the adopted run, the registration and the claim it is reported under, and the
@@ -323,9 +374,14 @@ StartAs(kind) ==
                  [status |-> "running", kind |-> kind, code |-> code, data |-> data,
                   areaData |-> areaData, reg |-> regVer, frozen |-> frozen,
                   regCommitted |-> RegCommitted, preflightDecided |-> preflight = "decided",
-                  preflightSaw |-> frozen /\ named = Here]]
+                  preflightSaw |-> frozen /\ named = Here,
+                  \* kept for a measurement only: a probe may start on an open
+                  \* registration, and the field would tell such states apart
+                  regWritten |-> kind /= "measurement" \/ reg = "written",
+                  tainted |-> taint \cap {"frozen", "pre", "reg"} /= {}]]
     /\ first' = IF kind = "measurement" /\ ~first.set
-                THEN [set |-> TRUE, reg |-> regVer, regCommitted |-> RegCommitted]
+                THEN [set |-> TRUE, reg |-> regVer, regCommitted |-> RegCommitted,
+                      tainted |-> taint \cap {"frozen", "pre", "reg"} /= {}]
                 ELSE first
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
                    aud, adopted, claim, report>>
@@ -362,6 +418,7 @@ AnalysisAudit ==
     \E D \in 1..runs :
         /\ \/ D = Answering
            \/ adopted = 0 /\ rec[D].status = "completed"
+        /\ recState[D] = "readable"
         /\ \A i \in Runs : aud[i].state /= "findings"
         /\ aud' = [aud EXCEPT ![D] =
                      [state |-> "findings", code |-> code, reviewOwed |-> FALSE,
@@ -412,7 +469,7 @@ ReportReview ==
     /\ reportReviewed' = TRUE
     /\ reviewSaw' = Reported(Snap)
     /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
-                   runs, rec, first, aud, adopted, claim, report>>
+                   runs, rec, first, aud, adopted, claim, report, recState>>
     /\ CommitKept
 
 \* protocol-fill PROTOCOL --discuss RUN --into REPORT: the progress account
@@ -446,9 +503,119 @@ Handover ==
 Commit ==
     /\ Differs
     /\ Hold
-    /\ cm' = [regHeld |-> reg = "written", changed |-> FALSE, dataChanged |-> FALSE]
+    /\ cm' = [regHeld |-> reg = "written", changed |-> FALSE, dataChanged |-> FALSE,
+              fresh |-> {}]
     /\ commit' = Snap
     /\ UNCHANGED work
+
+(***************************************************************************)
+(* The faults (the fault pilot): a change no command makes. At most one on *)
+(* a path, each class drawn only where Faults names it. A fault changes or *)
+(* removes one artefact, or leaves a run's record unreadable. It does not  *)
+(* rewrite what a run recorded at its start (rec, first) and not what a    *)
+(* check computes.                                                         *)
+(***************************************************************************)
+
+MayFault(name) == name \in Faults /\ fault = "none"
+
+\* every fault ends with this. AREA: the fault changes a file of the area;
+\* HELD: it changes or removes a record the last commit holds
+FaultEnds(name, area, held, tainted) ==
+    /\ fault' = name
+    /\ taint' = taint \cup tainted
+    /\ evid' = (evid \/ held)
+    /\ cm' = [cm EXCEPT !.changed = @ \/ area]
+    /\ UNCHANGED commit
+    /\ ReviewStands
+
+\* `frozen = true` typed into the head, with or without naming the newest record
+FaultHeadFrozen ==
+    /\ MayFault("head frozen by hand") /\ Lane = "high" /\ ~frozen
+    /\ frozen' = TRUE /\ named' \in {named, preAt}
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, code, data, areaData, runs, rec, first,
+                   aud, adopted, claim, report, recState>>
+    /\ FaultEnds("head frozen by hand", TRUE, FALSE, {"frozen"})
+
+\* `[result] run = D` typed into the head; the report is left as it is
+FaultHeadResult ==
+    /\ MayFault("head result by hand") /\ adopted = 0
+    /\ \E D \in 1..runs : adopted' = D
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, claim, report, recState>>
+    /\ FaultEnds("head result by hand", TRUE, FALSE, {"adopted"})
+
+\* a result block typed into the registered report
+FaultReportBlock ==
+    /\ MayFault("report block by hand") /\ report /= "result"
+    /\ report' = "result"
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, adopted, claim, recState>>
+    /\ FaultEnds("report block by hand", TRUE, FALSE, {"report"})
+
+\* a required registration field emptied by hand; the commit still holds it
+FaultRegistrationEmptied ==
+    /\ MayFault("registration emptied") /\ reg = "written"
+    /\ reg' = "open"
+    /\ UNCHANGED <<regVer, preflight, preAt, frozen, named, code, data, areaData, runs,
+                   rec, first, aud, adopted, claim, report, recState>>
+    /\ FaultEnds("registration emptied", TRUE, FALSE, {"reg"})
+
+\* the newest preflight record removed; where the head names it, the head
+\* names a record that saw nothing
+FaultPreflightDeleted ==
+    /\ MayFault("preflight record deleted") /\ preflight /= "none"
+    /\ preflight' = "none" /\ preAt' = Nowhere
+    /\ named' = IF named = preAt THEN Nowhere ELSE named
+    /\ UNCHANGED <<reg, regVer, frozen, code, data, areaData, runs, rec, first, aud,
+                   adopted, claim, report, recState>>
+    /\ FaultEnds("preflight record deleted", TRUE, "pre" \notin cm.fresh, {"pre"})
+
+\* the newest analysis audit record of one run removed
+FaultAuditDeleted ==
+    /\ MayFault("audit record deleted")
+    /\ \E i \in Runs :
+        /\ aud[i].state /= "none"
+        /\ aud' = [aud EXCEPT ![i] = NoAudit]
+        /\ FaultEnds("audit record deleted", TRUE, AudName(i) \notin cm.fresh, {AudName(i)})
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, adopted, claim, report, recState>>
+
+\* the registered report removed
+FaultReportDeleted ==
+    /\ MayFault("report deleted") /\ report /= "none"
+    /\ report' = "none"
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, adopted, claim, recState>>
+    /\ FaultEnds("report deleted", TRUE, FALSE, {"report"})
+
+\* a closed run's config.json removed (missing) or no longer the record labkit
+\* writes (damaged); what the run recorded stays in rec, which no command can
+\* read while the record does not
+FaultRunRecord(name, state) ==
+    /\ MayFault(name)
+    /\ \E i \in 1..runs :
+        /\ rec[i].status \in {"completed", "crashed"} /\ recState[i] = "readable"
+        /\ recState' = [recState EXCEPT ![i] = state]
+        /\ FaultEnds(name, TRUE, RecName(i) \notin cm.fresh, {})
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, adopted, claim, report>>
+
+\* the pinned labkit moves to another run schema: every closed run's record is
+\* of another schema version, and no file changed
+FaultRunRecordsIncompatible ==
+    /\ MayFault("run record incompatible")
+    /\ runs > 0 /\ Newest.status /= "running"
+    /\ recState' = [i \in Runs |-> IF i <= runs THEN "incompatible" ELSE recState[i]]
+    /\ UNCHANGED <<reg, regVer, preflight, preAt, frozen, named, code, data, areaData,
+                   runs, rec, first, aud, adopted, claim, report>>
+    /\ FaultEnds("run record incompatible", FALSE, FALSE, {})
+
+Fault ==
+    \/ FaultHeadFrozen \/ FaultHeadResult \/ FaultReportBlock \/ FaultRegistrationEmptied
+    \/ FaultPreflightDeleted \/ FaultAuditDeleted \/ FaultReportDeleted
+    \/ FaultRunRecord("run record missing", "missing")
+    \/ FaultRunRecord("run record damaged", "damaged")
+    \/ FaultRunRecordsIncompatible
 
 Next ==
     \/ WriteRegistration \/ PreflightAudit \/ DecidePreflight \/ Freeze
@@ -457,6 +624,7 @@ Next ==
     \/ AnalysisAudit \/ Decide \/ DecisionReview
     \/ Adopt \/ ReportReview \/ ProgressAccount \/ Withdraw \/ Handover
     \/ Commit
+    \/ Fault
 
 Spec == Init /\ [][Next]_vars
 
@@ -572,8 +740,37 @@ CommittedMeasurementHasReport ==
 
 \* workflow.md, steps at a glance: "no measurement starts while it [the type] is a
 \* placeholder"
+\* Stated on what stood at the start: with a fault that empties a field the
+\* registration can be open again afterwards. Without faults a written
+\* registration stays written, and this is the rule on the state as it stands.
 NoMeasurementWithoutRegistration ==
-    \A i \in 1..runs : rec[i].kind = "measurement" => reg = "written"
+    \A i \in 1..runs : rec[i].kind = "measurement" => rec[i].regWritten
+
+(***************************************************************************)
+(* The fault pilot's property: the hook lets no number through whose       *)
+(* history holds a fault no command has repaired. Violation is the model's *)
+(* own account (taint), which no guard reads.                              *)
+(***************************************************************************)
+
+Violation ==
+    /\ adopted /= 0
+    /\ \/ taint \cap {"frozen", "adopted", "report", "reg", "pre", AudName(adopted)} /= {}
+       \/ rec[adopted].tainted
+       \/ Type = "confirmatory" /\ first.tainted
+       \/ recState[adopted] /= "readable"
+
+\* on every state the hook lets through
+HeldWithoutViolation == Hold => ~Violation
+
+\* on every state the hook lets through in which a file of the area changed:
+\* by the decision of 2026-12-04 a commit outside the area passes beside an
+\* adopted run of another schema version
+AreaCommitWithoutViolation == (Hold /\ cm.changed) => ~Violation
+
+\* reachability, to be broken on purpose: the fault happened; a number is
+\* adopted with the fault unrepaired
+NoFaultHappens == fault = "none"
+NoViolationReached == ~Violation
 
 (***************************************************************************)
 (* The whole-snapshot model: the earlier form of this module, which kept   *)
