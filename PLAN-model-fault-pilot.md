@@ -1,6 +1,6 @@
 # Plan: Modellpilot — Fehlerklassen im Zustandsmodell, die 20 Varianten erneut, eine Eigenschaft gegen falsche Sperren
 
-**Stand:** 2026-12-04 · Schritt 2 von 7 · arbeitet (gelesen, die 20 Bedingungen stehen unten; am Modell noch nichts geändert)
+**Stand:** 2026-12-05 · Schritt 3 von 7 · arbeitet (Schritt 2 fertig: alle 20 Varianten halten ohne Fehleraktion auf `low-2runs`, 19 auf `high-2runs`, die Übernahme ohne Kette dort von Hand abgebrochen; der Entwurf der Fehleraktion liegt uncommittet im Worktree, von TLC noch nicht geprüft)
 
 **Ziel.** Für jede der 20 Bedingungen, deren Entfernung im Modell keine Regel bricht, steht danach entweder ihr nachgewiesener Schutzzweck (welche Fehlerklasse sie abfängt, mit Gegenbeispiel) oder die Aussage „im geprüften Modell redundant“. Dazu eine Eigenschaft, die falsche Sperren findet. An labkits Gates und Prüfungen ändert sich nichts; keine Prüfung wird entfernt.
 
@@ -25,8 +25,8 @@
 ## Schritte
 
 1. ✓ Lesen: Modell, README, die beiden Notizen, `mutate*.py`; die 20 überlebenden Bedingungen als Liste mit Namen festhalten (in dieser Datei). Eigener Worktree und Zweig `model-faults`; Am Modell auf `main` ändert sich nichts; dieser Plan wird auf `main` nachgezogen, damit eine neue Sitzung ihn dort findet. Worktree: `/Users/max/projects/labkit-model-faults`.
-2. → Ausgangswerte messen: `low-2runs` und `high-2runs` unverändert (Zustände, Laufzeit, Speicher, Platte). Das ist der Nenner für die Abbruchgrenze. Dazu jede der 20 Varianten einmal ohne Fehleraktion auf beiden Konfigurationen (siehe „Die 20 Bedingungen“, letzte Spalte): Ohne diesen Lauf lässt sich ein späteres Gegenbeispiel nicht der Fehleraktion zuschreiben.
-3. ○ Fehleraktion ins Modell, je Klasse einzeln schaltbar über eine Konstante: ein Artefakt geändert; ein Artefakt gelöscht; die Aufzeichnung eines Laufs in drei Zuständen — lesbar, fehlend oder beschädigt (auch ohne Schemaversion), inkompatibel (andere Schemaversion). Nicht gefälscht werden die historischen Bezugswerte (`rec`, `first`) und die Prüfmechanik. Dazu das Hilfsbit „bleibende Verletzung“ und die Eigenschaft `[](Hold => ~unresolvedViolation)`; ein Fehler, den ein späterer erlaubter Schritt ganz repariert, zählt nicht.
+2. ✓ Ausgangswerte messen: `low-2runs` und `high-2runs` unverändert (Zustände, Laufzeit, Speicher, Platte). Das ist der Nenner für die Abbruchgrenze. Dazu jede der 20 Varianten einmal ohne Fehleraktion auf beiden Konfigurationen (siehe „Die 20 Bedingungen“, letzte Spalte): Ohne diesen Lauf lässt sich ein späteres Gegenbeispiel nicht der Fehleraktion zuschreiben.
+3. → (Entwurf: `/Users/max/projects/labkit-evidence/2026-12-04-model-fault-pilot/add_faults.py` schreibt ihn ins Modell; zehn Fehler in vier Klassen, je höchstens einer pro Pfad) Fehleraktion ins Modell, je Klasse einzeln schaltbar über eine Konstante: ein Artefakt geändert; ein Artefakt gelöscht; die Aufzeichnung eines Laufs in drei Zuständen — lesbar, fehlend oder beschädigt (auch ohne Schemaversion), inkompatibel (andere Schemaversion). Nicht gefälscht werden die historischen Bezugswerte (`rec`, `first`) und die Prüfmechanik. Dazu das Hilfsbit „bleibende Verletzung“ und die Eigenschaft `[](Hold => ~unresolvedViolation)`; ein Fehler, den ein späterer erlaubter Schritt ganz repariert, zählt nicht.
 4. ○ Je Fehlerklasse zuerst die Erreichbarkeit zeigen (ein Zustand mit dem Fehler wird erreicht), auf `low-2runs` und `high-2runs`. „Nichts ändert sich“ zählt erst danach.
 5. ○ Die 20 Varianten je Fehlerklasse erneut prüfen. Je Variante und Klasse festhalten: neues Gegenbeispiel (welche Regel, Spur) oder keins; Zustände, Laufzeit, Speicher.
 6. ○ Zweiter Teil: eine Eigenschaft gegen falsche Sperren. Ausgangspunkt sind die nachgestellten Fälle — der unbeteiligte Commit bei inkompatibler Aufzeichnung (vor dem 4.12. gesperrt, jetzt frei) und sein Gegenstück bei beschädigter Aufzeichnung (bleibt gesperrt). Zu klären, bevor etwas gebaut wird: Das Modell hat einen Bereich; ein „unbeteiligter Commit“ braucht eine Aktion, die nichts im Bereich ändert. Form der Eigenschaft (Invariante über `ENABLED`, oder Erreichbarkeitsprüfung je Zustand) am Werkzeug nachlesen, nicht aus dem Gedächtnis. Gegenprobe: Mit dem Wächter von vor dem 4.12. muss die Eigenschaft brechen.
@@ -60,6 +60,27 @@ Aus `results-low1.tsv`, `results-high1.tsv`, `results-low2conf.tsv` und `results
 |  38 | Report-Review gebunden an: jeden Lauf des Bereichs                                  |   213 | der Fingerabdruck liest mehr als die Regel | niedrig                 |
 
 „Niedrig“ in der letzten Spalte heißt: am 28.11. auf niedrigen Wiederholkosten, konfirmatorisch, mit zwei Läufen gehalten. Bei hohen Wiederholkosten lief am 28.11. keine Variante mit zwei Läufen; sechs liefen nur mit einem Lauf.
+
+## Ausgangswerte (Schritt 2)
+
+TLC 1.7.4, 11 Kerne, Aufruf wie `docs/model/build.sh`; Rohdaten und Skripte: `/Users/max/projects/labkit-evidence/2026-12-04-model-fault-pilot/` (`baseline.tsv`, `variants-nofault.tsv`, `logs/`).
+
+| Konfiguration |   Zustände | Laufzeit | Speicher (Spitze) | Abbruchgrenze (Zehnfaches) |
+|---------------|-----------:|---------:|------------------:|---------------------------:|
+| `low-2runs`   |    296 586 |      8 s |            1,0 GB |                  2 965 860 |
+| `high-2runs`  | 64 985 932 |    555 s |            4,5 GB |                649 859 320 |
+
+Platte: bei `low-2runs` nicht messbar (der Lauf ist kürzer als der Messabstand von fünf Sekunden); bei `high-2runs` nach 71 Sekunden und 12 Millionen Zuständen 1,2 GB, der Wert für den ganzen Lauf kommt mit den Variantenläufen.
+
+Die 20 Varianten ohne Fehleraktion auf `low-2runs`: alle halten alle 14 Regeln (je 8 bis 22 s). Zwei Varianten vergrößern den Zustandsraum schon ohne Fehleraktion: der Probelauf bei niedrigen Kosten auf das 5,5-Fache, die Übernahme ohne Kette auf das 7,6-Fache. Die Abbruchgrenze zählt deshalb je Lauf gegen den Ausgangswert der unveränderten Konfiguration, wie festgelegt; für diese zwei Varianten bleibt wenig Raum.
+
+Die 20 Varianten ohne Fehleraktion auf `high-2runs`: 19 halten alle 14 Regeln, zwölf davon mit genau dem Zustandsraum des Ausgangswerts, sieben mit dem 1,003- bis 1,25-Fachen (größte: Nr. 26 mit 80,9 Millionen); Laufzeit je Lauf 493 bis 1 256 s, Speicher 4,5 GB, Platte 2,5 bis 3,0 GB. Eine Ausnahme bei der Platte: Nr. 38 belegte 9,9 GB bei unverändertem Zustandsraum; woran das lag, habe ich nicht untersucht. Die Übernahme ohne Kette (Nr. 27) habe ich von Hand abgebrochen: 475 Millionen Zustände (7,3-fach, unter der Grenze), aber 30 GB Platte bei 17 GB Rest. Das ist eine Grenze der Mittel, kein Befund; sie gilt für diese Variante auf `high-2runs` in jedem weiteren Schritt. Das Messskript bricht seither unter 20 GB freier Platte selbst ab. Der Rechner schlief von 21:08 bis 23:49 Uhr; die Laufzeiten sind deshalb nur als Größenordnung zu lesen. Rohdaten: `variants-nofault.tsv`, `stopped-by-hand.tsv` im Evidence-Ordner.
+
+## Am Code gelesen, für Schritt 3
+
+1. **labkit hält geänderte und gelöschte Aufzeichnungen schon heute, das Modell kennt diese Prüfung nicht.** `labkit/formats/evidence.py` vergleicht Audit-Datensätze und die Dateien abgeschlossener Läufe mit dem letzten Commit; eine Änderung oder Löschung hält den Commit, der Ausweg ist das Wiederherstellen aus git. Das README des Modells führt sie unter „Not modelled“ (Station 0 der Kette). Eine Fehleraktion ohne diese Prüfung würde Fälle als durchgelassen melden, die labkit hält. Schritt 3 nimmt die Prüfung deshalb als Wächter ins Modell auf (nur im Modell). Ihre Grenze laut Docstring: Eine Aufzeichnung, die kein Commit je hielt, hat keinen Zeugen.
+2. **Der Code unterscheidet vier Zustände einer Laufaufzeichnung, nicht drei.** Lesbar; ohne `config.json` (`runs.read_data` gibt `None`, die Bereichsauswahl nimmt dann keine Eingaben an, die Kette nennt den fehlenden Lauf); beschädigt oder ohne ganzzahlige Version (`RunConfigError`, der Bereich gilt als erreicht); andere ganzzahlige Version (nicht erreicht, wird genannt). Der Auftrag fasst „fehlend oder beschädigt“ zusammen. Das Modell führt die beiden als getrennte Werte innerhalb derselben Fehlerklasse, weil die Bereichsauswahl sie verschieden behandelt (`labkit/formats/scope_sha.py:527`).
+3. **Eine inkompatible Aufzeichnung entsteht ohne Dateiänderung:** Die gepinnte labkit-Version wechselt, die Aufzeichnungen bleiben. Die Fehleraktion dieser Klasse lässt deshalb die Merker des letzten Commits unberührt; die Klassen „fehlend“ und „beschädigt“ ändern eine Datei im Bereich.
 
 ## Abbruchgrenzen (festgelegt am 29.11., gelten)
 
