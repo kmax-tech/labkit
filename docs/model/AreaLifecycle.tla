@@ -808,6 +808,20 @@ HeldWithoutViolation == Stated => ~Violation
 \* adopted run of another schema version
 AreaCommitWithoutViolation == (Hold /\ cm.changed) => ~Violation
 
+\* Against a false hold (decision of 2026-12-04): once the pinned labkit reads
+\* another run schema, a commit that changes no file of the area passes. The
+\* records did not change and the hook cannot read which inputs the adopted run
+\* recorded, so a changed outside input does not reach the area. A run adopted
+\* after the move reads, and a change of its input is held as before.
+OutsideCommitPasses ==
+    (/\ fault = "run record incompatible" /\ ~cm.changed
+     /\ adopted /= 0 => recState[adopted] = "incompatible") => Hold
+
+\* Its counterpart: beside an adopted run whose record is damaged or gone the
+\* hook holds every commit, since the file changed.
+UnreadableRecordHeld ==
+    (adopted /= 0 /\ recState[adopted] \in {"damaged", "missing"}) => ~Hold
+
 \* reachability, to be broken on purpose: the fault happened; a number is
 \* adopted with the fault unrepaired
 NoFaultHappens == fault = "none"
