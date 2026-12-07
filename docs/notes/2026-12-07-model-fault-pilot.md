@@ -113,6 +113,8 @@ The times of the ten variant runs at high give an order of magnitude only: the m
 
 ## An untested proposal for the next round
 
+Tried on 2026-12-07 in a wider, mechanically built form: [the query pilot](2026-12-07-model-query-pilot.md). It answers correctly on its test cases and costs more than the runs it would replace; the question per condition, as proposed here, was tried for one condition only.
+
 Most of the cost is one full run per condition and fault. For a removed transition condition, one run on the unchanged model could ask instead, for all such conditions at once: is a state reached in which the step's other conditions hold and this one does not? If no such state is reached, removing the condition changes no transition, and the variant needs no run of its own. This was not tried in the pilot.
 
 The question fits only a variant that removes a condition of a step. A variant that changes what a step writes (withdraw keeps the result block) or what a review is bound to (the four report-review bindings, the decision review) changes the next state or a compared value; such a variant keeps its own run. Equal state counts of variant and unchanged model do not replace either check.
