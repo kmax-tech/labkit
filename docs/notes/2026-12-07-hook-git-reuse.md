@@ -1,0 +1,107 @@
+# Reusing git answers within one hook call: the same calls under a real `git commit`, a rule by what an answer reads, and 15 to 42 % of the hook's time
+
+2026-12-07. A measurement and a trial outside labkit, no change to labkit. It follows the [count of the same day](2026-12-07-hook-runtime.md), which estimated what reusing git answers within one hook call could save and left open what a real `git commit` does and which answers are safe to reuse. The author ordered both settled before any build (`TODO.md`, the row on reusing git answers within one hook call). Under a real `git commit` the hook makes the same git calls as from a shell, and every repeat gets the same answer. A rule that sorts each answer by what it reads reuses 74 to 95 % of the repeats and took 15 to 42 % off the hook's time in the trial, on a busy machine; in the cases measured no reuse changed what the hook printed or its exit status. A side finding is as large as the saving: on this machine each git call costs about 12 ms more from a shell than under `git commit`, because `/usr/bin/git` is a stand-in that looks up the real program every time.
+
+## What was measured
+
+Two clones of a lab repo with fifteen areas (argmining27), one area of 41 MB with an adopted result, as in the count before. *Held*: the clone at `c902101`, one line added to the area's `README.md`; stop and commit end held, with one blocker. *Passing*: the clone at `1549793`, right after the adoption, the protocol changed and not committed. labkit main (`0.119.0`, commit `3974798d`).
+
+Each clone's `.venv/bin/claude-hook` is a stand-in that starts labkit main's installed `claude-hook` and notes the time, and `core.hooksPath` points at the repo's own `.githooks`, so `git commit` starts the hook as it does in the lab. Four ways of calling, each held and passing:
+
+- the stop, with the event on stdin;
+- the commit hook from a shell, as the count before called it;
+- `git commit` after `git add`;
+- `git commit -- PATH`, the form the author's rules prescribe. git gives the hook an index of its own there.
+
+## Under a real `git commit` the hook makes the same calls
+
+One recorded call per case: every git call with its arguments, working directory, `GIT_*` variables, answer and time.
+
+| Case           | git calls | of them repeats | repeats with another answer |
+|----------------|----------:|----------------:|----------------------------:|
+| held stop      |       565 |             424 |                           0 |
+| held commit    |      1283 |             955 |                           0 |
+| passing stop   |       236 |             151 |                           0 |
+| passing commit |       456 |             302 |                           0 |
+
+The three ways of calling the commit hook give the same counts, held and passing. What differs is the environment: `git commit` sets `GIT_INDEX_FILE` (`.git/index`, or with a path the absolute `.git/next-index-<pid>.lock`), `GIT_EXEC_PATH`, `GIT_PREFIX`, `GIT_EDITOR` and the author variables, and labkit passes them on to every git call. The counts of the earlier note stand for a real commit.
+
+## What an answer reads, and what changes it within one hook call
+
+Each repeat was sorted by the most changeable thing its answer reads.
+
+| What the answer reads                                                                               | held stop | held commit | passing stop | passing commit |
+|-----------------------------------------------------------------------------------------------------|----------:|------------:|-------------:|---------------:|
+| only objects named by a full hash (`merge-base <sha> <sha>`, `diff <sha> <sha>`, `show <sha>:path`) |       116 |          95 |           65 |             65 |
+| where the repository is (`rev-parse --git-dir`)                                                     |        20 |         142 |           14 |             24 |
+| what HEAD names (`rev-parse HEAD`, `log -- path`, `show HEAD:path`)                                 |       283 |         230 |           70 |             71 |
+| the index (`show :path`, `ls-files` of tracked paths, `diff --cached`)                              |         0 |         482 |            0 |            141 |
+| files of the working tree (`status`, `ls-files --others`)                                           |         5 |           6 |            2 |              1 |
+
+Three things can change an answer between two equal calls of one hook.
+
+- **labkit's own process.** In the eight recorded calls it wrote no tracked file, no ref and not the repo's index (read before and after, see the next point). For the index git hands the hook with `git commit -- PATH` (`.git/next-index-<pid>.lock`) this rests on less: that file was not read before and after; no file opened for writing by the hook's process and no writing git subcommand named it. It wrote scratch indexes in a temporary directory (`read-tree`, `apply --cached`, `write-tree` under a `GIT_INDEX_FILE` of its own), the ignored lock files `.runs.tsv.lock` in the areas, and at the stop its own files in the git directory (`labkit-sessions.jsonl`, `labkit-stop-held/`). Searched by subcommand name, the package's source calls `git add` and `git commit` only in the usability probe, on probe repos it builds itself (`labkit/probes/usability.py`), and no `checkout`, `reset`, `update-index` or `update-ref` anywhere; the hook entries do not import the probe.
+- **A program the hook starts.** Two per call ran here: the area's tests (`pytest`) and the area's analysis script with `--check`. Both are the lab's code and may do anything. The repo's files outside `.git`, its index, `HEAD` and the refs were read before and after each of them and at the hook's end (size and modification time): nothing changed in any of the eight calls.
+- **Someone else** — the person, a second session — who edits, stages or commits while the hook runs. The hook reads at different moments already and is no snapshot; a reused answer is the answer of the first of those moments. With `git commit -- PATH` nobody else writes the commit's index.
+
+The rule that follows, by what an answer reads:
+
+1. Only objects named by full hash, or where the repository is: kept until the hook call ends. This is the ground labkit already stands on for what it keeps per command (`repo._once_by_hash`).
+2. HEAD or an index: kept until a git call of labkit writes that index or moves HEAD (none of the recorded calls moves HEAD; the trial drops every kept answer on a git subcommand it does not know), and dropped after every program that is not git. What such a program may have done is not known, and asking again after it costs little.
+3. Files of the working tree: never kept. The lock files labkit writes would otherwise have to be shown not to matter, for 1 to 6 repeats per call.
+
+Under this rule 395 of 424 repeats are reused at the held stop, 760 of 955 at the held commit, 143 of 151 at the passing stop and 223 of 302 at the passing commit.
+
+## What the rule saves
+
+The trial replaces `subprocess.run` in the measuring script, not in labkit. Three variants ran in alternation, five times each per case: the installed hook unchanged; every repeat reused unless a git call wrote the same index between (the upper bound, the rule the count before fixed); the rule above. Wall seconds of the hook, median with minimum and maximum; the saving is the median of the five differences within one repetition.
+
+| Case                         |             unchanged |   every repeat reused |              the rule | saved by the rule (share of unchanged) |
+|------------------------------|----------------------:|----------------------:|----------------------:|---------------------------------------:|
+| held stop                    | 29.9 s (25.1 to 37.5) | 14.2 s (13.5 to 16.0) | 15.7 s (14.2 to 18.2) |           12.2 s (10.9 to 19.8) — 41 % |
+| held, hook from a shell      | 46.7 s (39.7 to 50.3) | 18.6 s (17.1 to 20.8) | 23.1 s (21.5 to 27.0) |           19.6 s (17.5 to 27.2) — 42 % |
+| held `git commit`            | 27.3 s (25.1 to 30.8) | 13.4 s (12.8 to 14.1) | 16.9 s (14.8 to 19.1) |            10.4 s (7.5 to 13.8) — 38 % |
+| held `git commit -- PATH`    | 26.5 s (25.9 to 29.3) | 13.5 s (12.8 to 18.0) | 16.9 s (14.6 to 18.4) |            10.8 s (8.7 to 12.4) — 41 % |
+| passing stop                 | 17.4 s (15.9 to 18.9) | 12.1 s (10.5 to 13.0) | 12.1 s (10.9 to 14.8) |              5.0 s (1.8 to 7.3) — 29 % |
+| passing, hook from a shell   | 20.6 s (20.0 to 23.8) | 13.2 s (11.7 to 15.2) | 15.7 s (14.0 to 18.4) |              5.4 s (4.2 to 6.6) — 26 % |
+| passing `git commit`         | 15.2 s (13.5 to 15.9) |  10.6 s (9.7 to 16.3) | 11.7 s (10.7 to 12.9) |              4.1 s (1.5 to 4.6) — 27 % |
+| passing `git commit -- PATH` | 14.2 s (13.2 to 15.3) |  10.4 s (9.8 to 12.6) | 12.0 s (10.9 to 12.8) |              2.2 s (1.2 to 4.1) — 15 % |
+
+The share is that saving over the unchanged median. The order within a repetition was fixed (unchanged, every repeat reused, the rule), not drawn. The whole `git commit` took 0.4 to 0.6 s more than its hook.
+
+**The seconds are too high; what a quiet machine would show is not measured.** The machine was busy with other work during the series (load average 4 to 6 on 11 cores, a search of another program and the file system service at a full core each). The unchanged hook took about 1.6 times what the count before measured in the morning (a held stop 18.4 s, a passing stop 10.8 s). Whether the share carries over to a quiet machine was not shown. A first series the same afternoon ran beside the session's own work and gives no reading for the rule: in its first two repetitions, the least disturbed, the unchanged hook was near the morning's times (a held stop 19.6 and 18.5 s, a held `git commit` 17.8 and 17.9 s) and reusing every repeat about halved them (10.0 and 9.7 s, 8.9 and 8.9 s), but the rule's calls were slower than the unchanged ones in three cases (a held `git commit` 21.4 and 24.7 s).
+
+In both series the hook printed the same text and ended with the same exit status in every variant of a case: 240 calls, 80 of them the unchanged hook, 30 of them the passing stop, which prints nothing. This shows that the trial changed no output in these cases. It does not test the rule's drops: no answer changed in any recorded call, so no reused answer could have been wrong here.
+
+## Side finding: from a shell every git call costs about 12 ms more than under `git commit`
+
+The same commit hook, with the same 1283 git calls, took 46.7 s from a shell and 27.3 s under `git commit` (passing: 20.6 s against 15.2 s). On this machine `git` on the `PATH` is `/usr/bin/git`, macOS's stand-in that finds the real program on every call. `git commit` puts its own program directory first on the `PATH` of its hooks, so the hook's git calls go to the real program directly. Measured apart, 100 calls of `rev-parse --git-dir`, three rounds: 17.6 to 21.0 ms per call through `/usr/bin/git`, 5.4 to 7.3 ms for the real program.
+
+The stop never runs under `git commit`, and neither does any labkit command a person types. Naming the real program once per command would take about 12 ms off each of the 236 to 565 git calls of a stop, without keeping any answer. Not built and not measured on a hook; whether another machine has such a stand-in is not known (the lab's Linux machines have none by the usual installation). Entered in `TODO.md`.
+
+## What a build would take
+
+Not built; the author decides. Nearly every git call of the package goes through one function (`repo.git_run`). A build that follows the rule above would need:
+
+- a second store of answers in `console`, beside the one per command: on only while a hook entry runs (`claude_hooks`, `codex_hooks`), with a call that drops the answers of the second class. A command that runs for hours (`runlog`, `labkit-audit`) must not keep what HEAD names;
+- the reuse stated at the functions that ask, each naming what its answer reads, not guessed from the arguments in `git_run`. Eight call forms carry 909 of the 955 repeats of the held commit: `show :path` (324), `rev-parse --git-dir` (136), `rev-parse HEAD` (125), `ls-files --cached` with and without a path (95 and 51), `log -- path` (93), `merge-base --is-ancestor` (49) and the two `diff <sha> <sha>` forms (36);
+- the drop after each program a hook starts: the area's tests and the analysis check ran here; the source also calls `ps` in two places a hook can reach (`agent_hooks._end_descendants`, `runs._command_of`), and one git call goes past `git_run` (`repo.blob_bytes`);
+- tests, each red once before it counts: per function that a hook call asks git once and asks again after a write to the same index and after a started program; that outside a hook nothing of the second class is kept; a guard that no module of the package calls a git subcommand that writes the repo's index or a ref; a scenario that holds the hook's output equal with and without the reuse.
+
+No format, no check, no finding and no public name changes. The estimate of the session: one session's work, about eight functions in `labkit/formats/repo.py` and some 200 lines with tests.
+
+## Limits
+
+- One repo, one area with an adopted result, low repeat cost, two states. Another path through the hooks can repeat other calls.
+- That nothing changed around the started programs was observed in eight calls by size and modification time, not derived; a file rewritten with the same size within the same clock tick would not show.
+- The trial keeps a whole answer of `subprocess.run`; a build keeps values at the functions and will save somewhat more or less.
+- The times were taken on a busy machine, in a fixed order of the variants; see above.
+- An answer about an object named by full hash is taken never to change. "No such object" can change when the object arrives, which labkit's store per command already leaves out (`keep`); `diff <sha> <sha>` also reads `.gitattributes`. No sequence was found in the recorded calls where either changes a verdict.
+- Two answers count as the same by output and exit status; what git wrote to stderr was not compared.
+- The drop on a write to an index was checked on made-up sequences only: in the hooks no read under a scratch index repeats.
+- Not measured: several areas in one turn, a merge commit (`pre-merge-commit`), a commit from a worktree, the hooks of `codex-hook`.
+- Someone else changing HEAD or the index while a hook runs was reasoned about, not tried.
+
+## Where the data is
+
+The measuring script with its three variants, the check of its watching and its rules on sequences with a known outcome (11 expectations, all met), both series, every call's output and the eight recorded calls are kept outside this repo, with the lab's internal evidence (`2026-12-07-hook-git-reuse/`).

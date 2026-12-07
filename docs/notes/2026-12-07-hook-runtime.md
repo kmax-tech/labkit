@@ -49,7 +49,7 @@ This is an estimate with these conditions:
 - A lookup is taken to cost nothing.
 - The rule watches writes to an index. It does not watch a write to a tracked file or to a ref; the hooks were taken to make none, which was not checked call by call.
 - That a repeat gets the same answer was observed in these runs, not derived.
-- The commit hook was called from a shell, not by `git commit`. A real commit sets `GIT_INDEX_FILE` and other variables, which labkit passes on to every git call; counts and times of a real commit were not taken.
+- The commit hook was called from a shell, not by `git commit`. A real commit sets `GIT_INDEX_FILE` and other variables, which labkit passes on to every git call; counts and times of a real commit were not taken. Taken since: the counts are the same, the times lower ([note](2026-12-07-hook-git-reuse.md)).
 - Why the held cases take longer than the passing ones was not separated: the two differ in the commit they stand on as well as in the outcome.
 
 ## Limits
