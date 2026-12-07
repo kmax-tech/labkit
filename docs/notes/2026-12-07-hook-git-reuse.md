@@ -1,6 +1,6 @@
 # Reusing git answers within one hook call: the same calls under a real `git commit`, a rule by what an answer reads, and 15 to 42 % of the hook's time
 
-2026-12-07. A measurement and a trial outside labkit, no change to labkit. It follows the [count of the same day](2026-12-07-hook-runtime.md), which estimated what reusing git answers within one hook call could save and left open what a real `git commit` does and which answers are safe to reuse. The author ordered both settled before any build (`TODO.md`, the row on reusing git answers within one hook call). Under a real `git commit` the hook makes the same git calls as from a shell, and every repeat gets the same answer. A rule that sorts each answer by what it reads reuses 74 to 95 % of the repeats and took 15 to 42 % off the hook's time in the trial, on a busy machine; in the cases measured no reuse changed what the hook printed or its exit status. A side finding is as large as the saving: on this machine each git call costs about 12 ms more from a shell than under `git commit`, because `/usr/bin/git` is a stand-in that looks up the real program every time.
+2026-12-07. A measurement and a trial outside labkit, no change to labkit. It follows the [count of the same day](2026-12-07-hook-runtime.md), which estimated what reusing git answers within one hook call could save and left open what a real `git commit` does and which answers are safe to reuse. The author ordered both settled before any build (`TODO.md`, the row on reusing git answers within one hook call). Under a real `git commit` the hook makes the same git calls as from a shell, and every repeat gets the same answer. A rule that sorts each answer by what it reads reuses 74 to 95 % of the repeats and took 15 to 42 % off the hook's time in the trial, on a busy machine; in the cases measured no reuse changed what the hook printed or its exit status. A side finding weighs as much for the stop: on this machine each git call costs about 12 ms more from a shell than under `git commit`, because `/usr/bin/git` is a stand-in that looks up the real program every time. Measured on the hooks, calling the real program takes 3.5 s off a passing stop and 7.6 s off a held one, and nothing off a real `git commit`.
 
 ## What was measured
 
@@ -73,11 +73,34 @@ The share is that saving over the unchanged median. The order within a repetitio
 
 In both series the hook printed the same text and ended with the same exit status in every variant of a case: 240 calls, 80 of them the unchanged hook, 30 of them the passing stop, which prints nothing. This shows that the trial changed no output in these cases. It does not test the rule's drops: no answer changed in any recorded call, so no reused answer could have been wrong here.
 
-## Side finding: from a shell every git call costs about 12 ms more than under `git commit`
+## Side finding, then measured: calling git's real program takes a quarter to a third off a stop
 
-The same commit hook, with the same 1283 git calls, took 46.7 s from a shell and 27.3 s under `git commit` (passing: 20.6 s against 15.2 s). On this machine `git` on the `PATH` is `/usr/bin/git`, macOS's stand-in that finds the real program on every call. `git commit` puts its own program directory first on the `PATH` of its hooks, so the hook's git calls go to the real program directly. Measured apart, 100 calls of `rev-parse --git-dir`, three rounds: 17.6 to 21.0 ms per call through `/usr/bin/git`, 5.4 to 7.3 ms for the real program.
+The same commit hook, with the same 1283 git calls, took 46.7 s from a shell and 27.3 s under `git commit` (passing: 20.6 s against 15.2 s). On this machine `git` on the `PATH` is `/usr/bin/git`, macOS's stand-in that finds the real program on every call. `git commit` puts its own program directory (`git --exec-path`) first on the `PATH` of its hooks, so the hook's git calls go to the real program directly. Measured apart, 100 calls of `rev-parse --git-dir`, three rounds: 17.6 to 21.0 ms per call through `/usr/bin/git`, 5.4 to 7.3 ms for the real program.
 
-The stop never runs under `git commit`, and neither does any labkit command a person types. Naming the real program once per command would take about 12 ms off each of the 236 to 565 git calls of a stop, without keeping any answer. Not built and not measured on a hook; whether another machine has such a stand-in is not known (the lab's Linux machines have none by the usual installation). Entered in `TODO.md`.
+The author then ordered this measured on the hooks themselves, with no lasting change. One more variant: the installed hook, started with git's program directory first on its `PATH`. `git commit` does this for its hooks and sets `GIT_EXEC_PATH`, `GIT_INDEX_FILE` and other variables besides, which the variant does not. Against the hook as installed, five times each, the order swapped from one repetition to the next. Wall seconds, median with minimum and maximum; the saving is the median of the five differences within one repetition, its share taken of the installed median.
+
+| Case                       |          as installed |    git's real program |                        saved |
+|----------------------------|----------------------:|----------------------:|-----------------------------:|
+| held stop                  | 23.9 s (21.5 to 27.8) | 15.8 s (15.1 to 16.3) |   7.6 s (5.7 to 12.7) — 32 % |
+| held, hook from a shell    | 35.8 s (33.0 to 38.9) | 20.6 s (20.1 to 22.0) | 15.6 s (12.4 to 18.6) — 44 % |
+| held `git commit`          | 21.2 s (20.3 to 23.2) | 20.7 s (20.2 to 22.3) |    1.1 s (-2.0 to 1.9) — 5 % |
+| passing stop               | 13.3 s (13.2 to 13.9) |   9.8 s (9.5 to 10.4) |    3.5 s (3.4 to 3.8) — 26 % |
+| passing, hook from a shell | 16.8 s (16.0 to 17.5) | 11.5 s (10.7 to 14.2) |    6.0 s (2.7 to 6.6) — 36 % |
+| passing `git commit`       | 11.5 s (11.0 to 12.2) | 11.9 s (11.4 to 13.0) |  -0.5 s (-1.4 to 0.6) — -4 % |
+
+A stop got shorter in every one of the ten pairs, by 3.4 to 3.8 s passing and by 5.7 to 12.7 s held. A real `git commit` gains nothing, as expected: its hook already reaches the real program (the stand-in in the clone found `git` in git's program directory there, in both variants, and `/usr/bin/git` elsewhere as installed). The hook printed the same text with the same exit status in all 60 calls; the ten passing stops print nothing. The machine was busier than during the series above (load average 9 to 22 on 11 cores at the start, 11 to 13 at the end); the installed hook's times lie between the morning's and the afternoon's.
+
+What speaks against it, and what is not known:
+
+- The gain is this machine's. A machine whose `git` on the `PATH` is the real program (Linux by the usual installation, a Homebrew git) gains nothing; none was measured.
+- The variant changes the `PATH` of the whole hook, so the programs it starts (the area's tests, the analysis script) see git's program directory first too. Under `git commit` they do already. The directory holds only `git`, its `git-*` programs, `scalar` and `mergetools`, so it puts no other `python` or tool in front.
+- Finding the directory costs one call of `git --exec-path` through the stand-in per command, taken to cost what the call measured apart did, about 18 ms; a command with one or two git calls gets slower by it. The series looked the directory up once, outside the timed part, so the table leaves this cost out. Not measured on the hooks before a command and after a change.
+- That directory holds a `git` in the installation here (a link to the real program). Whether every installation's does was not checked; a build has to look and leave the `PATH` alone otherwise.
+- The stand-in picks the developer directory anew at each call (`xcode-select`, `DEVELOPER_DIR`); a command that fixes the directory once keeps it until it ends. The stand-in also hands `SDKROOT`, `CPATH`, `LIBRARY_PATH` and `MANPATH` to what git starts, and the real program called directly does not (seen with an alias that prints the environment). labkit's git calls start no compiler; a git hook or alias of the person that builds something would miss them.
+- A program named `git` that someone put earlier on the `PATH` on purpose (a wrapper) would be passed by. This machine has none.
+- Outside labkit the same is reached for every program on this machine, labkit's hooks included, by putting that directory first on the shell's `PATH` or installing another git. Not tried.
+
+With git's real program a repeated call costs about a third of what it cost in the trial of the answer store for the stop, so what that store would still save at a stop is smaller than the table further up says and was not measured in combination. For a real `git commit` that table stands as it is. The author set the answer store aside on 2026-12-07 until this is decided; a build of it would also owe tests in which an answer changes and the kept value is dropped in time.
 
 ## What a build would take
 
