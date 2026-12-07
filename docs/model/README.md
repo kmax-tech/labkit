@@ -38,7 +38,7 @@ Each action is a command an author runs. Its guard is what that command checks. 
 | finalize, inside station 3                    | `FinalizeClean`     | `finalize.finalize_area` · 1. answering run, 2. the registration as the first measurement recorded it, 4. the run's code and the declared scopes, 6. provenance (the recorded bytes, on every repeat cost)                                                                                                                                                                                                                                     |
 | `git commit`                                  | `Commit`            | no numbered gate: `report_check.hold_changed_paths` for the areas `scope_sha.areas_touched` reaches, with `scope_sha.adopted_inputs`; a declared result is held to `report_check.chain_gaps` · 1–5, 7 and 8. report; an undeclared protocol with a run only to its registered report carrying a progress account or a handover (`report_check.hold_registered_report`)                                                                         |
 
-Not modelled: `chain_gaps` · 0. evidence and 6. recomputation; the other stations of `finalize_area`; `preflight.preflight_area` beyond its decided audit; the promise block and the registration fields a record binds, for which the model has one registration version.
+Not modelled: `chain_gaps` · 6. recomputation, and 0. evidence beyond what a fault action reaches ([Faults past the commands](#faults-past-the-commands)); the other stations of `finalize_area`; `preflight.preflight_area` beyond its decided audit; the promise block and the registration fields a record binds, for which the model has one registration version.
 
 ## The rules and where the workflow promises them
 
@@ -78,6 +78,28 @@ With `commit`, the model states three comparisons with the whole-snapshot model,
 | `HeldStateIsCommitted`      | a state the hook lets through is the last commit, or one the whole-snapshot model commits      |
 
 Together they give: both forms reach the same working states with the same last commits, and each rule is stated on the same set of values of the working variables: the old form on each last commit, this one on each state the hook lets through. The charts check them on their four configs at every build. On the two-run configs at low they were checked once without `VIEW`, when the model was reduced; the two-run configs at high are too large for that, as the model with `commit` counted has at least as many states as the whole-snapshot model.
+
+## Faults past the commands
+
+Every action above is a command. The constant `Faults` adds steps an author takes past the commands, one name per fault; at most one fault happens on a path. Every config here sets `Faults = {}`, and then the model reaches the states it reached without the fault actions.
+
+| Name in `Faults`                               | Action                        | What happens                                                                                                                                                 |
+|------------------------------------------------|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `"head frozen by hand"`                        | `FaultHeadFrozen`             | the head is set to frozen, naming the newest preflight record or none; none is left out where the model could not tell it from a record of the current state |
+| `"head result by hand"`                        | `FaultHeadResult`             | the head names a run as the result                                                                                                                           |
+| `"report block by hand"`                       | `FaultReportBlock`            | the report's result block is written                                                                                                                         |
+| `"registration emptied"`                       | `FaultRegistrationEmptied`    | a field of the written registration is emptied                                                                                                               |
+| `"preflight record deleted"`                   | `FaultPreflightDeleted`       | the preflight record is removed                                                                                                                              |
+| `"audit record deleted"`                       | `FaultAuditDeleted`           | the record of an analysis audit is removed                                                                                                                   |
+| `"report deleted"`                             | `FaultReportDeleted`          | the report is removed                                                                                                                                        |
+| `"run record missing"`, `"run record damaged"` | `FaultRunRecord`              | the record of a closed run is removed or no longer parses                                                                                                    |
+| `"run record incompatible"`                    | `FaultRunRecordsIncompatible` | the pinned labkit version moves: the records are unchanged and no longer read                                                                                |
+
+With the faults the commit holds three more things, as labkit does: a changed or removed record of a closed run (completed or crashed) or of an audit (`formats/evidence.py`; for an audit or preflight record also before its first commit, `formats/attempts.py`, `unstaged_losses`), and a result block without an adopted run (`checks/report_blocks.py`, `block_gaps`). The model has no restoring: a deleted record that was held once stays held.
+
+Two properties, not among the fourteen rules, state what the commit must not let through under a fault: `HeldWithoutViolation` and `AreaCommitWithoutViolation` (no adopted number passes while a fault stands on its history that no command has rewritten). What counts as rewritten is kept in values no guard reads: `taint`, and the field `tainted` of each run record and of the first measurement's record. An adopted run whose record is not readable is a standing fault whatever these say: no command writes a record again. A fault whose result equals what the command would have written, such as a head frozen by hand over a decided record of this state, is not a standing fault. Two further properties state when the commit must and must not hold beside an unreadable record: `OutsideCommitPasses` and `UnreadableRecordHeld`. Under `"run record incompatible"` the rules are stated on commits that touch the area only (`Stated <- AreaStated` in the config): a commit outside the area passes there and takes nothing of the area.
+
+What was checked with the faults is in the [pilot's note](../notes/2026-12-07-model-fault-pilot.md). The configs that switch a fault on are not in this repo; a config does it with `Faults = {"NAME"}`.
 
 ## The full check and its limits
 

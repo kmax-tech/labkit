@@ -6,6 +6,8 @@
 (*                                                                         *)
 (* Each action is a command the author runs. Its guard is what the command *)
 (* checks, read from the gate's stations (docs/gate-stations.md) and code. *)
+(* The exception are the fault actions, switched by Faults and off in      *)
+(* every config here: steps the author takes past the commands.            *)
 (* The INVARIANTs are the workflow's promises (docs/workflow.md), stated   *)
 (* on every state a commit takes where the commit hook promises them.      *)
 (*                                                                         *)
@@ -83,10 +85,16 @@ Rest == <<reg, regVer, preflight, preAt, frozen, named, code, areaData, runs, re
 \* stated on each state the hook lets through, before Commit takes it (the end
 \* of this module), so no guard or promise needs `commit`. The charts show it,
 \* and the comparison at the end checks the flags against it.
-\*   regHeld      the registration as it stands is the one in the commit; reg
-\*                only goes open -> written, so it holds until regVer changes
-\*   changed      a variable of Rest changed since the commit
+\*   regHeld      the registration as it stands is the one in the commit; by a
+\*                command reg only goes open -> written, so it holds until
+\*                regVer changes. The fault "registration emptied" sets reg
+\*                back and leaves regHeld set: the commit holds the fault
+\*                through `changed`
+\*   changed      a variable of Rest changed since the commit, or a fault
+\*                changed a file of the area (FaultEnds, AREA)
 \*   dataChanged  the outside data input changed since the commit
+\*   fresh        the run records created since the commit; kept only where a
+\*                fault on run records can ask for it (Created)
 \* A value that returns to the committed one (Withdraw sets adopted back to 0,
 \* the report goes progress -> handover -> progress, a review flag flips back)
 \* leaves `changed` set: the state counts as differing though it equals the
@@ -204,8 +212,7 @@ AreaTouched ==
 \* the working state differs from the last commit (see Rest)
 Differs == cm.changed \/ cm.dataChanged
 
-\* every command but Commit ends with this: what it leaves of the last commit
-\* the names of the audit records and of the run records
+\* the names of the audit records and of the run records, as taint holds them
 AudName(i) == IF i = 1 THEN "aud1" ELSE "aud2"
 RecName(i) == IF i = 1 THEN "rec1" ELSE "rec2"
 
@@ -238,6 +245,7 @@ Rewritten ==
            THEN {"frozen"} ELSE {})
     \cup (IF adopted' /= 0 /\ ChainClean(adopted, FALSE)' THEN {"adopted"} ELSE {})
 
+\* every command but Commit ends with this: what it leaves of the last commit
 CommitKept ==
     cm' = [regHeld     |-> cm.regHeld /\ regVer' = regVer,
            changed     |-> cm.changed \/ Rest' /= Rest,
@@ -253,17 +261,20 @@ HoldWhen(touched) ==
     ELSE IF adopted /= 0 THEN ChainClean(adopted, TRUE)
     ELSE runs > 0 => report \in {"progress", "handover"}
 
-\* evidence.changes at the commit: a record a commit held, changed or gone, holds
 \* report_blocks.block_gaps at the commit: a result block in the report while the
 \* head adopts no run holds ("a block shows an adopted result only"). Without a
 \* fault no command leaves such a block, so the conjunct is then always true.
 BlockAdopted == report = "result" => adopted /= 0
 
+\* What the commit hook lets through. ~evid is evidence.changes at the commit:
+\* a record the hook holds, changed or gone, refuses the commit (only a fault
+\* sets evid); then the report-block check; then the area's chain where the
+\* commit reaches the area.
 Hold == ~evid /\ BlockAdopted /\ HoldWhen(AreaTouched)
 
 \* The states the promises are stated on: every state the hook lets through. A
 \* config with the fault "run record incompatible" states them on AreaStated
-\* instead (CONSTANT Stated <- AreaStated): by the decision of 2026-12-04 the
+\* instead (the config overrides the definition: Stated <- AreaStated): by the decision of 2026-12-04 the
 \* hook lets a commit outside the area pass beside records of another schema
 \* version, and such a commit records nothing of the area anew.
 Stated == Hold
@@ -675,6 +686,9 @@ Spec == Init /\ [][Next]_vars
 (* itself, where nothing differs and Hold holds. So each one states a fact *)
 (* about every committed state, one step before Commit records it. The     *)
 (* first ten are stated once a number is adopted, on the adopted run A.    *)
+(* The last, NoMeasurementWithoutRegistration, is stated on every state.   *)
+(* "Hold" here is Stated, which a config with the fault "run record        *)
+(* incompatible" overrides by AreaStated (see there).                      *)
 (***************************************************************************)
 
 A == adopted
@@ -790,7 +804,10 @@ NoMeasurementWithoutRegistration ==
 (***************************************************************************)
 (* The fault pilot's property: the hook lets no number through whose       *)
 (* history holds a fault no command has repaired. Violation is the model's *)
-(* own account (taint), which no guard reads.                              *)
+(* own account, which no guard reads: taint, the field `tainted` of the    *)
+(* adopted run's record and of the first measurement's. An adopted run     *)
+(* whose record is not readable is a violation whatever the account says:  *)
+(* no command writes a record again.                                       *)
 (***************************************************************************)
 
 Violation ==
@@ -806,7 +823,7 @@ HeldWithoutViolation == Stated => ~Violation
 \* on every state the hook lets through in which a file of the area changed:
 \* by the decision of 2026-12-04 a commit outside the area passes beside an
 \* adopted run of another schema version
-AreaCommitWithoutViolation == (Hold /\ cm.changed) => ~Violation
+AreaCommitWithoutViolation == AreaStated => ~Violation
 
 \* Against a false hold (decision of 2026-12-04): once the pinned labkit reads
 \* another run schema, a commit that changes no file of the area passes. The
