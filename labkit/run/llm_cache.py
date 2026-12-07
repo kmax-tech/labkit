@@ -18,6 +18,7 @@ The key (`key_inputs`) is built from:
   * the system prompt and the prompt, `raw`, `stop`, the temperature and
     the token cap as sent (none given: `llm.DEFAULT_MAX_TOKENS` for a
     served backend);
+  * the redraw number, when it is not 0 (`Cache.complete`, REDRAW);
   * `CACHE_VERSION`.
 Not in it: the alias, endpoints, API keys, the parser. `llm.complete`
 sends no seed, so none enters the key.
@@ -42,6 +43,14 @@ Not cacheable: an ollama model whose weights digest is unknown
 name no weights —, and an openai alias whose endpoints report different
 vllm-swap configurations. Such a call goes to the model in normal and
 repeat mode and says why on stderr; a replay refuses it.
+
+Redraws: a caller that cannot read an answer asks for another one to the
+same call with `redraw=1`, then 2, … Each is an answer of its own under
+its own key, stored and read as any other, so a continued run asks no
+stored redraw again. Redraw 0, the first answer, is not in the key: an
+entry stored without a redraw number is that answer. Not the transport
+retries of one call (`attempts`), and not the repeat of a whole run
+(`Run.draw`, mode `repeat`), which reads and stores nothing at any redraw.
 
 Stand-in answers: `store_stand_in` writes a fixed answer, not a model's,
 under the key a call with the same arguments gets — for a trial without a
@@ -165,10 +174,17 @@ def key_inputs(
     max_tokens: int | None,
     raw: bool,
     stop: list[str] | None,
+    redraw: int = 0,
 ) -> JsonObject:
     """What the key of this call is built from (module docstring): the
     answering model, the spec fields that change the answer, the prompts
-    and the sampling values as sent, and `CACHE_VERSION`."""
+    and the sampling values as sent, `CACHE_VERSION`, and REDRAW when it is
+    not 0. Raises ValueError for a REDRAW that is not an int of 0 or more."""
+    if type(redraw) is not int or redraw < 0:
+        raise ValueError(
+            f"llm_cache: redraw={redraw!r} — expected 0 for the first answer "
+            f"to a call, or the number of the redraw (1, 2, …)"
+        )
     used = llm.spec(alias)
     if isinstance(used, ClaudeCliSpec):
         answer_changing: JsonObject = {"input": used.input}
@@ -181,7 +197,7 @@ def key_inputs(
         answer_changing = {"num_ctx": used.num_ctx}
     if max_tokens is None and not isinstance(used, ClaudeCliSpec):
         max_tokens = llm.DEFAULT_MAX_TOKENS
-    return {
+    inputs: JsonObject = {
         "cache_version": CACHE_VERSION,
         "model": llm.identity(alias),
         "spec": answer_changing,
@@ -192,6 +208,9 @@ def key_inputs(
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if redraw != 0:  # absent, not 0: the first answer keeps the key it had
+        inputs["redraw"] = redraw
+    return inputs
 
 
 def cache_key(inputs: JsonObject) -> str:
@@ -297,11 +316,16 @@ class Cache:
         raw: bool = False,
         stop: list[str] | None = None,
         max_tokens: int | None = None,
+        redraw: int = 0,
     ) -> Answer:
         """One completion through the cache, as the mode says; arguments,
-        retries and errors as `llm.complete`'s. Raises CacheMiss in a replay
+        retries and errors as `llm.complete`'s. REDRAW asks for another
+        answer to the same call: 0 is the first answer, 1 the one a caller
+        asks for when it could not read the first, and so on; each has its
+        own key (module docstring, "Redraws"). Raises CacheMiss in a replay
         for an answer the cache lacks or cannot hold, CacheCorruptionError
-        for an entry that is not one. Appends the call's line to the run's
+        for an entry that is not one, ValueError for a REDRAW that is not
+        an int of 0 or more. Appends the call's line to the run's
         `llm-calls.jsonl`."""
         why_not = uncacheable(alias)
         if why_not is not None:
@@ -316,6 +340,7 @@ class Cache:
             max_tokens=max_tokens,
             raw=raw,
             stop=stop,
+            redraw=redraw,
         )
         key = cache_key(inputs)
         path = entry_path(self.root, key)
@@ -325,9 +350,11 @@ class Cache:
                 self._log(key, alias, stored)
                 return stored
             if self.mode == "replay":
+                which = "" if redraw == 0 else f" for redraw {redraw}"
                 raise CacheMiss(
-                    f"{alias}: no stored answer under key {key[:16]}… in {self.root} "
-                    f"— a replay asks no model; run normally to fill the cache"
+                    f"{alias}: no stored answer{which} under key {key[:16]}… in "
+                    f"{self.root} — a replay asks no model; run normally to fill "
+                    f"the cache"
                 )
         response = llm.complete_response(
             alias,
@@ -383,11 +410,13 @@ def store_stand_in(
     max_tokens: int | None = None,
     raw: bool = False,
     stop: list[str] | None = None,
+    redraw: int = 0,
 ) -> Path:
     """Store ANSWER as a stand-in for what ALIAS would answer to PROMPT, in
     the cache directory ROOT (`default_root` of the lab), so that a replay
     (`Cache(run, replay=True)`) answers that call from it — a trial of a
-    pipeline without a model. Returns the entry's path.
+    pipeline without a model. With REDRAW it stands for that redraw of the
+    call (`Cache.complete`). Returns the entry's path.
 
     The key comes from `key_inputs` and `cache_key`, the functions
     `Cache.complete` builds its key with, given the same arguments with
@@ -411,7 +440,8 @@ def store_stand_in(
     Raises:
         SystemExit: The lab has not declared the cache (`llm.cache_declared`),
             before anything is written; a replay would refuse to open.
-        ValueError: ALIAS cannot be cached (`uncacheable`), or another
+        ValueError: ALIAS cannot be cached (`uncacheable`), REDRAW is not
+            an int of 0 or more, or another
             entry stands under the key — a model's answer, or a stand-in
             with another answer; the cache keeps the first answer under a
             key, so that entry must be moved aside first.
@@ -429,6 +459,7 @@ def store_stand_in(
         max_tokens=max_tokens,
         raw=raw,
         stop=stop,
+        redraw=redraw,
     )
     key = cache_key(inputs)
     root = root.resolve()

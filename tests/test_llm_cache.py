@@ -8,7 +8,9 @@ response, the endpoint is not in the key, the first answer under a key
 stays, and a damaged entry stops the call. Stand-ins (`store_stand_in`):
 stored under the key the real call path builds, so a replay of exactly
 that call hits and any other misses; marked as stand-ins in the entry and
-the call log; the cache directory keeps itself out of git.
+the call log; the cache directory keeps itself out of git. Redraws
+(`redraw`): each further answer to the same call has its own entry, the
+first answer keeps the key it had, and a replay lacking one misses.
 
 The model is a stand-in ollama server (`ollama_fixture`): its request count
 says whether a call reached a model.
@@ -381,6 +383,86 @@ class Entries(CacheCase):
         self.assertEqual((self.root / ".gitignore").read_text(), "*\n")
 
 
+class Redraws(CacheCase):
+    """`redraw`: a caller that could not read an answer asks for another
+    one to the same call; each is stored under its own key."""
+
+    PROMPT = "Is this a fallacy?"
+
+    def ask(
+        self, redraws: tuple[int, ...], *, replay: bool = False
+    ) -> tuple[runlog.Run, list[llm_cache.Answer]]:
+        """One run asking PROMPT once per number in REDRAWS."""
+        answers: list[llm_cache.Answer] = []
+        with runlog.run("e", {"model": "o"}, self.area) as run:
+            cache = llm_cache.Cache(run, root=self.root, replay=replay)
+            for redraw in redraws:
+                answers.append(
+                    cache.complete("o", self.PROMPT, temperature=0, redraw=redraw)
+                )
+        return run, answers
+
+    def test_a_redraw_asks_the_model_again_and_has_its_own_entry(self) -> None:
+        run, answers = self.ask((0, 1, 2))
+        self.assertEqual(self.server.chats, 3)
+        self.assertEqual([a.origin for a in answers], [None, None, None])
+        keys = [line["key"] for line in self.calls(run)]
+        self.assertEqual(len(set(keys)), 3)
+        for key in keys:
+            self.assertTrue(llm_cache.entry_path(self.root, key).exists())
+
+    def test_a_continued_run_asks_no_stored_redraw_again(self) -> None:
+        first, _ = self.ask((0, 1))
+        second, answers = self.ask((0, 1, 2))
+        self.assertEqual(self.server.chats, 3)  # only redraw 2 was new
+        self.assertEqual(
+            [a.origin.run if a.origin else None for a in answers],
+            [first.run_id, first.run_id, None],
+        )
+        self.assertEqual(
+            [line["hit"] for line in self.calls(second)], [True, True, False]
+        )
+
+    def test_the_first_answer_keeps_the_key_it_had(self) -> None:
+        # an entry stored before `redraw` existed is the answer of redraw 0
+        named = {
+            "system": None,
+            "temperature": 0,
+            "max_tokens": None,
+            "raw": False,
+            "stop": None,
+        }
+        without = llm_cache.key_inputs("o", self.PROMPT, **named)
+        self.assertEqual(
+            llm_cache.key_inputs("o", self.PROMPT, **named, redraw=0), without
+        )
+        self.assertNotIn("redraw", without)
+        again = llm_cache.key_inputs("o", self.PROMPT, **named, redraw=1)
+        self.assertEqual(again, {**without, "redraw": 1})
+
+    def test_a_replay_lacking_the_redraw_misses_and_asks_no_model(self) -> None:
+        self.ask((0,))
+        with self.assertRaisesRegex(llm_cache.CacheMiss, "redraw 1"):
+            self.ask((0, 1), replay=True)
+        self.assertEqual(self.server.chats, 1)
+
+    def test_a_redraw_that_is_no_count_is_refused(self) -> None:
+        for bad in (-1, 1.0, True, "1"):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, "redraw"):
+                    self.ask((bad,))  # type: ignore[arg-type]  # the refused input
+        self.assertEqual(self.server.chats, 0)
+
+    def test_a_stand_in_can_stand_for_a_redraw(self) -> None:
+        llm_cache.store_stand_in(self.root, "o", self.PROMPT, "no json", temperature=0)
+        llm_cache.store_stand_in(
+            self.root, "o", self.PROMPT, '["A1"]', temperature=0, redraw=1
+        )
+        _, answers = self.ask((0, 1), replay=True)
+        self.assertEqual([a.response.text for a in answers], ["no json", '["A1"]'])
+        self.assertEqual(self.server.chats, 0)
+
+
 class StandIns(CacheCase):
     """`store_stand_in`: a fixed answer under the key the real call path
     builds (`key_inputs`, `cache_key`), marked as a stand-in."""
@@ -447,7 +529,7 @@ class StandIns(CacheCase):
         # a default that drifted would store under a key no default call gets
         stored = inspect.signature(llm_cache.store_stand_in).parameters
         called = inspect.signature(llm_cache.Cache.complete).parameters
-        for name in ("system", "temperature", "max_tokens", "raw", "stop"):
+        for name in ("system", "temperature", "max_tokens", "raw", "stop", "redraw"):
             with self.subTest(name):
                 self.assertEqual(stored[name].default, called[name].default)
 
