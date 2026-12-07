@@ -29,7 +29,7 @@ from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, TypeVar
 
-from labkit.formats import console
+from labkit.formats import console, machine_config
 
 GIT_TIMEOUT_S = 20
 
@@ -838,23 +838,25 @@ def blob_bytes(repo: Path, sha: str) -> bytes:
     """The bytes of blob SHA in REPO's object store (`git cat-file blob`),
     as git stores them — no end-of-line or filter conversion. Read once
     per command when SHA is a full hash (`_once_by_hash`). Raises GitError
-    when git cannot run, RuntimeError when it cannot read the blob."""
-    args = ["git", "cat-file", "blob", sha]
+    when git cannot run, RuntimeError when it cannot read the blob,
+    `machine_config.MachineConfigError` when the machine's settings name no
+    git program that can be started."""
+    args = ["cat-file", "blob", sha]
 
     def read() -> bytes:
         try:
             blob = subprocess.run(
-                args,
+                [machine_config.git_program(), *args],
                 cwd=repo,
                 capture_output=True,
                 timeout=GIT_TIMEOUT_S,
                 env=_git_env(None),
             )
         except (OSError, subprocess.SubprocessError) as exc:
-            raise GitError(f"{' '.join(args)} in {repo}: {exc}") from exc
+            raise GitError(f"git {' '.join(args)} in {repo}: {exc}") from exc
         if blob.returncode != 0:
             raise RuntimeError(
-                f"{' '.join(args)} failed in {repo}: "
+                f"git {' '.join(args)} failed in {repo}: "
                 f"{blob.stderr.decode('utf-8', 'replace').strip()}"
             )
         return blob.stdout
@@ -1175,11 +1177,16 @@ def git_run(
 ) -> subprocess.CompletedProcess[str]:
     """Run git with STDIN given, in the process's environment with ENV
     added and then `NO_REPLACE_ENV`, which ENV cannot undo; the caller
-    reads the exit code. Raises GitError only when git itself cannot run
-    (missing binary, timeout)."""
+    reads the exit code. The program started is the one the machine's
+    settings name, else `git` on PATH (`machine_config.git_program`).
+    Raises GitError only when git itself cannot run (missing binary,
+    timeout); `machine_config.MachineConfigError` when the machine's
+    settings do not read or name no executable file — no GitError, so a
+    caller that takes a failed git for an answer does not take this for
+    one."""
     try:
         return subprocess.run(
-            ["git", *args],
+            [machine_config.git_program(), *args],
             cwd=cwd,
             capture_output=True,
             text=True,

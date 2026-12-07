@@ -22,6 +22,7 @@ from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path
 from typing import TypeVar, cast
 
+from labkit.formats import machine_config
 from labkit.formats.files import Unread
 
 T = TypeVar("T")
@@ -150,9 +151,15 @@ def exit_with(main: Callable[[list[str]], int]) -> None:
     through `refuse` and exits 2, and so is a failed read no check caught
     (`files.Unread`, under the program's name, `sys.argv[0]`) — never exit 0, the command
     did not check; a pipe closed by the reader is exit 0. MAIN runs as one
-    command (`one_command`)."""
+    command (`one_command`), after the machine's settings were read
+    (`machine_config.require_usable`): where they do not read or name no git
+    program that can be started, MAIN is not called and the exit is 2."""
     try:
         with one_command():
+            # before anything is checked: settings that do not read end the
+            # command here (an Unread, refused below) — every command, also
+            # one that calls no git or only prints its help
+            machine_config.require_usable()
             code = main(sys.argv[1:])
     except Refused as exc:
         refuse(exc.tool, exc.why)

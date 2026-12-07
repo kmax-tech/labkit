@@ -80,6 +80,10 @@ A second answer to any of these questions is drift: move the caller to the home,
 
 `repo.git` (output, loud on failure), `repo.git_run` (exit code is the answer); both read an object under its own hash, a replacement (`git replace`) is not followed (`repo.NO_REPLACE_ENV`)
 
+## Which program is git?
+
+`machine_config.git_program`: the executable the machine's settings file names (`~/.labkit/config.toml`, `git_program`), else `git` as PATH finds it. `repo.git_run` and `repo.blob_bytes` start it; no other module of the package reads the file, and `console.exit_with` checks once before a command's main (`machine_config.require_usable`), so settings that do not read end the command with exit 2.
+
 ## Keep a git answer for the rest of a command
 
 `console.once_per_command` (the answers kept while `console.exit_with` runs a command's main; with no command running nothing is kept), `repo._once_by_hash` (only a question about an object named by its full hash: `blob_text`, `blob_bytes`, a known commit in `commit_of`, the tree a run saw in `_in_index_then`; never `HEAD`, the index or the working tree)

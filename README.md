@@ -275,6 +275,20 @@ Use the stamped scripts as integration examples. `recheck.holds` connects an ana
 
 An area whose model calls run through a stagekit pipeline writes its own scripts; [stagekit areas](docs/stagekit-areas.md) gives the labkit calls in order, what each guarantees, and how to store stand-in answers for a trial without a model (`llm_cache.store_stand_in`).
 
+## Settings of one machine
+
+`~/.labkit/config.toml` holds what one machine sets for every lab repo on it. You write it by hand; labkit only reads it, and works without it. It knows one setting:
+
+```toml
+git_program = "/Applications/Xcode.app/Contents/Developer/usr/bin/git"
+```
+
+`git_program` is the git executable labkit starts for its own git calls, as an absolute path without arguments. Without the line labkit starts `git` as `PATH` finds it. Only labkit's own git calls change: the programs labkit starts beside git (an area's tests, its analysis script) keep their environment, and a git wrapper you put first on `PATH` stays in force unless you name another program here.
+
+On macOS `git` on `PATH` is `/usr/bin/git`, a launcher that looks the real program up at every call. `xcrun -f git` prints the real program's path; with it in `git_program`, the stop hook in an area with an adopted result took 3.9 to 6.9 s less on the author's machine ([note](docs/notes/2026-12-07-hook-git-reuse.md)). A real `git commit` gains nothing, since git gives its hooks the real program already. The path changes when the developer tools move.
+
+If the file does not read as TOML, holds a key labkit does not know, or names no executable file, every labkit command ends with exit 2 and a sentence that names the file — also one that only prints its help, and the hooks: a stop or a command of an agent is then held until the file is repaired or removed. The file holds nothing that can change a reported number: it is in no repository and in no run's record. `LABKIT_CONFIG` names another file instead, which must exist; labkit's own tests set it.
+
 ## Develop labkit
 
 In a checkout of this repo:

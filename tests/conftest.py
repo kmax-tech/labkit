@@ -86,6 +86,13 @@ def _direct_git() -> None:
 
 _direct_git()
 os.environ["LABKIT_LEASE_DIR"] = tempfile.mkdtemp(prefix="labkit-test-leases-")
+# The suite, and every command it starts, reads an empty settings file of its
+# own (`machine_config`): which git runs must not depend on what the
+# developer's ~/.labkit/config.toml names.
+_fd, os.environ["LABKIT_CONFIG"] = tempfile.mkstemp(
+    prefix="labkit-test-config-", suffix=".toml"
+)
+os.close(_fd)
 for _name in [n for n in os.environ if n.startswith("GIT_")]:
     del os.environ[_name]
 # A harness limit the developer exported for their own agent would turn every
