@@ -1,51 +1,63 @@
-# What the hooks cost: the stop and the commit take 20 to 34 s in an area with an adopted result, most of it in repeated git calls
+# What the hooks cost: a stop takes 11 to 19 s and a commit 14 to 28 s in an area with an adopted result, and a quarter to a half of that asks git for an answer the hook already had
 
-2026-12-07. A measurement, no change to labkit. At an adoption, the chain of checks costs 14 s more than the closing check alone, once per result (measured the same day; `TODO.md`, the fault pilot's follow-up). The author asked what the same chain costs where it runs often. Measured on a local clone of a lab repo with fifteen areas (argmining27 at `c902101`, labkit `v0.117.0`, its pin), one area of 41 MB with an adopted result. The chain does not run at every stop and commit: it runs for each area with an adopted result in which a changed path lies. There a stop takes 20 to 25 s and a commit 28 to 34 s. About three quarters of that time is git processes, and two thirds of those calls repeat an earlier call exactly.
+2026-12-07. A measurement, no change to labkit. The author asked what the chain of checks costs where it runs often, after its cost at an adoption was measured the same day (`TODO.md`, the fault pilot's follow-up). Measured on a local clone of a lab repo with fifteen areas (argmining27 at `c902101`), one area of 41 MB with an adopted result. In the cases measured, the chain runs at a stop or commit only when a changed path lies in an area with an adopted result. There a stop takes 11 to 19 s and a commit 14 to 28 s. Counted under main by a rule fixed beforehand, 27 to 55 % of that time goes to git calls that repeat an earlier call and get the same answer.
+
+> **Corrected the same day.** The first version of this note gave higher times (a stop 20 to 25 s, a commit 28 to 34 s) and a higher estimate. Its scripts called the hooks' `main` directly, past `console.exit_with`, and so ran without the answers labkit already keeps for the length of one command (`console.one_command`). An independent reader found this. Every number below is from runs inside `one_command`, as the installed entry runs them. The same error was in the adoption's times; the corrected ones are in the `TODO.md` entry.
 
 ## When the chain runs
 
-The stop and the commit pass every changed path to `report_check.hold_changed_paths`: at the stop the paths changed in the tree or committed in the session, at the commit the staged paths. The chain (`chain_gaps`) then runs once per protocol with an adopted result whose area holds one of these paths. A stop on an unchanged tree, a change outside every area and a change in an area without an adopted result run no chain. The hooks before a Bash command and after a change run none either.
+The stop and the commit pass every changed path to `report_check.hold_changed_paths`: at the stop the paths changed in the tree or committed in the session, at the commit the staged paths. In the cases measured, the chain (`chain_gaps`) ran once, for the one protocol with an adopted result whose area held a changed path, and not at all for an unchanged tree, a `README.md` at the repo's root or a note file in an area without an adopted result. A path outside an area can still reach one (a helper under `lib/` that an area imports, a report); such a case was not measured. The hooks before a Bash command and after a change ran no chain.
 
 ## Times
 
-Median of three calls each, minimum and maximum in brackets; one line appended to the named file.
+labkit `v0.117.0`, the repo's pin. Median of three calls each, minimum and maximum in brackets; one line appended to the named file.
 
 | What changed                                             | before a command | after a change |                  stop |                commit | of it the chain (stop, commit) |
 |----------------------------------------------------------|-----------------:|---------------:|----------------------:|----------------------:|-------------------------------:|
-| nothing                                                  |           0.12 s |              – |    0.4 s (0.4 to 0.8) |                     – |                              – |
-| a file outside every area                                |           0.13 s |         0.76 s |    4.2 s (4.1 to 4.2) |    4.4 s (3.7 to 5.9) |                              – |
-| a note file in an area without an adopted result (18 MB) |           0.13 s |         0.63 s |    4.6 s (4.5 to 4.7) |    6.4 s (6.2 to 6.8) |                              – |
-| a note file in the area with the adopted result (41 MB)  |           0.14 s |         0.67 s | 24.8 s (24.4 to 26.3) | 34.1 s (33.4 to 37.9) |                 14.9 s, 16.7 s |
-| the analysis script in the area with the adopted result  |           0.17 s |         0.69 s | 20.3 s (20.2 to 21.4) | 27.6 s (26.6 to 30.2) |                 15.5 s, 16.5 s |
+| nothing                                                  |           0.13 s |              – |    0.4 s (0.4 to 0.4) |                     – |                              – |
+| a file outside every area                                |           0.14 s |         0.68 s |    3.8 s (3.5 to 4.1) |    4.3 s (4.1 to 4.7) |                              – |
+| a note file in an area without an adopted result (18 MB) |           0.14 s |         1.00 s |    4.9 s (4.7 to 5.5) |    7.5 s (6.1 to 8.2) |                              – |
+| a note file in the area with the adopted result (41 MB)  |           0.17 s |         0.62 s | 18.9 s (17.9 to 19.9) | 28.0 s (27.6 to 28.4) |                   9.5 s, 9.9 s |
+| the analysis script in the area with the adopted result  |           0.22 s |         0.62 s | 13.9 s (13.1 to 14.6) | 20.3 s (19.3 to 25.0) |                   9.3 s, 9.6 s |
 
-In the last two rows every stop and commit ended held, with one blocker: the change left the area without an analysis audit that saw it as it is. A stop or commit that passes was not measured.
+In the last two rows every stop and commit ended held, with one blocker: no analysis audit saw the area as it is. The added line is not the cause. The area is held at `c902101` without any change, in the clone and in the repo itself (`report-check`, exit 1): the area's stamp includes the labkit pin, which that repo raised from 0.116.0 to 0.117.0 on 2026-11-27, after the audit. A line in the area's `README.md` leaves the stamp as it is (`dee016c40b31` before and after). A stop and a commit that pass are in the next table.
 
-The stop's own limit is 90 s (`agent_hooks.STOP_BUDGET_S`, 30 s under the 120 s the harness gives the hook). At 20 to 25 s per area, a turn that changes four areas of this size with an adopted result would reach it. This is an estimate from one area. The scenario with five such areas did not run: under `v0.117.0` the hook after a change ended in a traceback at an area whose run records are of an older schema version. Whether main does the same was not checked.
+A scenario with five areas with an adopted result did not run: under `v0.117.0` the hook after a change ended in a traceback at an area whose run records are of an older schema version (`RunConfigError`, exit 1). Replayed on the same state, main (`0.119.0`) ends that hook with exit 0 and no traceback, and names what it could not tell. What several such areas cost in one turn, against the stop's own limit of 90 s (`agent_hooks.STOP_BUDGET_S`), is therefore not measured and cannot be read off one area.
 
-## Where the time goes
+## What remembering more of git's answers could save
 
-One stop and one commit each, the note file changed in the area with the adopted result, every `subprocess.run` timed.
+labkit keeps some git answers for the length of one command (`console.once_per_command` in `repo.py`: a blob's text and bytes, a scratch index, a commit's hash). The count asks what is repeated beyond that.
 
-| Hook, labkit           |   wall | git calls | seconds in git | other programs | git calls that repeat an earlier one |  their seconds |
-|------------------------|-------:|----------:|---------------:|---------------:|-------------------------------------:|---------------:|
-| stop, `v0.117.0`       | 25.6 s |       901 |         18.4 s | 2 calls, 4.5 s |                          not counted |              – |
-| commit, `v0.117.0`     | 35.5 s |      1607 |         28.4 s | 2 calls, 4.3 s |                          not counted |              – |
-| stop, main `0.119.0`   | 30.6 s |       957 |         22.8 s | 2 calls, 4.3 s |                           654 of 957 | 12.1 of 20.2 s |
-| commit, main `0.119.0` | 37.5 s |      1664 |         29.8 s | 2 calls, 4.6 s |                         1174 of 1664 | 20.6 of 32.0 s |
+The rule, fixed in the plan before the count: a repeated git call is saveable when it only reads, its answer (output and exit status) equals that of the most recent equal call, and no git call that writes the same index lies between the two. `read-tree`, `update-index`, `add`, `rm`, `reset` and `apply --cached` write their index; `apply` without it, `checkout` and `stash` count as writing everything.
 
-The counts of repeats come from a second run of each hook under main, with its own git seconds. A call repeats an earlier one when arguments, working directory, stdin and the git variables given are equal. All repeats are calls that only read (`rev-parse`, `log`, `show`, `ls-files` lead). The two other programs are the recomputation by the area's analysis script and its like: work of the check itself.
+Two cases under main (`0.119.0`), three calls each, median with minimum and maximum. Held: the clone at `c902101` with one line added to the area's README. Passing: the state right after the adoption, the protocol changed and not committed.
 
-So the check's own work is the smaller part. A git process costs about 20 ms here, and one hook starts 900 to 1700 of them. A profile of the stop under `v0.117.0` shows the same from the other side: the area's state (`area_state.state_of`) is built 48 times in one stop, the held state (`report_hold.held_state`) 55 times, and `repo.commit_of` asks git 195 times.
+| Case           |                  wall | git calls | of them repeats | saveable | not saveable |      seconds saveable | wall less these | seconds in other programs |
+|----------------|----------------------:|----------:|----------------:|---------:|-------------:|----------------------:|----------------:|--------------------------:|
+| held stop      | 18.4 s (18.2 to 18.5) |       565 |             424 |      424 |            0 |    8.5 s (8.3 to 8.6) |           9.9 s |                     4.2 s |
+| held commit    | 27.9 s (27.7 to 29.5) |      1283 |             955 |      955 |            0 | 15.4 s (15.2 to 16.5) |          12.5 s |                     4.4 s |
+| passing stop   | 10.8 s (10.3 to 12.8) |       236 |             151 |      151 |            0 |    2.9 s (2.6 to 3.7) |           8.0 s |                     4.2 s |
+| passing commit | 14.0 s (13.3 to 14.8) |       456 |             302 |      302 |            0 |    5.1 s (4.8 to 5.5) |           8.9 s |                     4.3 s |
 
-The repeated calls bound what a memory of git's answers within one hook call could save under main: about 12 s of a stop that takes about 31 s, and about 21 s of a commit that takes about 37 s. The bound is not a prediction. Between two equal reads a write can lie (the hooks build a scratch index with `read-tree`, `apply` and `write-tree`), and then the second read is owed; this count does not look at that. `repo.py` already keeps some answers per command (`console.once_per_command`); which calls escape it was not traced.
+No repeat gave another answer than its earlier call, and none had a write to its index between. The rule itself was checked on four sequences whose classification is known (a plain repeat, a repeat after `git add` of a new file, a repeat after `git add` of an unchanged file, a read under a scratch index across a write to the repo's index); it classified all four as expected.
+
+So keeping every git answer for the length of one hook call would take about 3 s off a passing stop and 5 s off a passing commit, and about 9 s and 15 s off held ones. The other programs are the area's own recomputation by its analysis script, work of the check itself; at a passing stop it is now the largest single part.
+
+This is an estimate with these conditions:
+
+- One area in one repo, four cases. A path through the hooks that they do not take can repeat a read across a write.
+- A lookup is taken to cost nothing.
+- The rule watches writes to an index. It does not watch a write to a tracked file or to a ref; the hooks were taken to make none, which was not checked call by call.
+- That a repeat gets the same answer was observed in these runs, not derived.
+- The commit hook was called from a shell, not by `git commit`. A real commit sets `GIT_INDEX_FILE` and other variables, which labkit passes on to every git call; counts and times of a real commit were not taken.
+- Why the held cases take longer than the passing ones was not separated: the two differ in the commit they stand on as well as in the outcome.
 
 ## Limits
 
 - One repo, one area with an adopted result, three calls per case, on a scratch clone under `/private/tmp`, not in alternation with anything.
 - Low repeat cost only. An area at high adds the freeze and the preflight record to the chain.
-- The tallies and the profile are single runs; the profile's times include the profiler.
-- Only held stops and commits in the area with the result.
+- The times of the first table are from `v0.117.0`, those of the second from main.
 
 ## Where the data is
 
-Scripts, the table of all hook calls, every call's output and the tallies are kept outside this repo, with the lab's internal evidence (`2026-12-07-hook-runtime/`).
+Scripts, the tables of all hook calls, every call's output and the superseded runs from before the correction (`before-cache-fix/`) are kept outside this repo, with the lab's internal evidence (`2026-12-07-hook-runtime/`).
