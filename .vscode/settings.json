@@ -1,4 +1,23 @@
 {
+  // code-tint green: title bar and status bar tinted, so this project's VS Code
+  // window is told apart from the others. Written by ~/bin/code-tint; call it
+  // again to change the colour.
+  "workbench.colorCustomizations": {
+    "[Catppuccin Latte]": {
+      "titleBar.activeBackground": "#bad9b8",
+      "titleBar.activeForeground": "#4c4f69",
+      "titleBar.inactiveBackground": "#d5e5d7",
+      "statusBar.background": "#bad9b8",
+      "statusBar.foreground": "#4c4f69"
+    },
+    "[Catppuccin Mocha]": {
+      "titleBar.activeBackground": "#475950",
+      "titleBar.activeForeground": "#cdd6f4",
+      "titleBar.inactiveBackground": "#323c3f",
+      "statusBar.background": "#475950",
+      "statusBar.foreground": "#cdd6f4"
+    }
+  }, // code-tint end
   // the repo's own environment (AGENTS.md "Setup and tests")
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
   // Testing view (beaker icon): run / debug single tests; debug uses the
