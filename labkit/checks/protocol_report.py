@@ -1,5 +1,7 @@
-"""protocol_report — the report on one protocol file, and `protocol-check`.
+"""protocol-check — the report on protocol files: fields, runs, contract.
 
+This module, `protocol_report`, holds the report on one protocol file and
+the console command; the command's help opens with the line above.
 `check_protocol` reads a protocol file and collects what the checks say
 about it: the fields (`protocol_check.check_fields`), the runs it lists
 and the ones it leaves unreported, section and prose budgets, the id
@@ -964,7 +966,7 @@ def _contract(named: list[str]) -> int:
 def main(argv: list[str]) -> int:
     """Command line of `protocol-check`: check protocols against the template and their own head."""
     if console.asks_help(argv):
-        print("protocol-check — the report on protocol files: fields, runs, contract")
+        print((__doc__ or "").strip().splitlines()[0])
         print(
             "usage: protocol-check [--template PATH] [--staged] <PROTOCOL-*.md | dir> ..."
         )

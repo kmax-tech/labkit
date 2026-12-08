@@ -1,9 +1,10 @@
-"""usability_command — the `usability` console command.
+"""usability — stage, restamp, log, score and archive a usability probe.
 
-`usability stage` plants a probe repo from labkit's own scaffold,
-`restamp` moves it to the installed version, `log` appends a step to
-the probe's log, `score` and the `*-score` subcommands score a finished
-probe, `archive` keeps its record. The work is done in `usability`
+This module, `usability_command`, is the console command; its help opens
+with the line above. `usability stage` plants a probe repo from labkit's
+own scaffold, `restamp` moves it to the installed version, `log` appends a
+step to the probe's log, `score` and the `*-score` subcommands score a
+finished probe, `archive` keeps its record. The work is done in `usability`
 (staging) and `usability_score` (scoring); this module parses the
 arguments and dispatches.
 """
@@ -42,8 +43,7 @@ def main(argv: list[str]) -> int:  # noqa: C901 complexity baseline 2026-10-08
     if argv[:1] == ["log"]:
         argv = words
     ap = argparse.ArgumentParser(
-        prog="usability",
-        description="usability — stage, restamp, log, score and archive a usability probe",
+        prog="usability", description=(__doc__ or "").strip().splitlines()[0]
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("stage", help="stamp a probe lab repo with one kept-number task")
