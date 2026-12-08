@@ -56,7 +56,7 @@ class MachineConfigError(Exception):
     ValueError`) and turns it into a finding about the file it read; the
     machine's settings are none of those files, so this error passes every
     such catch and ends the console command (`console.exit_with`: the sentence
-    and exit 2, `codex-hook` included; `claude_hooks.main`: exit 1). A script
+    and exit 2; `claude_hooks.main` and `codex_hooks.main`: exit 1). A script
     that calls the library with no such entry around it gets the exception."""
 
 

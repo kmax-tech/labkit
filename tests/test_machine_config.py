@@ -7,8 +7,8 @@ that names no executable file, a key labkit does not know and a file that
 does not read end with a sentence naming the file; `repo.git_run` and
 `repo.blob_bytes` start the named program and leave the environment of
 every process as it is; settings that do not read end a command at its
-first git call (exit 2, `claude-hook` exit 1) and leave a command that
-calls no git alone.
+first git call (exit 2, `claude-hook` and `codex-hook` exit 1) and leave a
+command that calls no git alone.
 """
 
 from __future__ import annotations
@@ -369,6 +369,51 @@ class ACommandUnderBrokenSettings(unittest.TestCase):
         self.assertIn("claude-hook pre-commit: could not check", hook.stderr)
         self.assertIn("git_program", hook.stderr)
         self.assertNotIn("Traceback", hook.stderr)
+
+    def test_codex_hooks_report_broken_settings_without_blocking_the_agent(
+        self,
+    ) -> None:
+        for action, event_name in (
+            ("pre-run", "PreToolUse"),
+            ("post-change", "PostToolUse"),
+            ("stop", "Stop"),
+        ):
+            with self.subTest(action=action):
+                event = {
+                    "hook_event_name": event_name,
+                    "cwd": str(self.root),
+                    "session_id": "config-test",
+                    "stop_hook_active": False,
+                    "tool_name": "Bash",
+                    "tool_input": {"command": "ls"},
+                }
+                self.config.write_text(self.BROKEN, encoding="utf-8")
+                hook = self.module_run(
+                    "labkit.gates.codex_hooks", action, stdin=json.dumps(event)
+                )
+                self.assertEqual(hook.returncode, 1, hook.stderr)
+                self.assertIn(f"codex-hook {action}: could not check", hook.stderr)
+                self.assertIn(str(self.config), hook.stderr)
+                self.assertIn("git_program", hook.stderr)
+                self.assertNotIn("Traceback", hook.stderr)
+                self.assertEqual(hook.stdout, "")
+
+    def test_codex_pre_run_recovers_after_the_settings_are_repaired(self) -> None:
+        event = json.dumps(
+            {
+                "hook_event_name": "PreToolUse",
+                "cwd": str(self.root),
+                "session_id": "config-recovery-test",
+                "tool_name": "Bash",
+                "tool_input": {"command": "ls"},
+            }
+        )
+        broken = self.module_run("labkit.gates.codex_hooks", "pre-run", stdin=event)
+        self.assertEqual(broken.returncode, 1, broken.stderr)
+        self.config.write_text("", encoding="utf-8")
+        repaired = self.module_run("labkit.gates.codex_hooks", "pre-run", stdin=event)
+        self.assertEqual(repaired.returncode, 0, repaired.stderr)
+        self.assertEqual(repaired.stderr, "")
 
     def test_an_empty_settings_file_lets_the_git_call_through(self):
         self.config.write_text("", encoding="utf-8")

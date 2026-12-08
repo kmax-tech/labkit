@@ -15,13 +15,15 @@ Start Codex in the repository, trust the project and use `/hooks` to review and 
 
 The [official Codex hook contract](https://learn.chatgpt.com/docs/hooks) defines the configuration, canonical tool names and stdin/stdout protocol. The installer generates the configuration; it is not copied here.
 
-| Codex event | Matcher | Command | Effect |
-|---|---|---|---|
-| `PreToolUse` | `^Bash$` | `codex-hook pre-run` | Keeps the session's stop base before a shell command. Recognized measurement scripts get the same registration/preflight checks as Claude Code; a frozen area's blocker denies the call with exit 2 and stderr feedback. |
-| `PostToolUse` | `^(Bash\|apply_patch)$` | `codex-hook post-change` | Checks changed protocols, notes, reports and evidence using git status. Returns `hookSpecificOutput.additionalContext`, exit 0. |
-| `Stop` | none | `codex-hook stop` | Checks the changed and committed state before the turn ends. A blocker returns exit 2 and stderr feedback, asking Codex to continue once. |
+| Codex event   | Matcher                 | Command                  | Effect                                                                                                                                                                                                                   |
+|---------------|-------------------------|--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `PreToolUse`  | `^Bash$`                | `codex-hook pre-run`     | Keeps the session's stop base before a shell command. Recognized measurement scripts get the same registration/preflight checks as Claude Code; a frozen area's blocker denies the call with exit 2 and stderr feedback. |
+| `PostToolUse` | `^(Bash\|apply_patch)$` | `codex-hook post-change` | Checks changed protocols, notes, reports and evidence using git status. Returns `hookSpecificOutput.additionalContext`, exit 0.                                                                                          |
+| `Stop`        | none                    | `codex-hook stop`        | Checks the changed and committed state before the turn ends. A blocker returns exit 2 and stderr feedback, asking Codex to continue once.                                                                                |
 
 Codex maps shell and `exec_command` calls to `Bash`; both shell and patch events carry `tool_input.command`. The adapter validates event names, session ids, working directories and the input fields it uses. Codex's `cwd` selects the repository even when `CLAUDE_PROJECT_DIR` was inherited. Its session id and transcript path remain unchanged in labkit's session log (`claude-hook sessions` reads the shared log for either harness).
+
+If the machine's settings file (`~/.labkit/config.toml`, or `LABKIT_CONFIG`) is invalid, the first git call ends the hook with exit 1 and a `could not check` message naming the file. The agent's command or stop proceeds without the hook's checks; repair the file before relying on them. Help does not call git and remains available. This exception is limited to `machine_config.MachineConfigError`: blockers and invalid events still return 2, and other uncaught failed reads retain the console's exit 2. The git commit gate is separate and still holds a commit when the settings are invalid.
 
 `gates/agent_hooks.py` holds the stop and the commit, `gates/hook_pre_run.py` and `gates/hook_post_change.py` the other two hooks, `gates/hook_session.py` the stop bases and the session log, `hook_post_change` the content cache. `gates/claude_hooks.py` and `gates/codex_hooks.py` are the command adapters. There is one implementation of the preflight, evidence and report obligations, with the same repeat-cost rules and the same stop time budget.
 

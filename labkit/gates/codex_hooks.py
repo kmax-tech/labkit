@@ -3,6 +3,8 @@
 Codex sends canonical Bash and apply_patch events as JSON on stdin.
 Pre-run and stop use exit 2 with stderr feedback; post-change returns
 additionalContext. Stop keeps the shared once-per-turn continuation limit.
+Invalid machine settings report an unexecuted check with exit 1, so a
+broken git setting does not block every stop or agent command.
 Contract: https://learn.chatgpt.com/docs/hooks.
 """
 
@@ -15,6 +17,7 @@ from pathlib import Path
 from labkit.gates import hook_post_change
 from labkit.gates import hook_pre_run
 from labkit.formats import console
+from labkit.formats.machine_config import MachineConfigError
 from labkit.gates import agent_hooks
 
 EVENTS = {"pre-run": "PreToolUse", "post-change": "PostToolUse", "stop": "Stop"}
@@ -66,7 +69,9 @@ def main(argv: list[str]) -> int:
 
     Help and unknown actions do not read stdin. The checks may record stop
     bases and session logs (`hook_session`) and content caches
-    (`hook_post_change`).
+    (`hook_post_change`). Invalid machine settings return 1 with a
+    "could not check" message; the agent proceeds without this hook's
+    checks. Other failed reads keep the console's exit 2.
     """
     if not argv or console.asks_help(argv):
         return console.usage(
@@ -83,15 +88,21 @@ def main(argv: list[str]) -> int:
     except ValueError as exc:
         console.refuse("codex-hook", str(exc))
         return 2
-    if action == "pre-run":
-        try:
-            return hook_pre_run.pre_run(event, require_resolved_scripts=True)
-        except hook_pre_run.UnresolvedScriptError as exc:
-            console.refuse("codex-hook", str(exc))
-            return 2
-    if action == "post-change":
-        return hook_post_change.post_change(event)
-    return agent_hooks.stop(event)
+    try:
+        if action == "pre-run":
+            try:
+                return hook_pre_run.pre_run(event, require_resolved_scripts=True)
+            except hook_pre_run.UnresolvedScriptError as exc:
+                console.refuse("codex-hook", str(exc))
+                return 2
+        if action == "post-change":
+            return hook_post_change.post_change(event)
+        return agent_hooks.stop(event)
+    except MachineConfigError as exc:
+        # Exit 2 would block every stop or command until the machine's
+        # settings are repaired; this is no finding about the lab's work.
+        console.refuse(f"codex-hook {action}", f"could not check — {exc}")
+        return 1
 
 
 def cli() -> None:
