@@ -443,7 +443,10 @@ class Store:
                     fh.write("\n")
             return
         kept = jsonl.record_lines(text)[: torn - 1]
-        self.path.write_text("".join(ln + "\n" for ln in kept), encoding="utf-8")
+        # whole or not at all: a rewrite in place that dies half-way leaves
+        # fewer rows than the file held. The lock is a file beside this one;
+        # an output that is a link becomes a plain file here
+        files.write_atomic(self.path, "".join(ln + "\n" for ln in kept))
         console.progress(
             "batch",
             f"cut the torn last line {torn} of {self.path} (interrupted "

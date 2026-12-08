@@ -330,6 +330,32 @@ class DamagedFile(unittest.TestCase):
             s.append({"id": "b"})
         self.assertEqual([r["id"] for r in batch.Store(self.out).records()], ["a", "b"])
 
+    def test_a_cut_that_is_interrupted_leaves_the_file_as_it_was(self):
+        # the kept rows are written whole or not at all (`files.write_atomic`):
+        # a rewrite in place that dies half-way would leave fewer rows than
+        # the file held
+        from unittest import mock
+
+        before = '{"id": "a"}\n{"id": "b"'
+        self.out.write_text(before, encoding="utf-8")
+        write_text = Path.write_text
+
+        def killed(target, text, **kwargs):
+            # the write dies after its first bytes
+            write_text(target, text[:3], **kwargs)
+            raise KeyboardInterrupt
+
+        with (
+            mock.patch.object(Path, "write_text", killed),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            with batch.Store(self.out):
+                pass
+        self.assertEqual(self.out.read_bytes().decode("utf-8"), before)
+        self.assertEqual(
+            [p.name for p in self.out.parent.iterdir() if ".tmp" in p.name], []
+        )
+
     def test_resume_after_a_whole_last_line_without_newline(self):
         self.out.write_text('{"id": "a"}', encoding="utf-8")
         with batch.Store(self.out) as s:
