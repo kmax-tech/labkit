@@ -62,7 +62,8 @@ class MachineConfigError(Exception):
 
 def config_path() -> Path:
     """The machine's settings file: the one `LABKIT_CONFIG` names, else
-    `~/.labkit/config.toml`. The file need not exist."""
+    `~/.labkit/config.toml`. The second need not exist; a file
+    `LABKIT_CONFIG` names must (`settings`)."""
     named = os.environ.get(CONFIG_ENV)
     return Path(named) if named is not None else Path.home() / ".labkit" / "config.toml"
 

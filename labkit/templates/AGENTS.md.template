@@ -24,7 +24,7 @@ must pass `--protocol <PROTOCOL>` to every command that accepts it.
 2. Run that command as printed.
 3. If a command refuses, read its line that ends in `Next: …`. Take that
    step, then return to 1.
-4. Stop when `labkit-next` prints `next: nothing`, or when you hand over.
+4. Stop when `labkit-next`'s `next:` says `nothing`, or on handover.
 
 Exit 0 means guidance, not release.
 
@@ -72,8 +72,8 @@ Choose `kind` by what the reported result claims:
   computation compares with a stated reference only through the head's
   `[reference]` table. A miss ends with `not met` and a valid
   delivery; never move the number or the value to meet it.
-- After `scripts/00_prepare.py`, `protocol-fill <PROTOCOL> --data-counts`
-  writes the data counts. Never type a count.
+- Fit, apply: after `scripts/00_prepare.py`, `protocol-fill <PROTOCOL>
+  --data-counts` writes the data counts. Never type a count.
 - Declare a binary input (.npz, model weights) as
   `provenance.BinaryInput(path)`.
 - Commit the registration before the first full measurement.

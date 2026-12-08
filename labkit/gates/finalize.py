@@ -62,7 +62,9 @@ each step's condition):
                     README placeholders and route block findings warn; with
                     a route block, a `scripts/01_measure.py` that does not
                     parse blocks
-  6. provenance     at protocol `repeat_cost = "low"` only: the run froze its source
+  6. provenance     at protocol `repeat_cost = "high"` only the bytes of each
+                    recorded input (`station_recorded_bytes`); at
+                    `repeat_cost = "low"` (`station_provenance`) those and: the run froze its source
                     (`data=` in config.json), each source matches its recorded
                     checksum and is tracked or ignored by a rule (a directory
                     source: each visible file under it); untracked outputs warn

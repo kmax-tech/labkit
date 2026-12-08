@@ -55,7 +55,8 @@ class CountWalkthrough(unittest.TestCase):
             "filled: SOURCE, INPUTS, expected_ids()",
             "== 5. finalize",
             "all clear",
-            "- **Recorded results:** kept number: mean_docs_per_case = 3.5 documents (run ",
+            "- **Recorded results:** kept number: mean_docs_per_case = 3.5 documents; "
+            "also recorded: n_cases = 12 (run ",
             "<!-- labkit result: experiments/01-docs-per-case/PROTOCOL-docs-per-case.md run ",
             "Question: What is the mean number of input documents per case over the "
             "cases in data/raw/cases.jsonl?\nAnswer: The twelve cases hold 3.5 "

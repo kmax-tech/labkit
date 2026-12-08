@@ -42,7 +42,8 @@ def main(argv: list[str]) -> int:  # noqa: C901 complexity baseline 2026-10-08
     if argv[:1] == ["log"]:
         argv = words
     ap = argparse.ArgumentParser(
-        prog="usability", description=(__doc__ or "").split("\n\n")[0]
+        prog="usability",
+        description="usability — stage, restamp, log, score and archive a usability probe",
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("stage", help="stamp a probe lab repo with one kept-number task")

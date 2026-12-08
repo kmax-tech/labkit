@@ -31,9 +31,10 @@ def main(argv: list[str]) -> int:
             "       claude-hook sessions [--run RUN_ID]\n"
             "exit codes: pre-run 0 or 2 (block); stop 0 or 2 (keep working); "
             "post-change 0; pre-commit 0 or 1 (held); sessions 0 or 1 (none "
-            "made the run); usage error 2; a failed read no check caught 1, "
-            "settings of the machine that do not read (~/.labkit/config.toml) "
-            "among them"
+            "made the run); usage error 2; a check that could not run (a "
+            "failed read no check caught, settings of the machine that do "
+            "not read: ~/.labkit/config.toml) 1 — the commit is held, a stop "
+            "passes and a command starts without this hook's checks"
         )
         return console.usage("claude-hook", text, asked=bool(argv))
     try:

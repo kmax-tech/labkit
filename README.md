@@ -57,7 +57,7 @@ In a fresh repo this creates `experiments/01-document-count/` and its test under
 
 The following paths assume the fresh area above. All commands run from the repo root.
 
-1. **Register the question.** Fill the protocol's open fields. For a computation, describe the data, unit and exclusions; the stamped form lists what is owed. A fit or an apply also registers its criterion, quality check and null condition; with a model named, the prompt and the judged data profile follow (the prompt skeleton's `00_prepare.py --audit` prints an aid; read before the run).
+1. **Register the question.** Fill the protocol's open fields. For a computation, describe the data, unit and exclusions; the stamped form lists what is owed. A fit or an apply also registers its criterion (owed unless the protocol is exploratory), quality check and null condition; with a model named, the prompt and the judged data profile follow (the prompt skeleton's `00_prepare.py --audit` prints an aid; read before the run).
 
    ```bash
    .venv/bin/protocol-fill experiments/01-document-count/PROTOCOL-document-count.md --list
@@ -191,7 +191,7 @@ claude-hook pre-commit             # the commit's gates on the index, run by .gi
 claude-hook sessions [--run RUN_ID] # session records
 labkit-check [REPO] [--offline]     # report pin, installation, hook and AGENTS.md drift
 notes-check PATH                   # check measurement-note declarations
-labkit-calltree [--depth N] [--out FILE] COMMAND [-- ARGS] # inspect calls
+labkit-calltree [--depth N] [--out FILE] TARGET [-- ARGS] # inspect calls
 usability stage|log|score|trace     # prepare and measure an agent's workflow (--task count|judge|fit|compute-hrv|fit-assay|apply-screen, fit with --data)
 usability reader|read-score|glance|glance-score|terms # protocol reading probes
 usability nav|nav-score|human       # code navigation probes
@@ -287,7 +287,7 @@ git_program = "/Applications/Xcode.app/Contents/Developer/usr/bin/git"
 
 On macOS `git` on `PATH` is `/usr/bin/git`, a launcher that looks the real program up at every call. `xcrun -f git` prints the real program's path; with it in `git_program`, the stop hook in an area with an adopted result took 3.9 to 6.9 s less on the author's machine ([note](docs/notes/2026-12-07-hook-git-reuse.md)). A real `git commit` gains nothing, since git gives its hooks the real program already. The path changes when the developer tools move.
 
-labkit reads the file at each of its git calls and at no other time. If the file does not read as TOML, holds a key labkit does not know, or names no executable file, a labkit console command ends at its first git call with exit 2 and a sentence that names the file; a command that calls no git, such as one that only prints its help, runs. A script of your own that reaches such a git call through labkit's library, an area's measure script for example, ends there with the same sentence under a traceback. `claude-hook` ends with exit 1 instead, as for any other file it could not read: the commit hook holds the commit, while a stop passes and a command of an agent starts without the hook's checks, and stderr says so. `codex-hook` also reports an invalid machine setting with exit 1 and `could not check`: a stop passes and an agent command starts without its checks. Other uncaught failed reads in `codex-hook` still end with exit 2. Repair or remove the file to get the checks back. The file holds nothing that can change a reported number: it is in no repository and in no run's record. `LABKIT_CONFIG` names another file instead, which must exist. labkit's own tests set it to an empty file, because the variable also reaches the commands the tests start as separate processes; so no test result depends on the settings of the machine the tests run on.
+labkit reads the file at each of its git calls and at no other time. If the file does not read as TOML, holds a key labkit does not know, or names no executable file, a labkit console command ends at its first git call with exit 2 and a sentence that names the file; a command that calls no git, such as one that only prints its help, runs. A script of your own that reaches such a git call through labkit's library, an area's measure script for example, ends there with the same sentence under a traceback. `claude-hook` ends with exit 1 instead, as for any other file it could not read: the commit hook holds the commit, while a stop passes and a command of an agent starts without the hook's checks, and stderr says so. `codex-hook` follows the same rule. Repair or remove the file to get the checks back. The file holds nothing that can change a reported number: it is in no repository and in no run's record. `LABKIT_CONFIG` names another file instead, which must exist. labkit's own tests set it to an empty file, because the variable also reaches the commands the tests start as separate processes; so no test result depends on the settings of the machine the tests run on.
 
 ## Develop labkit
 

@@ -33,7 +33,7 @@ bodies = {
         "    return out"
     ),
     'raise NotImplementedError("evaluate_rows(): compute the number(s) from items")': (
-        "return {'mean_docs_per_case': sum(r['n_docs'] for r in items) / len(items)}"
+        "return {'mean_docs_per_case': sum(r['n_docs'] for r in items) / len(items), 'n_cases': len(items)}"
     ),
 }
 for old, new in bodies.items():

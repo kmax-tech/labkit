@@ -42,7 +42,7 @@ run "$V/protocol-fill" "$P" type=exploratory \
     kept.key=mean_docs_per_case kept.unit=documents \
     "Terms of this protocol=n/a — no coinage" \
     "Question / hypothesis=What is the mean number of input documents per case over the cases in data/raw/cases.jsonl?" \
-    "Data / scope=data/raw/cases.jsonl (12 cases); a case's documents are the files under data/raw/inputs/<case_id>/" \
+    "Data / scope=data/raw/cases.jsonl, every case in it, counted by scripts/01_measure.py; a case's documents are the files under data/raw/inputs/<case_id>/" \
     "Exclusions / filters=hidden files and nested directories are not counted; no case is dropped" \
     "Unit=one document = one visible regular file directly in a case's directory"
 run "$V/protocol-check" "$P"

@@ -964,7 +964,7 @@ def _contract(named: list[str]) -> int:
 def main(argv: list[str]) -> int:
     """Command line of `protocol-check`: check protocols against the template and their own head."""
     if console.asks_help(argv):
-        print((__doc__ or "").strip().splitlines()[0])
+        print("protocol-check — the report on protocol files: fields, runs, contract")
         print(
             "usage: protocol-check [--template PATH] [--staged] <PROTOCOL-*.md | dir> ..."
         )
