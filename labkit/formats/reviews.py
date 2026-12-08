@@ -76,10 +76,10 @@ from __future__ import annotations
 
 import time
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, NamedTuple, Protocol
 
 from labkit.formats import audit_files, finding_decisions, findings
 from labkit.formats.audit_files import REVIEW_NAME, create_file, written_order
@@ -234,42 +234,124 @@ def write_review(
     )
 
 
-def read_review(path: Path) -> Review:
-    """The review at PATH; raises ReviewError on anything it cannot hold to."""
+@dataclass(frozen=True)
+class ReviewLayout:
+    """The names one kind of second reviewer's file uses: a review of a
+    record's decided findings (`REVIEW_LAYOUT`) or of a report review's
+    decided claims (`report_reviews.CLAIM_REVIEW_LAYOUT`). Both hold one
+    table about the draw and one row per verdict, and are read by one
+    reader (`read_judged_rows`)."""
+
+    #: the table about the draw: `review`, `claim_review`
+    table: str
+    #: the keys of that table owed as strings
+    strings: tuple[str, ...]
+    #: the array of tables, one per verdict: `decision`, `verdict`
+    array: str
+    #: what a row judges, and its key for the number: `finding`, `claim`
+    subject: str
+    #: what a file that does not hold raises
+    error: type[ValueError]
+    #: key of the table → what the refusal adds when it is missing
+    hints: Mapping[str, str]
+
+
+class JudgedRow(NamedTuple):
+    """One row of a second reviewer's file: the NUMBER of the finding or
+    claim in its record, the decision as reviewed, the VERDICT (VERDICTS),
+    the reviewer's sentence."""
+
+    number: int
+    decision_sha: str
+    verdict: str
+    why: str
+
+
+def read_judged_rows(
+    path: Path, layout: ReviewLayout
+) -> tuple[dict[str, Any], tuple[JudgedRow, ...]]:
+    """The file at PATH read as LAYOUT names it: its table about the draw
+    and its rows, in the file's order. Held: the table stands, each of
+    `layout.strings` is a string and `again` a boolean; one row or more,
+    each a table with a number from 1, the three strings and a verdict of
+    VERDICTS; the table's counts are the rows' (`counts_of`). Raises
+    `layout.error` naming PATH and the field on anything else."""
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        raise ReviewError(f"{path}: not TOML ({exc})") from exc
-    table = data.get("review")
+        raise layout.error(f"{path}: not TOML ({exc})") from exc
+    table = data.get(layout.table)
     if not isinstance(table, dict):
-        raise ReviewError(f"{path}: no [review] table")
-    for key in ("date", "model", "record", "scope_sha", "shown_sha", "claim_sha"):
+        raise layout.error(f"{path}: no [{layout.table}] table")
+    for key in layout.strings:
         if not isinstance(table.get(key), str):
-            raise ReviewError(
-                f"{path}: [review] {key} is missing or not a string"
-                + (
-                    " — a review written before labkit bound the claim is no longer "
-                    "read: review again"
-                    if key == "claim_sha"
-                    else ""
-                )
+            raise layout.error(
+                f"{path}: [{layout.table}] {key} is missing or not a string"
+                + layout.hints.get(key, "")
             )
     if not isinstance(table.get("again"), bool):
-        raise ReviewError(
-            f"{path}: [review] again is missing or not true or false — a review "
-            f"written by labkit 0.103.0 or earlier is not read (whether it was an "
-            f"`--again` draw is not recorded): review again"
+        raise layout.error(
+            f"{path}: [{layout.table}] again is missing or not true or false"
+            + layout.hints.get("again", "")
         )
-    rows = data.get("decision", [])
+    rows = data.get(layout.array, [])
     if not isinstance(rows, list) or not rows:
-        raise ReviewError(f"{path}: `decision` must be one or more [[decision]] tables")
-    decisions = tuple(_decision(path, i, row) for i, row in enumerate(rows, start=1))
-    counts = tuple(table.get(v) for v in VERDICTS)
-    if counts != counts_of(decisions):
-        raise ReviewError(
-            f"{path}: [review] counts {counts} are not the decisions' "
-            f"{counts_of(decisions)} (upheld, rejected, insufficient)"
+        raise layout.error(
+            f"{path}: `{layout.array}` must be one or more [[{layout.array}]] tables"
         )
+    judged = tuple(
+        _judged_row(path, layout, i, row) for i, row in enumerate(rows, start=1)
+    )
+    counts = tuple(table.get(v) for v in VERDICTS)
+    if counts != counts_of(judged):
+        raise layout.error(
+            f"{path}: [{layout.table}] counts {counts} are not the {layout.array}s' "
+            f"{counts_of(judged)} (upheld, rejected, insufficient)"
+        )
+    return table, judged
+
+
+def _judged_row(path: Path, layout: ReviewLayout, i: int, row: object) -> JudgedRow:
+    """Row I of the file at PATH from ROW (`read_judged_rows`)."""
+    where = f"{path}: {layout.array} {i}"
+    if not isinstance(row, dict):
+        raise layout.error(f"{where} is not a table")
+    n = row.get(layout.subject)
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise layout.error(
+            f"{where}: {layout.subject} is not a {layout.subject} number"
+        )
+    for key in ("decision_sha", "verdict", "why"):
+        if not isinstance(row.get(key), str):
+            raise layout.error(f"{where}: {key} is missing or not a string")
+    if row["verdict"] not in VERDICTS:
+        raise layout.error(
+            f"{where}: verdict {row['verdict']!r} — one of {', '.join(VERDICTS)}"
+        )
+    return JudgedRow(n, row["decision_sha"], row["verdict"], row["why"].strip())
+
+
+#: a review of a record's decided findings, as `write_review` writes it
+REVIEW_LAYOUT = ReviewLayout(
+    table="review",
+    strings=("date", "model", "record", "scope_sha", "shown_sha", "claim_sha"),
+    array="decision",
+    subject="finding",
+    error=ReviewError,
+    hints={
+        "claim_sha": " — a review written before labkit bound the claim is no "
+        "longer read: review again",
+        "again": " — a review written by labkit 0.103.0 or earlier is not read "
+        "(whether it was an `--again` draw is not recorded): review again",
+    },
+)
+
+
+def read_review(path: Path) -> Review:
+    """The review at PATH; raises ReviewError on anything it cannot hold to
+    (`read_judged_rows`)."""
+    table, judged = read_judged_rows(path, REVIEW_LAYOUT)
+    decisions = tuple(Decision(*row) for row in judged)
     return Review(
         path,
         table["date"],
@@ -282,22 +364,6 @@ def read_review(path: Path) -> Review:
         counts_of(decisions),
         decisions,
     )
-
-
-def _decision(path: Path, i: int, row: object) -> Decision:
-    if not isinstance(row, dict):
-        raise ReviewError(f"{path}: decision {i} is not a table")
-    n = row.get("finding")
-    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
-        raise ReviewError(f"{path}: decision {i}: finding is not a finding number")
-    for key in ("decision_sha", "verdict", "why"):
-        if not isinstance(row.get(key), str):
-            raise ReviewError(f"{path}: decision {i}: {key} is missing or not a string")
-    if row["verdict"] not in VERDICTS:
-        raise ReviewError(
-            f"{path}: decision {i}: verdict {row['verdict']!r} — one of {', '.join(VERDICTS)}"
-        )
-    return Decision(n, row["decision_sha"], row["verdict"], row["why"].strip())
 
 
 def area_reviews(area: Path) -> list[Review]:

@@ -522,6 +522,55 @@ class Records(unittest.TestCase):
         self.assertFalse(standing([rr("f")], "OTHER.md", P, "f", []).released)
 
 
+class ClaimReviewFile(unittest.TestCase):
+    """A claim review is read by the reader of a finding review
+    (`reviews.read_judged_rows`) under its own names: what it holds, and
+    that a file that does not hold raises ReportReviewError naming the
+    field in the file's words."""
+
+    def _write(self) -> Path:
+        return report_reviews.write_claim_review(
+            Path(tempfile.mkdtemp()),
+            model="m",
+            record="r.toml",
+            whole="f1",
+            verdicts=[report_reviews.ClaimVerdict(2, "a" * 12, "upheld", "fine")],
+            again=False,
+        )
+
+    def test_a_written_claim_review_reads_back(self):
+        cr = report_reviews.read_claim_review(self._write())
+        self.assertEqual((cr.record, cr.fingerprint, cr.again), ("r.toml", "f1", False))
+        self.assertEqual(
+            cr.verdicts, (report_reviews.ClaimVerdict(2, "a" * 12, "upheld", "fine"),)
+        )
+
+    def test_a_file_that_does_not_hold_raises_naming_the_field(self):
+        path = self._write()
+        text = path.read_text(encoding="utf-8")
+        for bad, said in (
+            (text.replace("[claim_review]", "[review]"), r"no \[claim_review\] table"),
+            (text.replace("fingerprint = ", "print = "), "fingerprint is missing"),
+            (
+                text.replace("again = false\n", ""),
+                r"\[claim_review\] again is missing or not true or false$",
+            ),
+            (
+                text.replace("[[verdict]]", "[[decision]]"),
+                r"one or more \[\[verdict\]\]",
+            ),
+            (text.replace("claim = 2", "claim = 0"), "verdict 1: claim is not a claim"),
+            (text.replace('why = "fine"', "why = 3"), "verdict 1: why is missing"),
+            (text.replace('verdict = "upheld"', 'verdict = "ok"'), "verdict 'ok'"),
+            (text.replace("upheld = 1", "upheld = 2"), "are not the verdicts'"),
+        ):
+            with self.subTest(said=said):
+                self.assertNotEqual(bad, text)
+                path.write_text(bad, encoding="utf-8")
+                with self.assertRaisesRegex(report_reviews.ReportReviewError, said):
+                    report_reviews.read_claim_review(path)
+
+
 class Cli(unittest.TestCase):
     def test_report_review_goes_alone(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

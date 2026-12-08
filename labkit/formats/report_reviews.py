@@ -118,8 +118,10 @@ from labkit.formats.digests import digest
 from labkit.formats.reviews import (
     UPHELD,
     VERDICTS,
+    ReviewLayout,
     counts_of,
     first_not_upheld,
+    read_judged_rows,
     released_by,
 )
 
@@ -594,35 +596,22 @@ def write_claim_review(
     )
 
 
+#: a review of a report review's decided claims, as `write_claim_review`
+#: writes it
+CLAIM_REVIEW_LAYOUT = ReviewLayout(
+    table="claim_review",
+    strings=("date", "model", "record", "fingerprint"),
+    array="verdict",
+    subject="claim",
+    error=ReportReviewError,
+    hints={},
+)
+
+
 def read_claim_review(path: Path) -> ClaimReview:
     """The claim review at PATH; raises ReportReviewError on anything it
-    cannot hold to."""
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        raise ReportReviewError(f"{path}: not TOML ({exc})") from exc
-    table = data.get("claim_review")
-    if not isinstance(table, dict):
-        raise ReportReviewError(f"{path}: no [claim_review] table")
-    for key in ("date", "model", "record", "fingerprint"):
-        if not isinstance(table.get(key), str):
-            raise ReportReviewError(
-                f"{path}: [claim_review] {key} is missing or not a string"
-            )
-    if not isinstance(table.get("again"), bool):
-        raise ReportReviewError(f"{path}: [claim_review] again is not true or false")
-    rows = data.get("verdict", [])
-    if not isinstance(rows, list) or not rows:
-        raise ReportReviewError(
-            f"{path}: `verdict` must be one or more [[verdict]] tables"
-        )
-    verdicts = tuple(_verdict(path, i, row) for i, row in enumerate(rows, start=1))
-    counts = tuple(table.get(kind) for kind in VERDICTS)
-    if counts != counts_of(verdicts):
-        raise ReportReviewError(
-            f"{path}: [claim_review] counts {counts} are not the verdicts' "
-            f"{counts_of(verdicts)} (upheld, rejected, insufficient)"
-        )
+    cannot hold to (`reviews.read_judged_rows`)."""
+    table, judged = read_judged_rows(path, CLAIM_REVIEW_LAYOUT)
     return ClaimReview(
         path,
         table["date"],
@@ -630,28 +619,8 @@ def read_claim_review(path: Path) -> ClaimReview:
         table["record"],
         table["fingerprint"],
         table["again"],
-        verdicts,
+        tuple(ClaimVerdict(*row) for row in judged),
     )
-
-
-def _verdict(path: Path, i: int, row: object) -> ClaimVerdict:
-    """Verdict I of the claim review at PATH from ROW."""
-    if not isinstance(row, dict):
-        raise ReportReviewError(f"{path}: verdict {i} is not a table")
-    n = row.get("claim")
-    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
-        raise ReportReviewError(f"{path}: verdict {i}: claim is not a claim number")
-    for key in ("decision_sha", "verdict", "why"):
-        if not isinstance(row.get(key), str):
-            raise ReportReviewError(
-                f"{path}: verdict {i}: {key} is missing or not a string"
-            )
-    if row["verdict"] not in VERDICTS:
-        raise ReportReviewError(
-            f"{path}: verdict {i}: verdict {row['verdict']!r} — one of "
-            f"{', '.join(VERDICTS)}"
-        )
-    return ClaimVerdict(n, row["decision_sha"], row["verdict"], row["why"].strip())
 
 
 def area_claim_reviews(area: Path) -> list[ClaimReview]:
