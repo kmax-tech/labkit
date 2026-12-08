@@ -633,14 +633,22 @@ def snapshot_untracked_sources(run_dir: Path) -> list[str]:
 
     Committing the area empties this snapshot naturally. Cross-area untracked
     imports remain the documented gap — commit an area before others load it.
+
+    Returns the copied files, relative to the script's folder; none outside
+    a git repository. Raises GitError when git cannot list the folder's
+    untracked files: a listing that failed is not an empty one.
     """
     script_dir = Path(sys.argv[0]).resolve().parent
     if repo.git_root(script_dir) is None:
         return []
-    r = repo.git_run(["ls-files", "--others", "--exclude-standard", "."], script_dir)
+    # NUL-separated (`-z`): the text form quotes a name with a non-ASCII
+    # character, which then equals no file name
+    r = repo.git_run(
+        ["ls-files", "-z", "--others", "--exclude-standard", "."], script_dir
+    )
     if r.returncode != 0:
-        return []
-    untracked = set(r.stdout.splitlines())
+        raise repo.GitError(f"git ls-files in {script_dir}: {r.stderr.strip()}")
+    untracked = set(filter(None, r.stdout.split("\0")))
     entry = Path(sys.argv[0]).resolve().name
     if entry not in untracked:
         return []

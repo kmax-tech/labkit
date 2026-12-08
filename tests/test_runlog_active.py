@@ -169,6 +169,56 @@ class TestUntrackedSourceSnapshot(unittest.TestCase):
             cfg = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
             self.assertIn("helper.py", cfg["untracked_sources"])
 
+    def test_a_script_with_a_non_ascii_name_is_copied_too(self):
+        # git's text listing quotes such a name ("gr\303\266\303\237e.py"),
+        # so the entry was not found among the untracked files and nothing
+        # was copied
+        import sys
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from labkit.run import provenance
+
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td).resolve()
+            self._repo(d)
+            scripts = d / "scripts"
+            scripts.mkdir()
+            entry = scripts / "größe.py"
+            entry.write_text("# entry\n", encoding="utf-8")
+            (scripts / "helper.py").write_text("# sibling\n", encoding="utf-8")
+            run_dir = d / "run"
+            run_dir.mkdir()
+            with mock.patch.object(sys, "argv", [str(entry)]):
+                copied = provenance.snapshot_untracked_sources(run_dir)
+            self.assertEqual(sorted(copied), ["größe.py", "helper.py"])
+
+    def test_a_listing_git_refuses_is_no_empty_listing(self):
+        # a failed git call must not read as "nothing untracked"
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from labkit.formats import repo
+        from labkit.run import provenance
+
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td).resolve()
+            self._repo(d)
+            entry = d / "01_measure.py"
+            entry.write_text("# entry\n", encoding="utf-8")
+            refused = subprocess.CompletedProcess([], 128, "", "fatal: broken")
+            with (
+                mock.patch.object(sys, "argv", [str(entry)]),
+                mock.patch.object(repo, "git_run", return_value=refused),
+                self.assertRaises(repo.GitError) as raised,
+            ):
+                provenance.snapshot_untracked_sources(d)
+            self.assertIn("fatal: broken", str(raised.exception))
+
     def test_outside_a_git_repo_nothing_falls_over(self):
         import sys
         import tempfile

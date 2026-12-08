@@ -495,8 +495,10 @@ class Run:
     A refusal in 1 or 2 is a SystemExit (a RuntimeError for the index
     header and a leak), and leaves no run directory behind. A start file
     that cannot be written, or exists already, is a SystemExit in 3 after
-    mkdir, and the directory is removed. `class run` is the context
-    manager around this."""
+    mkdir, and the directory is removed. A listing of the untracked
+    sources that git refuses is a `repo.GitError` in 3
+    (`provenance.snapshot_untracked_sources`), the directory removed too.
+    `class run` is the context manager around this."""
 
     #: the run's id: its directory's name and its row in the run index
     run_id: str
