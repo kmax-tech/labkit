@@ -313,17 +313,21 @@ def resolve_models(config: dict) -> dict:
 BYTECODE_DIR = "__pycache__"
 
 
-def visible_files(directory: Path) -> list[Path]:
+def visible_files(directory: Path, *, nested: bool = True) -> list[Path]:
     """Every regular file below `directory` that no hidden path component
     hides and that is not the interpreter's bytecode (a `__pycache__` part) —
     the files a directory source's digest and row count cover
     (`source_digest`, `_data_rows`), and so the ones finalize holds to git.
     A `.DS_Store` would move a mean by a whole document; a run that imports
     modules shipped in its source writes `.pyc` there, and its digest would
-    never match the registered one."""
+    never match the registered one. With NESTED false only the files of
+    `directory` itself, none of a directory below it: what the quick
+    skeleton counts (`visible`), which registers nested directories as not
+    counted. Sorted by path."""
+    entries = directory.rglob("*") if nested else directory.iterdir()
     return sorted(
         p
-        for p in directory.rglob("*")
+        for p in entries
         if p.is_file()
         and not any(
             part.startswith(".") or part == BYTECODE_DIR

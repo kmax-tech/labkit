@@ -29,6 +29,16 @@ class DirectorySource(unittest.TestCase):
         (self.src / ".git" / "HEAD").write_text("x")
         self.assertEqual(self.describe()["rows"], 3)
 
+    def test_without_nested_only_the_directorys_own_visible_files_count(self):
+        """What the quick skeleton's `visible` counts: the same rule for a
+        hidden entry, no file of a directory below."""
+        (self.src / "top.txt").write_text("t")
+        (self.src / ".DS_Store").write_text("x")
+        self.assertEqual(
+            provenance.visible_files(self.src, nested=False), [self.src / "top.txt"]
+        )
+        self.assertEqual(len(provenance.visible_files(self.src)), 4)
+
     def test_digest_moves_with_content_membership_and_names(self):
         base = self.describe()["sha256"]
         (self.src / "a" / "d0").write_text("changed")

@@ -55,7 +55,7 @@ from pathlib import Path
 
 from labkit.formats import deliverable, protocol_block, reference
 from labkit.formats.commands import next_after_run
-from labkit.run import runlog
+from labkit.run import provenance, runlog
 
 AREA = Path(__file__).resolve().parent.parent
 REPO = AREA.parent.parent
@@ -71,8 +71,11 @@ def visible(directory: Path) -> list[Path]:
     """The files that count: regular files, no hidden entries, no nested
     directories. `.DS_Store` once moved a mean by a whole document while
     test and --check stayed green (2026-10-05) — say in the protocol's
-    `Unit:` field what one counted thing is, and keep this the only reader."""
-    return sorted(p for p in directory.iterdir() if p.is_file() and not p.name.startswith("."))
+    `Unit:` field what one counted thing is, and keep this the only reader.
+    Which entry is hidden is labkit's rule, the one the run's digest of
+    SOURCE follows (`provenance.visible_files`); the digest covers nested
+    directories too, this count does not."""
+    return provenance.visible_files(directory, nested=False)
 
 
 def input_dir(record: dict, item_id: str) -> Path:
