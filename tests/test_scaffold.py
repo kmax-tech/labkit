@@ -659,6 +659,54 @@ class Exp(unittest.TestCase):
         spec.loader.exec_module(measure)
         self.assertEqual(measure.CONFIG.margin, 0.25)
 
+    def test_a_stamped_prepare_step_reads_its_source_as_labkits_jsonl_reader(
+        self,
+    ) -> None:
+        """Both prepare skeletons read SOURCE through
+        `jsonl.numbered_data_rows`: a `_meta` header — the source is a file
+        another prepare step wrote — is no row, and a row that lacks a
+        field is named with its line in the file."""
+        import importlib.util
+        import json
+        import sys
+
+        for kind, model in (("apply", "haiku"), ("fit", None)):
+            with self.subTest(kind=kind):
+                name = f"prep-{kind}"
+                quiet(scaffold.stamp_area, self.root, name, model=model, kind=kind)
+                (area,) = (self.root / "experiments").glob(f"[0-9]*-{name}")
+                spec = importlib.util.spec_from_file_location(
+                    f"stamped_prepare_{kind}", area / "scripts" / "00_prepare.py"
+                )
+                assert spec is not None and spec.loader is not None
+                prepare = importlib.util.module_from_spec(spec)
+                sys.modules[spec.name] = prepare
+                self.addCleanup(sys.modules.pop, spec.name, None)
+                spec.loader.exec_module(prepare)
+                row = {key: f"{key} of r1" for key in prepare.FIELDS}
+                source = self.root / f"{kind}.jsonl"
+                source.write_text(
+                    json.dumps({"_meta": {"about": "a prepared file"}})
+                    + "\n\n"
+                    + json.dumps({**row, "beside": "not kept"})
+                    + "\n",
+                    encoding="utf-8",
+                )
+                with mock.patch.object(prepare, "SOURCE", source):
+                    self.assertEqual(prepare.build(), ([row], {"rows read": 1}))
+                    with source.open("a", encoding="utf-8") as fh:
+                        fh.write(json.dumps({"id": "r2"}) + "\n")
+                    with self.assertRaisesRegex(
+                        SystemExit, rf"{kind}\.jsonl:4: row lacks"
+                    ):
+                        prepare.build()
+                    # a line that is no JSON object ends in a sentence too
+                    source.write_text("[1, 2]\n", encoding="utf-8")
+                    with self.assertRaisesRegex(
+                        SystemExit, rf"{kind}\.jsonl:1: a data row is a JSON object"
+                    ):
+                        prepare.build()
+
     def test_the_stamped_prepare_step_runs_under_the_promise_block(self) -> None:
         """runlog refuses any run under the block whose config lacks a
         registered constant, the prepare step too: the stamped 00_prepare.py

@@ -52,7 +52,7 @@ REPO = AREA.parent.parent
 PROTOCOL = AREA / "PROTOCOL-<name>.md"
 sys.path.insert(0, str(REPO / "lib"))   # repo-local helpers only
 from labkit.run import batch, profile, runlog
-from labkit.formats import promises
+from labkit.formats import jsonl, promises
 
 SOURCE = REPO / "data" / "TODO"                 # raw input (record sha256 via runlog data=)
 OUT = AREA / "data" / "prepared" / "TODO_v1.jsonl"   # <row-noun>_v1, see docstring
@@ -82,15 +82,17 @@ def build() -> tuple[list[dict], dict]:
     rows). Replace it when items are selected (fixed seed) or confound
     columns precomputed (words, overlap, ...)."""
     items = []
-    with SOURCE.open(encoding="utf-8") as fh:
-        for n, line in enumerate(fh, 1):
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            missing = [k for k in FIELDS if k not in row]
-            if missing:
-                raise SystemExit(f"{SOURCE.name}:{n}: row lacks {missing}")
-            items.append({k: row[k] for k in FIELDS})
+    # labkit's one JSONL reader: a `_meta` header is no row, a line that is
+    # not a JSON object is refused with its line number
+    try:
+        rows = jsonl.numbered_data_rows(SOURCE.read_text(encoding="utf-8"), SOURCE.name)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc  # the sentence names file and line
+    for n, row in rows:
+        missing = [k for k in FIELDS if k not in row]
+        if missing:
+            raise SystemExit(f"{SOURCE.name}:{n}: row lacks {missing}")
+        items.append({k: row[k] for k in FIELDS})
     return items, {"rows read": len(items)}
 
 

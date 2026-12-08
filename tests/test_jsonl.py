@@ -43,6 +43,25 @@ class TestLines(unittest.TestCase):
         )
 
 
+class TestDataRows(unittest.TestCase):
+    def test_rows_keep_their_line_numbers_and_the_meta_header_is_no_row(self):
+        text = '{"_meta": {}}\n\n{"id": "a"}\n{"id": "b"}\n'
+        self.assertEqual(
+            jsonl.numbered_data_rows(text, "x.jsonl"),
+            [(3, {"id": "a"}), (4, {"id": "b"})],
+        )
+        self.assertEqual(jsonl.data_rows(text, "x.jsonl"), [{"id": "a"}, {"id": "b"}])
+
+    def test_a_line_that_is_no_object_is_refused_with_file_and_line(self):
+        for text, said in (
+            ('{"id": "a"}\n[1]\n', "x.jsonl:2: a data row is a JSON object"),
+            ('{"id": "a"}\n{"id":\n', "x.jsonl:2: not JSON"),
+        ):
+            with self.subTest(said=said):
+                with self.assertRaisesRegex(ValueError, said):
+                    jsonl.numbered_data_rows(text, "x.jsonl")
+
+
 class TestRoundTrip(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

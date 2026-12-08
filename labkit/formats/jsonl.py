@@ -9,7 +9,8 @@ file (`for line in fh`) breaks at "\\n" only and needs no help.
 
 `objects` turns the lines into objects, each with its line number, and
 names file and line for one that is not JSON; `data_rows` drops the
-`_meta` header `batch.write_dataset` puts first. `batch` keeps its own
+`_meta` header `batch.write_dataset` puts first, `numbered_data_rows` keeps
+each row's line number. `batch` keeps its own
 loop for the one case that is its own — a torn last line of an
 interrupted write is cut, not refused.
 """
@@ -63,13 +64,20 @@ def data_rows(text: str, where: str) -> list[dict[str, Any]]:
     """The records of TEXT as data rows: objects, the `_meta` header left
     out. Raises ValueError naming WHERE and the line for a line that is not
     JSON or not an object."""
-    rows: list[dict[str, Any]] = []
+    return [row for _, row in numbered_data_rows(text, where)]
+
+
+def numbered_data_rows(text: str, where: str) -> list[tuple[int, dict[str, Any]]]:
+    """`data_rows` of TEXT, each with its line number in the file — for a
+    reader that names the line of a row it refuses (the prepare skeletons).
+    Raises as `data_rows` does."""
+    rows: list[tuple[int, dict[str, Any]]] = []
     for n, obj in objects(text, where):
         if is_meta(obj):
             continue
         if not isinstance(obj, dict):
             raise ValueError(f"{where}:{n}: a data row is a JSON object, not {obj!r}")
-        rows.append(obj)
+        rows.append((n, obj))
     return rows
 
 
