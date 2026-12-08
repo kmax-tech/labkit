@@ -3,8 +3,9 @@
 Codex sends canonical Bash and apply_patch events as JSON on stdin.
 Pre-run and stop use exit 2 with stderr feedback; post-change returns
 additionalContext. Stop keeps the shared once-per-turn continuation limit.
-Invalid machine settings report an unexecuted check with exit 1, so a
-broken git setting does not block every stop or agent command.
+A check that could not run — a failed read no check caught, settings of
+the machine that do not read — is told with exit 1, as `claude-hook` tells
+it: exit 2 would block every stop and every command of the agent.
 Contract: https://learn.chatgpt.com/docs/hooks.
 """
 
@@ -17,6 +18,7 @@ from pathlib import Path
 from labkit.gates import hook_post_change
 from labkit.gates import hook_pre_run
 from labkit.formats import console
+from labkit.formats.files import Unread
 from labkit.formats.machine_config import MachineConfigError
 from labkit.gates import agent_hooks
 
@@ -69,14 +71,19 @@ def main(argv: list[str]) -> int:
 
     Help and unknown actions do not read stdin. The checks may record stop
     bases and session logs (`hook_session`) and content caches
-    (`hook_post_change`). Invalid machine settings return 1 with a
-    "could not check" message; the agent proceeds without this hook's
-    checks. Other failed reads keep the console's exit 2.
+    (`hook_post_change`). A failed read no check caught (`files.Unread`)
+    and settings of the machine that do not read
+    (`machine_config.MachineConfigError`) return 1 with a "could not
+    check" message; the agent proceeds without this hook's checks.
     """
     if not argv or console.asks_help(argv):
         return console.usage(
             "codex-hook",
-            "usage: codex-hook pre-run | post-change | stop (hook JSON on stdin)",
+            "usage: codex-hook pre-run | post-change | stop (hook JSON on stdin)\n"
+            "exit codes: pre-run 0 or 2 (block); stop 0 or 2 (keep working); "
+            "post-change 0; invalid event or usage error 2; a check that "
+            "could not run (a failed read, the machine's settings) 1 — the "
+            "agent goes on without this hook's checks",
             asked=bool(argv),
         )
     if len(argv) != 1 or argv[0] not in EVENTS:
@@ -98,9 +105,10 @@ def main(argv: list[str]) -> int:
         if action == "post-change":
             return hook_post_change.post_change(event)
         return agent_hooks.stop(event)
-    except MachineConfigError as exc:
-        # Exit 2 would block every stop or command until the machine's
-        # settings are repaired; this is no finding about the lab's work.
+    except (Unread, MachineConfigError) as exc:
+        # exit 1, never the 2 `console.exit_with` gives a failed read: 2
+        # would block every stop or command for a check that could not
+        # run; this is no finding about the lab's work
         console.refuse(f"codex-hook {action}", f"could not check — {exc}")
         return 1
 

@@ -251,6 +251,19 @@ class CodexStopPassesTheSharedStop(unittest.TestCase):
                     {**event, "project_dir": str(root), "hook_command": "codex-hook"}
                 )
 
+    def test_a_failed_read_no_check_caught_ends_with_1_not_2(self):
+        # 2 would hold every stop and every command of the agent for a
+        # check that could not run; `claude-hook` gives 1 for the same
+        from labkit.formats import files
+
+        root = Path(tempfile.mkdtemp()).resolve()
+        unread = files.ReadError("runs/x/config.json: does not read")
+        with mock.patch.object(codex_hooks.agent_hooks, "stop", side_effect=unread):
+            rc, _, err = invoke("stop", self.event(root, active=False))
+        self.assertEqual(rc, 1, err)
+        self.assertIn("codex-hook stop: could not check", err)
+        self.assertIn("runs/x/config.json: does not read", err)
+
     def test_the_project_is_the_events_never_an_inherited_claude_directory(self):
         """Outside a repository the stop names the directory it judged and
         speaks as codex-hook: the event's cwd, though Claude's variable names
