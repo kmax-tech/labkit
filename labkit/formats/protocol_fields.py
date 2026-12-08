@@ -32,6 +32,10 @@ HTML_COMMENT = re.compile(r"<!--.*?-->")
 #: (`exploration_state.named_state`). The catalogue lists it among the
 #: fields a protocol owes (`protocol_check.FIELDS`).
 CONCLUSION_LABEL = "Conclusion"
+#: the field `protocol-fill --from-run` writes from the run: `recheck` names
+#: the write-back while its value still opens with a placeholder's `<`
+#: (`recheck.answer_open`)
+RECORDED_RESULTS_LABEL = "Recorded results"
 #: the field that holds the prompts verbatim: a derived run that declares
 #: its answer reading is held to it as its parent's text held it
 #: (`run_code_check.answer_reading_gaps`)

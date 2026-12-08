@@ -11,7 +11,6 @@ the result only through report-check (`protocol_fill.adopt`).
 from __future__ import annotations
 
 
-import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from string import Template
@@ -30,7 +29,6 @@ from labkit.checks.prompt_check import prompt_constants
 from labkit.formats.protocol_check import (
     display_label,
     PLACEHOLDER_IN_PROMPT,
-    RECORDED_RESULTS_LABEL,
     BEFORE_RUN_CLAIMS,
     RUNS_PLACEHOLDER,
     field_lines,
@@ -44,14 +42,12 @@ from labkit.formats.protocol_check import (
     PromptBlock,
     field_prompt_blocks,
 )
-from labkit.formats.protocol_fields import field_name
+from labkit.formats.protocol_fields import RECORDED_RESULTS_LABEL, field_name
 from labkit.tools.protocol_edit import fill
 
 
 #: how `--from-run` names the declaration among what it filled
 RESULT_LABEL = "[result] run"
-#: the `[result]` table's one line, its key and `=` and a trailing comment kept
-_RESULT_RUN_LINE = re.compile(r'^(\s*run\s*=\s*)"[^"\n]*"(\s*(?:#.*)?)$')
 
 
 def fill_result_run(text: str, run_id: str) -> str:
@@ -79,27 +75,11 @@ def fill_result_run(text: str, run_id: str) -> str:
     if span is None:
         raise ValueError("no ```toml block — the head is where the result is adopted")
     lines = text.split("\n")
-    if current is not None:
-        _replace_result_run(lines, span, run_id)
-    else:
-        _insert_result_table(lines, span, run_id)
+    _insert_result_table(lines, span, run_id)
     new = "\n".join(lines)
     if protocol_block.declared_run(new) != run_id:
         raise ValueError("[result] run did not read back as written")
     return new
-
-
-def _replace_result_run(lines: list[str], span: tuple[int, int], run_id: str) -> None:
-    """Set the `run = "…"` line of the `[result]` table in LINES[SPAN] to RUN_ID."""
-    body = protocol_block.table_span(lines, *span, "result")
-    for i in range(*body) if body is not None else ():
-        m = _RESULT_RUN_LINE.match(lines[i])
-        if m:
-            lines[i] = f'{m.group(1)}"{run_id}"{m.group(2)}'
-            return
-    raise ValueError(
-        '[result] has no one-line `run = "…"` — edit the TOML head by hand'
-    )
 
 
 def _insert_result_table(lines: list[str], span: tuple[int, int], run_id: str) -> None:

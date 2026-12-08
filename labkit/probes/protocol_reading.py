@@ -47,10 +47,9 @@ from labkit.probes.cold_reader import (
     verdict_matches,
 )
 from labkit.formats.protocol_check import (
-    RECORDED_RESULTS_LABEL,
     fields,
 )
-from labkit.formats.protocol_fields import field_name
+from labkit.formats.protocol_fields import RECORDED_RESULTS_LABEL, field_name
 
 #: what a reader of the Summary should not have to decode
 SUMMARY_CODES = re.compile(  # an id in prose, an intent key, a run id — from their homes

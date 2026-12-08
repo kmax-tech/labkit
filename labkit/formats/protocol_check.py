@@ -47,6 +47,7 @@ from labkit.formats.gate import LAB_003, LAB_004, LAB_011, LAB_015
 from labkit.formats import digests
 from labkit.formats.protocol_fields import (
     CONCLUSION_LABEL,
+    RECORDED_RESULTS_LABEL,
     HTML_COMMENT,
     field_name,
     labelled_fields,
@@ -1505,7 +1506,6 @@ def written_before_run(
     )
 
 
-RECORDED_RESULTS_LABEL = "Recorded results"
 #: the question registered before the run, anchored at the first
 #: measurement (`protocol_history.UNCORRECTABLE_FIELDS`) — not the Summary's
 #: `Question †`, its plain rewording written after the run

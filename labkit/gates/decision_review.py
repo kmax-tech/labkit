@@ -93,13 +93,13 @@ from labkit.formats import (
 )
 from labkit.formats.gate import BLOCKER
 from labkit.formats.protocol_check import (
-    RECORDED_RESULTS_LABEL,
     conclusion_written,
     display_label,
     field_lines,
     fields,
     replace_lines,
 )
+from labkit.formats.protocol_fields import RECORDED_RESULTS_LABEL
 from labkit.formats.repo import layout_root, shown, the_protocol
 from labkit.formats.commands import audit_command, render_command
 from labkit.formats.scope_sha import Snapshot, area_snapshot, validation_note

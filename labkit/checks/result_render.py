@@ -75,12 +75,11 @@ from labkit.formats.answer_reading import read_answer_reading
 from labkit.formats.protocol_check import (
     display_label,
     QUESTION_LABEL,
-    RECORDED_RESULTS_LABEL,
     fields,
     recorded_results_field,
     written_line,
 )
-from labkit.formats.protocol_fields import CONCLUSION_LABEL
+from labkit.formats.protocol_fields import CONCLUSION_LABEL, RECORDED_RESULTS_LABEL
 
 
 @dataclass(frozen=True)

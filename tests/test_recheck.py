@@ -162,6 +162,31 @@ class Area(unittest.TestCase):
         # the adoption is the last step: its precondition stands beside it
         self.assertIn("report-check shows no other blocker", str(cm.exception))
 
+    def test_the_answer_line_is_read_by_the_grammar_of_every_field(self):
+        """`answer_open` reads Recorded results as every reader of a
+        protocol's fields does (`protocol_fields.labelled_fields`): a label
+        without a list marker is the field, a line inside a code fence is
+        an example and no field."""
+        self.note.write_text(
+            "**Recorded results:** <per registered id its verdict>\n" + "\n" + head()
+        )
+        with self.assertRaises(SystemExit) as cm:
+            recheck.holds(self.area, self.out, evaluate, self.note)
+        self.assertIn("has no answer yet", str(cm.exception))
+        self.note.write_text(
+            "~~~text\n- **Recorded results:** <an example>\n~~~\n" + "\n" + head()
+        )
+        with self.assertRaises(SystemExit) as cm:
+            recheck.holds(self.area, self.out, evaluate, self.note)
+        self.assertIn("numbers not in", str(cm.exception))
+        # a label written twice reads open while one of the two is
+        self.note.write_text(
+            "- **Recorded results:** 3.5\n- **Recorded results:** <open>\n\n" + head()
+        )
+        with self.assertRaises(SystemExit) as cm:
+            recheck.holds(self.area, self.out, evaluate, self.note)
+        self.assertIn("has no answer yet", str(cm.exception))
+
     def test_number_must_be_a_token(self):
         self.assertFalse(recheck._present("3.5", "13.57"))
         self.assertFalse(recheck._present("2", "run 2026-10-05"))

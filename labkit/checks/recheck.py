@@ -101,6 +101,11 @@ from labkit.formats import (
     runs,
 )
 from labkit.formats.area_state import AreaState, Measured, state_of
+from labkit.formats.protocol_fields import (
+    RECORDED_RESULTS_LABEL,
+    field_name,
+    labelled_fields,
+)
 from labkit.formats.protocol_then import as_measured, bound_protocol_file
 from labkit.formats.repo import (
     ProtocolChoiceError,
@@ -667,9 +672,21 @@ def _present(number: str, text: str) -> bool:
     return any(t.group().lstrip("+") == n for t in _NUMBER_TOKEN.finditer(text))
 
 
-ANSWER_OPEN = re.compile(
-    r"^\s*[-*]\s+\*\*Recorded results:\*\*\s*(<!--[^>]*-->\s*)?<", re.M
-)
+def answer_open(text: str) -> bool:
+    """Does a `Recorded results` field of TEXT still open with a
+    placeholder's `<`? The fields are read by the one line grammar of a
+    labelled field (`protocol_fields.labelled_fields`: outside code fences,
+    HTML comments removed); any field of that label counts, so a label
+    written twice reads open while one of them is. False without the field.
+    Not the catalogue's answer to "is this field filled"
+    (`protocol_check.FieldLine.placeholder` also knows a bare label, `TODO`
+    and a stamp's phrase): that module is doctrine, which this one does not
+    import, and the answer here only chooses which sentence `cited` refuses
+    with."""
+    name = field_name(RECORDED_RESULTS_LABEL)
+    return any(
+        f.name == name and f.value.startswith("<") for f in labelled_fields(text)
+    )
 
 
 def cited(note: Path, numbers: list[str], run_id: str) -> None:
@@ -683,7 +700,7 @@ def cited(note: Path, numbers: list[str], run_id: str) -> None:
         raise SystemExit(f"recheck: {note}: no such note")
     text = found.replace("−", "-").replace(",", ".")
     missing = sorted({n for n in numbers if not _present(n, text)})
-    if missing and ANSWER_OPEN.search(text):
+    if missing and answer_open(found):
         raise SystemExit(
             f"recheck: {note.name} has no answer yet — "
             f"`{adopt_command(note, run_id)}` writes it once that run's "
