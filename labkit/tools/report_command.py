@@ -25,6 +25,10 @@ def main(argv: list[str]) -> int:
         paths = [Path(a) for a in (rest[1:] if staged else rest)]
         repo = git_root(cwd) or cwd
         reported = report_check.hold_changed_paths(paths, repo, staged=staged)
+        # a note, never a hold: an adopted run of another schema version
+        # the paths were not compared with
+        for line in report_check.inputs_not_compared_lines(repo, paths, staged=staged):
+            print(f"report-check: {line}")
         if reported.exit != 0:
             # what to do is `next`'s step, from the state this gate judged
             # and the chains it ran
@@ -41,7 +45,9 @@ def main(argv: list[str]) -> int:
             "    every protocol of an area a path touches whose head has adopted a\n"
             "    result, and every report among PATHS citing a run (the stop\n"
             "    hook; with --staged the pre-commit: the head and the report as\n"
-            "    the index holds them, and the area's tree must equal the index)\n"
+            "    the index holds them, and the area's tree must equal the index).\n"
+            "    Names each adopted run of another schema version the paths were\n"
+            "    not compared with; the stop hook's own call of the gate does not\n"
             f"{EXIT_CONTRACT}"
         ),
     )

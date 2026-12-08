@@ -179,8 +179,10 @@ from labkit.formats.repo import (
     area_protocols,
     choose_protocol,
     git_root,
+    own_path,
     protocol_links,
     protocols_in,
+    rel_posix,
 )
 from labkit.formats.commands import (
     ADOPT,
@@ -196,7 +198,7 @@ from labkit.formats.commands import (
     withdraw_command,
 )
 from labkit.formats.runs import read_run_config, unreportable
-from labkit.formats.scope_sha import area_files, areas_touched
+from labkit.formats.scope_sha import area_files, areas_touched, inputs_not_compared
 from labkit.formats.standard_contract import (
     ANALYSIS_AUDIT,
     CHECK_SCRIPT,
@@ -1373,6 +1375,30 @@ def reached_by(paths: list[Path], repo: Path, *, staged: bool) -> Touched:
         if p not in protocols:
             protocols.append(p)
     return Touched(protocols, reports, sources)
+
+
+def inputs_not_compared_lines(
+    repo: Path, paths: list[Path], *, staged: bool
+) -> list[str]:
+    """A line per adopted run of REPO whose record is of another schema
+    version (`scope_sha.inputs_not_compared`; STAGED: the index's
+    protocols), for an area none of PATHS lies in: PATHS were not compared
+    with that run's inputs, so the area was not reached through them
+    (`scope_sha.areas_touched`). An area a path lies in is reached by that
+    path, and the gates that read the run's record there tell that it does
+    not read (`runs.read_run_config` raises for such a record). A note,
+    never a hold. The one sentence for the commit hook
+    (`agent_hooks.commit_gates`) and `report-check --if-reported`
+    (`report_command.main`); the stop does not print it."""
+    changed = {own_path(p) for p in paths}
+    return [
+        f"{rel_posix(area, repo)}: the adopted run {run_id} carries a record "
+        f"of another schema version — whether a changed file is an input of "
+        f"it was not compared; the run is reproduced with the labkit that "
+        f"wrote it"
+        for area, run_id in inputs_not_compared(repo, staged=staged)
+        if not any(area in p.parents for p in changed)
+    ]
 
 
 @dataclass(frozen=True)

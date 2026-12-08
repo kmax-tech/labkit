@@ -442,7 +442,9 @@ def areas_touched(paths: list[Path], repo: Path, *, staged: bool) -> list[Path]:
     answer as if it were not there. The one exception is an adopted run
     whose record is of another schema version: the labkit that wrote it
     reads it, its inputs are not known here, and a path outside its area
-    does not reach the area through it (`inputs_not_compared` names it).
+    does not reach the area through it. `inputs_not_compared` lists these
+    runs; the commit hook and `report-check --if-reported` print them
+    (`report_check.inputs_not_compared_lines`), the stop does not.
     The one answer for the stop, the commit's undecided gate and
     report-check."""
     root = repo.resolve()
@@ -532,12 +534,13 @@ def adopted_inputs(area: Path, protocols: list[Path]) -> list[Path]:
     directory holds no record, give none: the chain names a missing run
     where it reads the declaration. So does an adopted run whose record is
     of another schema version (`_of_another_schema`): the labkit that
-    wrote it reads it, and `inputs_not_compared` names it. Reads the
+    wrote it reads it; `inputs_not_compared` lists it, for the note of the
+    commit hook and of `report-check --if-reported`. Reads the
     protocols and the runs' records, writes nothing. Raises OSError or
     UnicodeError when a protocol does not read, BlockError when its
     `[result]` table does not (`protocol_block.declared_run`),
-    RunConfigError when an adopted run's record is missing a readable
-    file or damaged, ArtefactError when its `data=` does not read
+    RunConfigError when an adopted run's record is damaged or carries no
+    schema version, ArtefactError when its `data=` does not read
     (`runs.read_data`)."""
     out: list[Path] = []
     for protocol in protocols:

@@ -379,8 +379,24 @@ class Undecided(unittest.TestCase):
         self.assertEqual(
             out.getvalue(),
             f"claude-hook pre-commit: experiments/02-y: the adopted run {run_id} "
-            "carries a record of another schema version — whether this commit "
-            "changes an input of it was not compared; the run is reproduced "
+            "carries a record of another schema version — whether a changed "
+            "file is an input of it was not compared; the run is reproduced "
+            "with the labkit that wrote it\n",
+        )
+        # `report-check --if-reported`, called by hand on the same change,
+        # says the same sentence and holds nothing either
+        from labkit.tools import report_command
+
+        with contextlib.chdir(self.root):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = report_command.main(["--if-reported", "README.md"])
+        self.assertEqual(rc, 0, out.getvalue())
+        self.assertEqual(
+            out.getvalue(),
+            f"report-check: experiments/02-y: the adopted run {run_id} "
+            "carries a record of another schema version — whether a changed "
+            "file is an input of it was not compared; the run is reproduced "
             "with the labkit that wrote it\n",
         )
         record.write_text("{", encoding="utf-8")
