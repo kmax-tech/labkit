@@ -411,5 +411,57 @@ class CriterionBar(unittest.TestCase):
         criterion_bar.require_one_form(None, 0.05)
 
 
+class PermutedGoldAccuracy(unittest.TestCase):
+    """`criterion_bar.permuted_gold_accuracy` — the null value of an
+    accuracy in both skeletons, by hand and against every permutation."""
+
+    def test_hand_checked_cases(self):
+        from fractions import Fraction
+
+        from labkit.formats.criterion_bar import permuted_gold_accuracy
+
+        golds = ["a", "a", "a", "b"]
+        # a constant answer reaches the gold share of its class
+        self.assertEqual(permuted_gold_accuracy(["a"] * 4, golds), Fraction(3, 4))
+        self.assertEqual(permuted_gold_accuracy(["b"] * 4, golds), Fraction(1, 4))
+        # 2/4 say a (gold share 3/4), 1/4 says b (1/4), one is missing
+        self.assertEqual(
+            permuted_gold_accuracy(["a", "b", None, "a"], golds), Fraction(7, 16)
+        )
+        # any answers on balanced two-label gold reach 1/2
+        self.assertEqual(
+            permuted_gold_accuracy(["a", "a", "a", "b"], ["a", "b", "a", "b"]),
+            Fraction(1, 2),
+        )
+        # a label no item has as gold is never correct
+        self.assertEqual(permuted_gold_accuracy(["c"] * 4, golds), 0)
+
+    def test_it_is_the_mean_over_every_permutation_of_the_gold(self):
+        from fractions import Fraction
+        from itertools import permutations
+
+        from labkit.formats.criterion_bar import permuted_gold_accuracy
+
+        predictions = ["a", "b", None, "a", "c"]
+        golds = ["a", "a", "b", "c", "c"]
+        orders = list(permutations(golds))
+        correct = sum(
+            sum(1 for p, g in zip(predictions, order) if p is not None and p == g)
+            for order in orders
+        )
+        self.assertEqual(
+            permuted_gold_accuracy(predictions, golds),
+            Fraction(correct, len(orders) * len(golds)),
+        )
+
+    def test_no_items_and_unequal_lengths_are_refused(self):
+        from labkit.formats.criterion_bar import permuted_gold_accuracy
+
+        with self.assertRaisesRegex(ValueError, "no labelled items"):
+            permuted_gold_accuracy([], [])
+        with self.assertRaisesRegex(ValueError, "1 predictions for 2 gold labels"):
+            permuted_gold_accuracy(["a"], ["a", "b"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -810,7 +810,7 @@ def permutation_expectation(score: str, pairs: list[tuple]) -> Fraction:
     average, against their gold permuted uniformly — exact, no draw: each
     item's permuted label is distributed as the gold. accuracy — the sum
     over classes of the predictions' share times the gold's (a missing
-    prediction is never correct); auc — 1/2; spearman — 0 (the gold's
+    prediction is never correct; `criterion_bar.permuted_gold_accuracy`); auc — 1/2; spearman — 0 (the gold's
     ranks keep their spread under a permutation, and each item's expected
     deviation is zero); r2 — −Σ(ŷ − ȳ)² / Σ(y − ȳ)²,
     since the total sum of squares does not move under a permutation (a
@@ -822,9 +822,7 @@ def permutation_expectation(score: str, pairs: list[tuple]) -> Fraction:
         raise ValueError("permutation_expectation(): no labelled items")
     n = len(pairs)
     if score == "accuracy":
-        golds = Counter(g for _, g in pairs)
-        preds = Counter(p for p, _ in pairs if p is not None)
-        return sum((Fraction(preds[c], n) * Fraction(k, n) for c, k in golds.items()), Fraction(0))
+        return criterion_bar.permuted_gold_accuracy([p for p, _ in pairs], [g for _, g in pairs])
     if score == "auc":
         return Fraction(1, 2)
     if score == "spearman":

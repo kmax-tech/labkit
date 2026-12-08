@@ -72,7 +72,6 @@ Stamped by `labkit-init exp <name>`.
 from __future__ import annotations
 
 import re
-from collections import Counter
 import sys
 from dataclasses import dataclass
 from fractions import Fraction
@@ -235,13 +234,14 @@ def _accuracy(rows: list[dict]) -> tuple[float, int]:
 
 def _expected_correct(rows: list[dict]) -> Fraction:
     """Chance as a count: the correct answers the lane's own answers reach on
-    average against its gold permuted uniformly — exact, the sum over gold
+    average against its gold permuted uniformly — exact, labkit's one formula
+    (`criterion_bar.permuted_gold_accuracy`) times the items: the sum over gold
     labels of (answers parsed as that label) · (items with that gold) / n.
     A constant placebo answer gives the gold count of its class, any answers
-    on balanced two-label gold n/2; an empty answer matches no gold."""
-    parsed = Counter(parse_answer(r["answer"]) for r in rows)
-    golds = Counter(r["gold"] for r in rows)
-    return Fraction(sum(parsed[g] * c for g, c in golds.items()), len(rows))
+    on balanced two-label gold n/2; an empty answer matches no gold. Raises
+    ValueError for a lane without rows."""
+    answers = [parse_answer(r["answer"]) for r in rows]
+    return criterion_bar.permuted_gold_accuracy(answers, [r["gold"] for r in rows]) * len(rows)
 
 
 def _within_chance(rows: list[dict], items: int) -> bool:

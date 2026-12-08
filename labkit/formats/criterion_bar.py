@@ -11,7 +11,9 @@ belong to the run, not to the measure; docs/notes/2026-11-02-absolute-task-bar.m
 lane scores; `margin` is a lead over the null value the skeleton computes
 (the estimator's permutation expectation or refit mean, the prompt
 skeleton's null-lane accuracy). The one home of the two forms, their
-refusal and the arithmetic, so the two skeletons cannot drift apart. A
+refusal and the arithmetic, so the two skeletons cannot drift apart — and
+of the accuracy against permuted gold both compute
+(`permuted_gold_accuracy`). A
 registered value is read as written (`Fraction(str(value))`, 0.25 = 1/4):
 in floats a lane exactly at the bar would fail by one ulp. Pure: nothing here
 reads or writes a file.
@@ -19,6 +21,8 @@ reads or writes a file.
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Sequence
 from fractions import Fraction
 
 #: the two constants, by their names in the [[promise]] table
@@ -76,3 +80,31 @@ def bar_of(
         return Fraction(str(at_least))
     assert margin is not None  # require_one_form said so
     return null_value + Fraction(str(margin))
+
+
+def permuted_gold_accuracy(
+    predictions: Sequence[object], golds: Sequence[object]
+) -> Fraction:
+    """The accuracy PREDICTIONS reach, on average, against their GOLDS
+    permuted uniformly — exact, no draw: each item's permuted label is
+    distributed as the gold, so it is the sum over the gold labels of (the
+    share of predictions that are that label) · (the share of items with
+    that gold). A missing prediction (None) is never correct. A constant
+    prediction gives the gold share of its class, any predictions on
+    balanced two-label gold 1/2. The null value of an accuracy in both
+    skeletons: the estimator's `permutation_expectation`, the prompt
+    skeleton's chance count (`_expected_correct`, this times the items).
+    Raises ValueError without items or when the two differ in length."""
+    n = len(golds)
+    if n == 0:
+        raise ValueError("permuted_gold_accuracy(): no labelled items")
+    if len(predictions) != n:
+        raise ValueError(
+            f"permuted_gold_accuracy(): {len(predictions)} predictions for {n} "
+            "gold labels — one prediction per item, None for a missing one"
+        )
+    predicted = Counter(p for p in predictions if p is not None)
+    return sum(
+        (Fraction(predicted[g], n) * Fraction(k, n) for g, k in Counter(golds).items()),
+        Fraction(0),
+    )
