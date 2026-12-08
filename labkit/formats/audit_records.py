@@ -640,9 +640,7 @@ def _fix_verdicts(path: Path, rows: object) -> tuple[FixVerdict, ...]:
 _FINDING_HEADER = protocol_block.array_header("finding")
 #: a one-line `status = …`, `reason = …` or `effect = …` — the lines a
 #: decision rewrites
-_DECISION_LINE = re.compile(
-    r"""^(\s*(status|reason|effect)\s*=\s*)(?:"(?:[^"\\]|\\.)*"|'[^']*')(\s*(?:#.*)?)$"""
-)
+_DECISION_LINE = protocol_block.one_line_string(r"(?P<key>status|reason|effect)")
 
 
 #: the opening of a multi-line decision value (`reason = """…"""` or `'''…'''`)
@@ -729,7 +727,7 @@ def _decision_lines(
             one = _DECISION_LINE.match(first)
             opened = None if one else _DECISION_OPEN.match(first)
             if one:
-                at[one.group(2)] = (i, i + 1, one.group(1), one.group(3))
+                at[one["key"]] = (i, i + 1, one["head"], one["tail"])
             elif opened:
                 closed = _multi_line_end(lines, i, opened)
                 if closed is None:

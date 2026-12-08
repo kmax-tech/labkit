@@ -225,6 +225,44 @@ class TomlString(unittest.TestCase):
             protocol_block.toml_string("bad \ud800 byte")
 
 
+class OneLineString(unittest.TestCase):
+    """`one_line_string` is the one pattern of a `key = <string>` line a
+    rewrite in place replaces (a promise's sentence, a finding's decision):
+    what it takes for one line, and that `head + toml_string(value) + tail`
+    reads back as the new value."""
+
+    PATTERN = protocol_block.one_line_string(r"(?P<key>status|reason)")
+
+    def test_every_written_value_is_one_such_line_and_is_replaced_whole(self):
+        for value in TomlString.TRICKY:
+            with self.subTest(value=value):
+                line = f"  reason = {protocol_block.toml_string(value)}  # why"
+                m = self.PATTERN.match(line)
+                assert m is not None, line
+                self.assertEqual((m["key"], m["head"]), ("reason", "  reason = "))
+                self.assertEqual(m["tail"], "  # why")
+                new = m["head"] + protocol_block.toml_string("new") + m["tail"]
+                self.assertEqual(tomllib.loads(new)["reason"], "new")
+
+    def test_a_literal_string_is_one_line_too(self):
+        m = self.PATTERN.match("status = 'open'")
+        assert m is not None
+        self.assertEqual((m["head"], m["tail"]), ("status = ", ""))
+
+    def test_what_is_no_one_line_string_of_the_key_does_not_match(self):
+        for line in (
+            'reason = """opens a multi-line value',
+            "reason = " + "'''opens a multi-line value",
+            'reason = "never closed',
+            'reason = "closed" and more',
+            "reason = 3",
+            'other = "value"',
+            '# reason = "a comment"',
+        ):
+            with self.subTest(line=line):
+                self.assertIsNone(self.PATTERN.match(line))
+
+
 RUN = "2026-10-21T13-40-06_ad5f"
 
 

@@ -474,13 +474,13 @@ def set_report(text: str, value: str, *, force: bool) -> str:
 #: `criterion-1 sentence` — the word before "sentence" is a promise id
 #: (`promises.is_block_id`), else the label is a prose field's
 SENTENCE_LABEL = re.compile(r"^\s*(\S+)\s+sentence\s*$", re.I)
-#: a one-line `sentence = <string>` with an optional comment, the key bare
-#: or quoted, the value a basic or a literal string — the form a fill rewrites
-_ONE_LINE_SENTENCE = re.compile(
-    r"""^(\s*(?:sentence|"sentence"|'sentence')\s*=\s*)"""
-    r"""(?:"(?:[^"\\]|\\.)*"|'[^']*')(\s*(?:#.*)?)$"""
-)
-_SENTENCE_KEY = re.compile(r"""^\s*(?:sentence|"sentence"|'sentence')\s*=""")
+#: the key `sentence` as TOML reads it: bare or quoted
+_SENTENCE_KEY_SPELLINGS = r"""sentence|"sentence"|'sentence'"""
+#: a one-line `sentence = <string>` with an optional comment — the form a
+#: fill rewrites
+_ONE_LINE_SENTENCE = protocol_block.one_line_string(_SENTENCE_KEY_SPELLINGS)
+#: a line that opens a promise's sentence, whatever its value's spelling
+_SENTENCE_KEY = re.compile(rf"^\s*(?:{_SENTENCE_KEY_SPELLINGS})\s*=")
 
 
 def sentence_lines(text: str) -> dict[str, int]:
@@ -560,7 +560,7 @@ def fill_sentence(text: str, pid: str, value: str, force: bool = False) -> str:
             f"— edit it in the TOML head by hand"
         )
     ending = lines[n - 1][len(body) :]
-    lines[n - 1] = m.group(1) + protocol_block.toml_string(value) + m.group(2) + ending
+    lines[n - 1] = m["head"] + protocol_block.toml_string(value) + m["tail"] + ending
     new = "".join(lines)
     after = promises.parse_block(new)
     written = {p.id: p.sentence for p in after.promises} if after else {}

@@ -252,6 +252,22 @@ def toml_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False).translate(_TOML_RAW_UNSAFE)
 
 
+def one_line_string(key: str) -> re.Pattern[str]:
+    """A line `KEY = <string>` whose value is a TOML string on one line — a
+    basic one (`"…"`, escapes allowed) or a literal one (`'…'`) — with
+    spaces and a trailing comment allowed: the form a rewrite in place
+    replaces by `toml_string` (a promise's sentence, a finding's decision).
+    KEY is a regular expression for the key as the caller reads it, which
+    may hold groups of its own. The match names `head`, the line up to the
+    value, and `tail`, what follows the value; a rewritten line is
+    `head + toml_string(value) + tail`. A multi-line string (`\"\"\"`) does
+    not match."""
+    return re.compile(
+        rf"""^(?P<head>\s*(?:{key})\s*=\s*)"""
+        r"""(?:"(?:[^"\\]|\\.)*"|'[^']*')(?P<tail>\s*(?:#.*)?)$"""
+    )
+
+
 #: the heading of the protocol's run list, one entry per run_id — written
 #: by `protocol-fill --from-run`, outside the prose budget (`protocol-check`)
 RUNS_HEADING = re.compile(r"^## Runs\b")
