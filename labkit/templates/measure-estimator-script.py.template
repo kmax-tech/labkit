@@ -1037,6 +1037,10 @@ def main() -> None:
     cfg = replace(CONFIG, predictor_sha=predictor_digests())
     if args.seed is not None:
         cfg = replace(cfg, seed=args.seed)
+    if not ITEMS.is_file():
+        # a missing file would read as no items: every mode below would pass on nothing
+        ap.error(f"{ITEMS}: no prepared items — write them first "
+                 "(scripts/00_prepare.py), then show, probe or measure")
     items = read_jsonl(ITEMS)
 
     if args.show is not None:          # `is not None`: `--show 0` must not start a run

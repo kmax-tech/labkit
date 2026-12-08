@@ -469,8 +469,27 @@ class ApplySkeleton(unittest.TestCase):
         )
         self.assertGreater(m["quality_check_2_null_band"], 0)
 
+    def test_show_refuses_a_missing_items_file(self):
+        # a missing file would read as no items, and --show would pass on
+        # nothing — as `lanes.Lanes.main` refuses it for the prompt skeleton
+        _, measure = self.measure_module("apply")
+        self.assertFalse(measure.ITEMS.is_file())
+        err = io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["01_measure.py", "--show", "2"]),
+            mock.patch.object(measure, "predictor_digests", return_value={}),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as left,
+        ):
+            measure.main()
+        self.assertEqual(left.exception.code, 2)
+        self.assertIn("no prepared items", err.getvalue())
+
     def test_main_refuses_before_the_run_opens(self):
         _, measure = self.measure_module("apply")
+        # the items file exists; what it holds is the stand-in's below
+        measure.ITEMS.parent.mkdir(parents=True, exist_ok=True)
+        measure.ITEMS.write_text("", encoding="utf-8")
         with (
             mock.patch.object(sys, "argv", ["01_measure.py"]),
             mock.patch.object(
@@ -1029,6 +1048,9 @@ class ApplySkeleton(unittest.TestCase):
         primary.write_bytes(b"primary model")
         null.write_bytes(b"null model")
         measure.PREDICTOR_FILES.update(primary=primary, null=null)
+        # the items file exists; what it holds is the stand-in's below
+        measure.ITEMS.parent.mkdir(parents=True, exist_ok=True)
+        measure.ITEMS.write_text("", encoding="utf-8")
         with (
             mock.patch.object(sys, "argv", ["01_measure.py"]),
             mock.patch.object(measure, "read_jsonl", return_value=self.items()),
