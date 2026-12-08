@@ -30,7 +30,7 @@ A second answer to any of these questions is drift: move the caller to the home,
 
 ## How is a string written into TOML — a finding's or a review's field, a promise sentence, the head of a report's discussion block?
 
-`protocol_block.toml_string` (one line that reads back through tomllib unchanged; a lone surrogate refused with its cause)
+`protocol_block.toml_string` (one line that reads back through tomllib unchanged; a lone surrogate refused with its cause); a `key = <string>` line that a rewrite in place replaces (a promise's sentence, a finding's decision) is matched by `protocol_block.one_line_string`, basic and literal strings alike
 
 ## Which prompt does a protocol register, and does a sent prompt match it?
 
@@ -126,7 +126,7 @@ A second answer to any of these questions is drift: move the caller to the home,
 
 ## How are a JSONL file's lines turned into objects?
 
-`jsonl.objects` (every line, `_meta` skipped, an unreadable line named), `jsonl.data_rows`; `batch.Store` keeps the torn-last-line loop that is its own
+`jsonl.objects` (every line, an unreadable line named), `jsonl.data_rows` (the `_meta` header left out; `numbered_data_rows` keeps each row's line number, as the stamped prepare scripts read their source); `batch.Store` keeps the torn-last-line loop that is its own
 
 ## What answers under a models.toml alias today?
 
@@ -255,6 +255,22 @@ the head's `report` (`protocol_block.Head.report`, read by `protocol_block.repor
 ## Does a review uphold a decision as it stands now, under the claim the protocol makes now?
 
 `reviews.upholding` (a review of that record, its code and its run as shown, of the claim's digest `reviews.claim_digest` over `protocol_check.reported_claim`, holding the decision's digest `finding_decisions.decision_digest`, every such draw saying `upheld`), `reviews.contested` (another draw settles nothing) — both by the one rule over the draws on a state, `reviews.released_by` and `reviews.first_not_upheld`, which release a report claim's decision as well (`report_reviews.upheld`, `report_reviews.not_upheld`); `reviews.once_not_upheld` (was a decision on this finding ever not upheld — then closing it owes a review too), `reviews.state` for the gate's sentence
+
+## How is a second reviewer's file read — its verdicts on findings, on report claims?
+
+`reviews.read_judged_rows`, under the names of the file's kind: `reviews.REVIEW_LAYOUT` (`read_review`), `report_reviews.CLAIM_REVIEW_LAYOUT` (`read_claim_review`)
+
+## Where is the Recorded results field, and is it written yet?
+
+`protocol_fields.labelled_fields` under `protocol_fields.RECORDED_RESULTS_LABEL` (the field as the line grammar of every labelled field reads it); `protocol_check.recorded_results_field` (its value once written — whether a field is filled is the catalogue's question, `FieldLine.placeholder`). `recheck.answer_open` reads the field by that grammar and asks only whether its value opens with a placeholder's `<`: `recheck` is core and does not import the catalogue ([Core and doctrine](architecture.md#core-and-doctrine))
+
+## Which files of a directory count as its data?
+
+`provenance.visible_files` (none hidden, no bytecode; the files a run's digest and row count cover — `nested=False` for the directory's own files, what the quick skeleton's `visible` counts)
+
+## What accuracy do predictions reach against their gold permuted?
+
+`criterion_bar.permuted_gold_accuracy` (exact; the estimator skeleton's `permutation_expectation` and the prompt skeleton's `_expected_correct` call it)
 
 ## What does a file say at a git state — the index, HEAD?
 

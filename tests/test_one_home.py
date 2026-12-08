@@ -45,6 +45,9 @@ IN_TEMPLATES = {
     "a tier rule read off the head",
     "an adopt command spelled by hand",
     "a criterion bar computed by hand",
+    "a JSONL line parsed by hand",
+    "a directory's visible files listed by hand",
+    "an accuracy against permuted gold computed by hand",
 }
 
 #: (what, the shape of a copy, the module(s) where it belongs)
@@ -493,6 +496,50 @@ RULES: list[tuple[str, str, set[str]]] = [
         r"cited_rule\(\s*[\"'](LAB|CODE)-\d",
         {"gate"},
     ),
+    # a `key = <string>` line a rewrite in place replaces is matched by one
+    # pattern, basic and literal strings alike:
+    # `protocol_block.one_line_string`. The shape is the body of a basic
+    # string as a regex spells it
+    (
+        "a one-line TOML string matched by hand",
+        r"\(\?:\[\^\"\\\\\]\|\\\\\.\)\*",
+        {"protocol_block"},
+    ),
+    # a second reviewer's file — of findings or of report claims — is read
+    # by one reader under the file's own names: `reviews.read_judged_rows`.
+    # The shape is the refusal of its rows and of its counts
+    (
+        "a second reviewer's file read by hand",
+        r"must be one or more \[\[|counts \{counts\} are not the",
+        {"reviews"},
+    ),
+    # which entries of a directory count — none hidden, no bytecode — has
+    # one answer, the one a run's digest follows:
+    # `provenance.visible_files` (`nested=False` for the directory's own)
+    (
+        "a directory's visible files listed by hand",
+        r"\.is_file\(\) and not \w+\.name\.startswith\(\"\.\"\)",
+        {"provenance"},
+    ),
+    # the accuracy predictions reach against their gold permuted is one
+    # formula for both skeletons: `criterion_bar.permuted_gold_accuracy`.
+    # The shape is the two spellings the skeletons had, a product summed
+    # over `golds.items()`; a copy under other names is not seen
+    (
+        "an accuracy against permuted gold computed by hand",
+        r"\[\w+\][^\n]*\*[^\n]*for \w+, \w+ in golds\.items\(\)",
+        {"criterion_bar"},
+    ),
+    # the Recorded results field is found by the line grammar of every
+    # labelled field, under the label's one constant:
+    # `protocol_fields.labelled_fields`, `RECORDED_RESULTS_LABEL`
+    # (`recheck.answer_open`, `protocol_check.recorded_results_field`). The
+    # shape is the field's line spelled as a regex of its own
+    (
+        "the Recorded results line matched by hand",
+        r"\\\*\\\*Recorded results",
+        {"protocol_fields"},
+    ),
 ]
 
 
@@ -880,6 +927,21 @@ class OneHome(unittest.TestCase):
                 'rule=cited_rule("LAB-067 A prompt has one home, which the run freezes"),'
             ),
             "a review's name part spelled by hand": 'name_minute(when) + "-claim-review",',
+            "a one-line TOML string matched by hand": (
+                'LINE = re.compile(r"""^(\\s*run\\s*=\\s*)(?:"(?:[^"\\\\]|\\\\.)*"|\'[^\']*\')$""")'
+            ),
+            "a second reviewer's file read by hand": (
+                'f"{path}: `verdict` must be one or more [[verdict]] tables"'
+            ),
+            "a directory's visible files listed by hand": (
+                'return sorted(p for p in d.iterdir() if p.is_file() and not p.name.startswith("."))'
+            ),
+            "an accuracy against permuted gold computed by hand": (
+                "return Fraction(sum(parsed[g] * c for g, c in golds.items()), len(rows))"
+            ),
+            "the Recorded results line matched by hand": (
+                'OPEN = re.compile(r"^\\s*[-*]\\s+\\*\\*Recorded results:\\*\\*\\s*<", re.M)'
+            ),
         }
         for what, shape, _ in RULES:
             with self.subTest(what=what):
