@@ -806,6 +806,7 @@ Calls:
 Calls:
 
 - `runlog._repeat_draw` — (repeat_of, draw, config) for config.json, before mkdir and under the index lock the caller holds: a repeat draws a completed primary run of this area again, comparable in protocol, promise block, config and inputs (`answering_run.repeat_mismatch`) — else a refusal.
+- `runlog.Run._write_record` — config.json — what this run was, written once at start — plus the script snapshot, the dirty-tree patch and the imported code (`code_repos.write_code`).
 - `runlog.Run._write_start_file` — The run's start file (`run_starts`): its id, the protocol id it is bound to ("" unbound), the time now in UTC and RUN_KIND, whole and synced to disk, outside the run's directory.
 
 **At this station:**
@@ -824,5 +825,6 @@ Calls:
 | Function | Grade | Evidence kind | Rule | Tells | Next |
 |---|---|---|---|---|---|
 | `runlog._repeat_parent` | exit | none | not recorded | runlog: {…} is itself a repeat of {…} | repeat the primary run: `repeat_of={…}` |
+| `runlog.Run._untracked_sources` | exit | none | not recorded | runlog: the untracked files beside the script could not be listed, so they cannot be copi… | repair what git names, then start the run again |
 | `start_check.completed_parent` | exit | none | not recorded | runlog: {…}={…}: {…} | restore the run record the sentence names as runlog wrote it (`{…}` where git holds it) |
 | `start_check.completed_parent` | exit | none | not recorded | runlog: {…}={…} names no completed run under {…} ({…}){…} | name a completed run of this area by its id (its folder under {…} holds a completion.json) |

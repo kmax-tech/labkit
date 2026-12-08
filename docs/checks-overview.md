@@ -2,7 +2,7 @@
 
 Generated, do not edit: `python -m labkit.tools.check_overview` writes this page from the source and from `docs/checks-reach.tsv`, and `tests/test_check_overview.py` holds it equal to what the command writes. After a change to a finding site run the command again; the reach columns change only with a traced run of the suite (`python -m labkit.tools.test_inventory --reach docs/checks-reach.tsv`).
 
-360 finding sites: 268 gate findings, 86 exits (`raise SystemExit(<message>)`), 6 printed lines. Reach as traced: 4942 passed, 4 skipped, 7984 subtests passed in 630.80s (0:10:30). 0 sites are not in that trace (added or reworded since, or the reach file holds no row yet), 0 rows of the trace name a site that is gone and are left out, the 6 printed lines are never traced.
+361 finding sites: 268 gate findings, 87 exits (`raise SystemExit(<message>)`), 6 printed lines. Reach as traced: 4942 passed, 4 skipped, 7984 subtests passed in 630.80s (0:10:30). 1 sites are not in that trace (added or reworded since, or the reach file holds no row yet), 0 rows of the trace name a site that is gone and are left out, the 6 printed lines are never traced.
 
 How to read it. *Tells* is the constant text of the site's message, every value as `{…}` — the site's own words, not the name of the condition it checks; which condition a site holds, and whether a test asserts it, is established by reading the code and the test. *Rule* is the rule assignment the finding records as data; an exit and a printed line record none. *Reached*: `direct` — some test entered below a whole command; `only through commands`; `unreached`. Reaching a site is not asserting it. *Rule tests* counts the tests marked `rule` among those that reach the site. The commands of a module are a static estimate (a call graph by name), not a trace. Line numbers are left out on purpose: `python -m labkit.tools.check_inventory` prints them.
 
@@ -560,6 +560,7 @@ How to read it. *Tells* is the constant text of the site's message, every value 
 | `_decide_origins_and_warn` | {…} | exit | exit | none | not recorded | direct | 7 | 0 | `tests/test_input_origins.py`, `tests/test_public_api.py` |
 | `Run._write_start_file` | runlog: {…} exists — a run with the id {…} started before, and its start file is never ov… | exit | exit | none | not recorded | direct | 1 | 0 | `tests/test_run_starts.py` |
 | `Run._write_start_file` | runlog: the start of {…} could not be recorded in {…}: {…} — the run did not start, and n… | exit | exit | none | not recorded | direct | 1 | 0 | `tests/test_run_starts.py` |
+| `Run._untracked_sources` | runlog: the untracked files beside the script could not be listed, so they cannot be copi… | exit | exit | none | not recorded | not in the last trace | — | — | — |
 | `_require_no_open_twin` | runlog: {…} is still measuring in {…}: {…} — a second measurement beside it would read an… | exit | exit | none | not recorded | direct | 1 | 0 | `tests/test_runlog_wait.py` |
 
 ## `labkit/run/start_check.py`

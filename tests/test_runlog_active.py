@@ -219,6 +219,32 @@ class TestUntrackedSourceSnapshot(unittest.TestCase):
                 provenance.snapshot_untracked_sources(d)
             self.assertIn("fatal: broken", str(raised.exception))
 
+    def test_a_run_start_tells_a_refused_listing_in_a_sentence(self):
+        # the start refuses as its other refusals read, not with git's
+        # error as a traceback, and leaves no run directory
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from labkit.formats import repo
+
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td).resolve()
+            self._repo(d)
+            refused = repo.GitError("git ls-files in scripts: fatal: broken")
+            with (
+                mock.patch.object(
+                    runlog, "snapshot_untracked_sources", side_effect=refused
+                ),
+                self.assertRaises(SystemExit) as raised,
+            ):
+                runlog.Run("t", config={}, base_dir=d)
+            said = str(raised.exception)
+            self.assertIn("runlog: the untracked files beside the script", said)
+            self.assertIn("fatal: broken", said)
+            self.assertIn("the run did not start", said)
+            self.assertEqual(list((d / "runs").glob("*")), [])
+
     def test_outside_a_git_repo_nothing_falls_over(self):
         import sys
         import tempfile

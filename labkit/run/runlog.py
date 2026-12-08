@@ -496,8 +496,8 @@ class Run:
     header and a leak), and leaves no run directory behind. A start file
     that cannot be written, or exists already, is a SystemExit in 3 after
     mkdir, and the directory is removed. A listing of the untracked
-    sources that git refuses is a `repo.GitError` in 3
-    (`provenance.snapshot_untracked_sources`), the directory removed too.
+    sources that git refuses is a SystemExit in 3 too
+    (`_untracked_sources`), the directory removed.
     `class run` is the context manager around this."""
 
     #: the run's id: its directory's name and its row in the run index
@@ -679,6 +679,24 @@ class Run:
             else out.with_name(f"{out.stem}_draw{self.draw}{out.suffix}")
         )
 
+    def _untracked_sources(self) -> list[str]:
+        """The untracked files beside the script, copied into the run's
+        directory (`provenance.snapshot_untracked_sources`). Raises
+        SystemExit naming git's refusal when git cannot list them, as every
+        other refusal of a start reads: the copy would be missing where the
+        record says nothing is untracked."""
+        try:
+            return snapshot_untracked_sources(self.dir)
+        except repo.GitError as exc:
+            raise SystemExit(
+                with_way_out(
+                    f"runlog: the untracked files beside the script could not "
+                    f"be listed, so they cannot be copied into the run — {exc}; "
+                    f"the run did not start, and no run directory is left",
+                    "repair what git names, then start the run again",
+                )
+            ) from exc
+
     def _write_record(self, provenance: Provenance) -> None:
         """config.json — what this run was, written once at start — plus the
         script snapshot, the dirty-tree patch and the imported code
@@ -699,7 +717,7 @@ class Run:
             "repeat_cost": self._repeat_cost,
             "promises": self._promises,
             "script_sha": snapshot_script(self.dir),
-            "untracked_sources": snapshot_untracked_sources(self.dir),
+            "untracked_sources": self._untracked_sources(),
             "pid": os.getpid(),  # lets `active()` tell running from crashed
             "git": provenance.git,
             "git_full": provenance.git_full,
