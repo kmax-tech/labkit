@@ -13,13 +13,16 @@ from labkit.gates import hook_pre_run
 from labkit.gates import hook_session
 from labkit.formats import console
 from labkit.formats.files import Unread
+from labkit.formats.machine_config import MachineConfigError
 from labkit.gates import agent_hooks
 
 
 def main(argv: list[str]) -> int:
     """Command line of `claude-hook`: dispatch the hook named in argv, the
     event JSON on stdin. A failed read no check caught (`files.Unread`) is
-    told on stderr and exits 1."""
+    told on stderr and exits 1, and so are settings of the machine that do
+    not read (`machine_config.MachineConfigError`, raised by the hook's
+    first git call)."""
     if not argv or console.asks_help(argv):
         text = (
             (__doc__ or "").strip().splitlines()[0] + "\n"
@@ -28,19 +31,19 @@ def main(argv: list[str]) -> int:
             "       claude-hook sessions [--run RUN_ID]\n"
             "exit codes: pre-run 0 or 2 (block); stop 0 or 2 (keep working); "
             "post-change 0; pre-commit 0 or 1 (held); sessions 0 or 1 (none "
-            "made the run); usage error 2; a failed read no check caught 1; "
-            "settings of the machine that do not read (~/.labkit/config.toml) 2"
+            "made the run); usage error 2; a failed read no check caught 1, "
+            "settings of the machine that do not read (~/.labkit/config.toml) "
+            "among them"
         )
         return console.usage("claude-hook", text, asked=bool(argv))
     try:
         return _dispatch(argv)
-    except Unread as exc:
+    except (Unread, MachineConfigError) as exc:
         # exit 1, never the 2 `console.exit_with` gives a failed read: 2
         # blocks a stop or a run on every turn for a check that could not
-        # run, and 1 holds the commit. The machine's settings are the
-        # exception and never come here: `console.exit_with` reads them
-        # before this main and ends with 2 — no hook checks anything while
-        # the git program is in doubt, and one line of the file ends it
+        # run, and 1 holds the commit. Settings of the machine that do not
+        # read are such a failed read: with exit 1 a run starts and a stop
+        # passes without the hook's checks, told on stderr
         console.refuse(f"claude-hook {argv[0]}", f"could not check — {exc}")
         return 1
 

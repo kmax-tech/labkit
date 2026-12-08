@@ -82,7 +82,7 @@ A second answer to any of these questions is drift: move the caller to the home,
 
 ## Which program is git?
 
-`machine_config.git_program`: the executable the machine's settings file names (`~/.labkit/config.toml`, `git_program`), else `git` as PATH finds it. `repo.git_run` and `repo.blob_bytes` start it; no other module of the package reads the file, and `console.exit_with` checks once before a command's main (`machine_config.require_usable`), so settings that do not read end the command with exit 2.
+`machine_config.git_program`: the executable the machine's settings file names (`~/.labkit/config.toml`, `git_program`), else `git` as PATH finds it. `repo.git_run` and `repo.blob_bytes` start it; no other module of the package reads the file. Settings that do not read raise `machine_config.MachineConfigError` at the first git call — no `ValueError`, so no check's catch of its own reader's error takes it; `console.exit_with` ends a console command with exit 2 (`codex-hook` among them), `claude_hooks.main` with exit 1; a script that calls the library with no such entry around it gets the exception.
 
 ## Keep a git answer for the rest of a command
 

@@ -6,14 +6,16 @@ here: without the file or the line it is `git` on PATH, as before; a path
 that names no executable file, a key labkit does not know and a file that
 does not read end with a sentence naming the file; `repo.git_run` and
 `repo.blob_bytes` start the named program and leave the environment of
-every process as it is; a command whose settings file does not read ends
-before it checks anything.
+every process as it is; settings that do not read end a command at its
+first git call (exit 2, `claude-hook` exit 1) and leave a command that
+calls no git alone.
 """
 
 from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import stat
@@ -24,7 +26,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from labkit.formats import console, machine_config, repo
+from labkit.formats import console, files, machine_config, repo
 import repo_fixture
 
 
@@ -251,61 +253,126 @@ class LabkitsOwnGitCalls(unittest.TestCase):
         self.assertNotIsInstance(raised.exception, repo.GitError)
 
 
-class ACommandsStart(unittest.TestCase):
-    """`console.exit_with` reads the settings before the command's main runs."""
+class ACommandUnderBrokenSettings(unittest.TestCase):
+    """Settings that do not read end a command at its first git call, not
+    at its start."""
 
-    def exit_of(self, config_text: str) -> tuple[int, str, list[str]]:
-        """(exit code, stderr, what main did) of a command run under a
-        settings file holding CONFIG_TEXT."""
+    BROKEN = 'git_program = "/no/such/git"\n'
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name).resolve()
+        self.root = self.tmp / "repo"
+        self.root.mkdir()
+        repo_fixture.init_repo(self.root)
+        self.config = self.tmp / "config.toml"
+        self.config.write_text(self.BROKEN, encoding="utf-8")
+
+    def exit_of(self, calls_git: bool) -> tuple[int, str, list[str]]:
+        """(exit code, stderr, what main did) of a command under the broken
+        settings file whose main makes a git call (CALLS_GIT) or none."""
         ran: list[str] = []
 
         def main(argv: list[str]) -> int:
             ran.append("main")
+            if calls_git:
+                repo.head_sha(self.root)
+                ran.append("after git")
             return 0
 
-        with tempfile.TemporaryDirectory() as d:
-            config = Path(d) / "config.toml"
-            config.write_text(config_text, encoding="utf-8")
-            err = io.StringIO()
-            with (
-                mock.patch.dict(os.environ, {machine_config.CONFIG_ENV: str(config)}),
-                mock.patch.object(sys, "argv", ["some-command"]),
-                contextlib.redirect_stderr(err),
-                self.assertRaises(SystemExit) as left,
-            ):
-                console.exit_with(main)
+        err = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, {machine_config.CONFIG_ENV: str(self.config)}),
+            mock.patch.object(sys, "argv", ["some-command"]),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as left,
+        ):
+            console.exit_with(main)
         code = left.exception.code
         assert isinstance(code, int)
         return code, err.getvalue(), ran
 
-    def test_a_path_that_names_no_file_ends_the_command_before_main(self):
-        code, told, ran = self.exit_of('git_program = "/no/such/git"\n')
+    def module_run(
+        self, module: str, *args: str, stdin: str = ""
+    ) -> subprocess.CompletedProcess[str]:
+        """`python -m MODULE ARGS` in the repo, under the broken settings file."""
+        return subprocess.run(
+            [sys.executable, "-m", module, *args],
+            input=stdin,
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            env={**os.environ, machine_config.CONFIG_ENV: str(self.config)},
+        )
+
+    def test_a_command_that_calls_no_git_runs(self):
+        self.assertEqual(self.exit_of(calls_git=False), (0, "", ["main"]))
+
+    def test_the_first_git_call_ends_the_command_with_exit_2(self):
+        code, told, ran = self.exit_of(calls_git=True)
         self.assertEqual(code, 2)
-        self.assertEqual(ran, [])
+        self.assertEqual(ran, ["main"])
         self.assertIn("some-command:", told)
         self.assertIn("git_program", told)
         self.assertIn("/no/such/git", told)
+        self.assertNotIn("Traceback", told)
 
-    def test_a_hook_ends_with_2_before_it_reads_its_event(self):
-        # the hooks' own rule is exit 1 for a failed read (`claude_hooks.main`);
-        # the machine's settings are refused before that main is reached
-        with tempfile.TemporaryDirectory() as d:
-            config = Path(d) / "config.toml"
-            config.write_text('git_program = "/no/such/git"\n', encoding="utf-8")
-            hook = subprocess.run(
-                [sys.executable, "-m", "labkit.gates.claude_hooks", "stop"],
-                input="this is no event JSON",
-                capture_output=True,
-                text=True,
-                env={**os.environ, machine_config.CONFIG_ENV: str(config)},
-            )
-        self.assertEqual(hook.returncode, 2, hook.stderr)
+    def test_the_error_is_none_of_the_classes_a_check_catches_for_its_reader(self):
+        # a check catches its reader's error (`except ReadError`, `except
+        # ValueError`) and makes a finding of it; held here is the class
+        # only — that the settings error is none of them — not a check run
+        for caught in (files.Unread, files.ReadError, ValueError, OSError):
+            self.assertFalse(issubclass(machine_config.MachineConfigError, caught))
+
+    def test_a_hook_prints_its_help(self):
+        asked = self.module_run("labkit.gates.claude_hooks", "--help")
+        self.assertEqual(asked.returncode, 0, asked.stderr)
+        self.assertIn("usage: claude-hook", asked.stdout)
+
+    def test_the_claude_stop_hook_ends_with_1_not_2(self):
+        # the hooks' own rule for a check that could not run
+        # (`claude_hooks.main`): 2 would hold every stop until the file is
+        # repaired
+        hook = self.module_run(
+            "labkit.gates.claude_hooks",
+            "stop",
+            stdin=json.dumps({"cwd": str(self.root), "session_id": "s"}),
+        )
+        self.assertEqual(hook.returncode, 1, hook.stderr)
+        self.assertIn("claude-hook stop: could not check", hook.stderr)
         self.assertIn("git_program", hook.stderr)
         self.assertNotIn("Traceback", hook.stderr)
 
-    def test_an_empty_settings_file_lets_the_command_run(self):
-        code, told, ran = self.exit_of("")
-        self.assertEqual((code, told, ran), (0, "", ["main"]))
+    def test_the_claude_hook_before_a_command_ends_with_1_not_2(self):
+        # 1 lets the agent's command start, without the hook's check
+        hook = self.module_run(
+            "labkit.gates.claude_hooks",
+            "pre-run",
+            stdin=json.dumps(
+                {
+                    "cwd": str(self.root),
+                    "session_id": "s",
+                    "tool_name": "Bash",
+                    "tool_input": {"command": "ls"},
+                }
+            ),
+        )
+        self.assertEqual(hook.returncode, 1, hook.stderr)
+        self.assertIn("claude-hook pre-run: could not check", hook.stderr)
+        self.assertIn("git_program", hook.stderr)
+        self.assertNotIn("Traceback", hook.stderr)
+
+    def test_the_commit_hook_holds_the_commit_with_1(self):
+        hook = self.module_run("labkit.gates.claude_hooks", "pre-commit")
+        self.assertEqual(hook.returncode, 1, hook.stderr)
+        self.assertIn("claude-hook pre-commit: could not check", hook.stderr)
+        self.assertIn("git_program", hook.stderr)
+        self.assertNotIn("Traceback", hook.stderr)
+
+    def test_an_empty_settings_file_lets_the_git_call_through(self):
+        self.config.write_text("", encoding="utf-8")
+        self.assertEqual(self.exit_of(calls_git=True), (0, "", ["main", "after git"]))
 
 
 class TheSuiteReadsNoMachine(unittest.TestCase):

@@ -20,10 +20,14 @@ A setting of the machine is in no repository and in no run's record, so the
 file holds nothing that can change a reported number (`KEYS`).
 
 `LABKIT_CONFIG` names another file instead; that file must exist. labkit's
-test suite sets it, so that no test reads the machine it runs on.
+test suite sets it to an empty file: the variable reaches the commands the
+suite starts as processes of their own, so neither a test nor such a command
+reads the settings of the machine the suite runs on.
 
-The file is read at every call and nothing is kept: a change holds from the
-next git call on.
+The file is read at every git call and at no other time, and nothing is
+kept: a change holds from the next git call on, and a command that calls no
+git — one that only prints its help — runs whatever the file holds. Settings
+that do not read end the first git call with `MachineConfigError`.
 """
 
 from __future__ import annotations
@@ -32,8 +36,6 @@ import os
 import tomllib
 from pathlib import Path
 from typing import Final
-
-from labkit.formats.files import ReadError
 
 #: the environment variable that names another settings file
 CONFIG_ENV: Final = "LABKIT_CONFIG"
@@ -45,9 +47,17 @@ GIT_ON_PATH: Final = "git"
 KEYS: Final = frozenset({GIT_PROGRAM_KEY})
 
 
-class MachineConfigError(ReadError):
+class MachineConfigError(Exception):
     """The machine's settings file does not read, or names a git program
-    that is no executable file. The sentence names the file."""
+    that is no executable file. The sentence names the file.
+
+    Deliberately no `files.Unread` and no `ValueError`: a check that makes a
+    git call catches its own reader's error (`except ReadError`, `except
+    ValueError`) and turns it into a finding about the file it read; the
+    machine's settings are none of those files, so this error passes every
+    such catch and ends the console command (`console.exit_with`: the sentence
+    and exit 2, `codex-hook` included; `claude_hooks.main`: exit 1). A script
+    that calls the library with no such entry around it gets the exception."""
 
 
 def config_path() -> Path:
@@ -139,15 +149,3 @@ def git_program() -> str:
     if not os.access(value, os.X_OK):
         raise MachineConfigError(f"{said} is not executable — {way_out}")
     return value
-
-
-def require_usable() -> None:
-    """Raise unless the machine's settings read and the git program they
-    name can be started — the check a command makes once at its start
-    (`console.exit_with`), so that a broken settings file ends it before it
-    checks anything.
-
-    Raises:
-        MachineConfigError: as `git_program`.
-    """
-    git_program()

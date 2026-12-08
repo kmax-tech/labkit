@@ -151,15 +151,12 @@ def exit_with(main: Callable[[list[str]], int]) -> None:
     through `refuse` and exits 2, and so is a failed read no check caught
     (`files.Unread`, under the program's name, `sys.argv[0]`) — never exit 0, the command
     did not check; a pipe closed by the reader is exit 0. MAIN runs as one
-    command (`one_command`), after the machine's settings were read
-    (`machine_config.require_usable`): where they do not read or name no git
-    program that can be started, MAIN is not called and the exit is 2."""
+    command (`one_command`). Settings of the machine that do not read or
+    name no git program that can be started end MAIN at its first git call
+    (`machine_config.MachineConfigError`): the same refusal, exit 2; a MAIN
+    that calls no git runs."""
     try:
         with one_command():
-            # before anything is checked: settings that do not read end the
-            # command here (an Unread, refused below) — every command, also
-            # one that calls no git or only prints its help
-            machine_config.require_usable()
             code = main(sys.argv[1:])
     except Refused as exc:
         refuse(exc.tool, exc.why)
@@ -167,6 +164,10 @@ def exit_with(main: Callable[[list[str]], int]) -> None:
     except Unread as exc:
         # a failed read no check caught: the reader's sentence names the
         # file; any other exception is a defect and keeps its traceback
+        refuse(Path(sys.argv[0]).name, str(exc))
+        code = 2
+    except machine_config.MachineConfigError as exc:
+        # raised by the first git call: the sentence names the settings file
         refuse(Path(sys.argv[0]).name, str(exc))
         code = 2
     except BrokenPipeError:
