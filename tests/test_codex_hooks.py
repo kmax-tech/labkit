@@ -264,6 +264,42 @@ class CodexStopPassesTheSharedStop(unittest.TestCase):
         self.assertIn("codex-hook stop: could not check", err)
         self.assertIn("runs/x/config.json: does not read", err)
 
+    def test_a_failed_read_ends_pre_run_and_post_change_with_1_too(self):
+        # the three events share one `try`: a check that could not run
+        # holds no command and no change either
+        from labkit.formats import files
+
+        root = Path(tempfile.mkdtemp()).resolve()
+        unread = files.ReadError("runs/x/config.json: does not read")
+        for action, check, event in (
+            (
+                "pre-run",
+                (codex_hooks.hook_pre_run, "pre_run"),
+                wire_event(
+                    root,
+                    "PreToolUse",
+                    tool_name="Bash",
+                    tool_input={"command": "python 01_measure.py"},
+                ),
+            ),
+            (
+                "post-change",
+                (codex_hooks.hook_post_change, "post_change"),
+                wire_event(
+                    root,
+                    "PostToolUse",
+                    tool_name="apply_patch",
+                    tool_input={"command": "*** Begin Patch\n*** End Patch"},
+                ),
+            ),
+        ):
+            with self.subTest(action=action):
+                with mock.patch.object(*check, side_effect=unread):
+                    rc, _, err = invoke(action, event)
+                self.assertEqual(rc, 1, err)
+                self.assertIn(f"codex-hook {action}: could not check", err)
+                self.assertIn("runs/x/config.json: does not read", err)
+
     def test_the_project_is_the_events_never_an_inherited_claude_directory(self):
         """Outside a repository the stop names the directory it judged and
         speaks as codex-hook: the event's cwd, though Claude's variable names
