@@ -18,7 +18,8 @@ The key (`key_inputs`) is built from:
   * the system prompt and the prompt, `raw`, `stop`, the temperature and
     the token cap as sent (none given: `llm.DEFAULT_MAX_TOKENS` for a
     served backend);
-  * the redraw number, when it is not 0 (`Cache.complete`, REDRAW);
+  * the sample's name, when one is given, and the redraw number, when it
+    is not 0 (`Cache.complete`, SAMPLE and REDRAW);
   * `CACHE_VERSION`.
 Not in it: the alias, endpoints, API keys, the parser. `llm.complete`
 sends no seed, so none enters the key.
@@ -26,7 +27,9 @@ sends no seed, so none enters the key.
 The lab allows the cache in its `models.toml` (`[llm_cache] enabled =
 true`, `llm.cache_declared`; LAB-069 No LLM cache unless the lab declares
 one): a cache hit repeats an answer, so a spread measured over cached
-answers is 0. Without that declaration `Cache` refuses to open.
+answers of one key is 0 (a spread over independent answers needs one
+sample name each, "Samples"). Without that declaration `Cache` refuses
+to open.
 
 Three modes, fixed when a run opens the cache (`Cache`):
 
@@ -44,13 +47,33 @@ name no weights —, and an openai alias whose endpoints report different
 vllm-swap configurations. Such a call goes to the model in normal and
 repeat mode and says why on stderr; a replay refuses it.
 
+Samples: a caller that wants several independent answers to the same call
+— three generations per argument, a spread over answers — names each
+with `sample="g1"`, `"g2"`, … The name is the caller's text, any non-empty
+string, compared as written (`"1"` and `"01"` are two samples). Each is an
+answer of its own under its own key, stored and read as any other, so a
+continued run asks no stored sample again. Without a sample (None) nothing
+enters the key: a call that names none reads and stores the answer it
+always did, which no named sample shares.
+
 Redraws: a caller that cannot read an answer asks for another one to the
 same call with `redraw=1`, then 2, … Each is an answer of its own under
 its own key, stored and read as any other, so a continued run asks no
 stored redraw again. Redraw 0, the first answer, is not in the key: an
 entry stored without a redraw number is that answer. Not the transport
 retries of one call (`attempts`), and not the repeat of a whole run
-(`Run.draw`, mode `repeat`), which reads and stores nothing at any redraw.
+(`Run.draw`, mode `repeat`), which reads and stores nothing at any sample
+or redraw.
+
+The two are apart: a sample is one of several answers the caller wants,
+a redraw replaces one it could not read, and every sample has its own
+redraws (`sample="g2", redraw=1` is the second try at the answer `g2`).
+
+Further sampling parameters: `Cache.complete` sends the temperature, the
+token cap and the stop strings, and nothing else — no repetition penalty,
+no reasoning effort per call. Where a served model needs one, the server
+fixes it under a model name of its own, which `models.toml` names as the
+alias's model; that name is part of `llm.identity` and so of the key.
 
 Stand-in answers: `store_stand_in` writes a fixed answer, not a model's,
 under the key a call with the same arguments gets — for a trial without a
@@ -175,11 +198,20 @@ def key_inputs(
     raw: bool,
     stop: list[str] | None,
     redraw: int = 0,
+    sample: str | None = None,
 ) -> JsonObject:
     """What the key of this call is built from (module docstring): the
     answering model, the spec fields that change the answer, the prompts
-    and the sampling values as sent, `CACHE_VERSION`, and REDRAW when it is
-    not 0. Raises ValueError for a REDRAW that is not an int of 0 or more."""
+    and the sampling values as sent, `CACHE_VERSION`, SAMPLE when one is
+    given and REDRAW when it is not 0. Raises ValueError for a SAMPLE that
+    is neither None nor a non-empty string, and for a REDRAW that is not an
+    int of 0 or more."""
+    if sample is not None and (type(sample) is not str or sample == ""):
+        raise ValueError(
+            f"llm_cache: sample={sample!r} — expected None for a call that "
+            f"wants one answer, or the name of one of its independent answers "
+            f"(a non-empty string)"
+        )
     if type(redraw) is not int or redraw < 0:
         raise ValueError(
             f"llm_cache: redraw={redraw!r} — expected 0 for the first answer "
@@ -208,7 +240,10 @@ def key_inputs(
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
-    if redraw != 0:  # absent, not 0: the first answer keeps the key it had
+    # absent, not null or 0: a call without them keeps the key it had
+    if sample is not None:
+        inputs["sample"] = sample
+    if redraw != 0:
         inputs["redraw"] = redraw
     return inputs
 
@@ -317,16 +352,21 @@ class Cache:
         stop: list[str] | None = None,
         max_tokens: int | None = None,
         redraw: int = 0,
+        sample: str | None = None,
     ) -> Answer:
         """One completion through the cache, as the mode says; arguments,
-        retries and errors as `llm.complete`'s. REDRAW asks for another
-        answer to the same call: 0 is the first answer, 1 the one a caller
-        asks for when it could not read the first, and so on; each has its
-        own key (module docstring, "Redraws"). Raises CacheMiss in a replay
-        for an answer the cache lacks or cannot hold, CacheCorruptionError
-        for an entry that is not one, ValueError for a REDRAW that is not
-        an int of 0 or more. Appends the call's line to the run's
-        `llm-calls.jsonl`."""
+        retries and errors as `llm.complete`'s. SAMPLE names one of several
+        independent answers a caller wants to the same call, any non-empty
+        string; None, the default, is a call that wants one answer (module
+        docstring, "Samples"). REDRAW asks for another answer in place of
+        one the caller could not read: 0 is the first answer, 1 the one
+        after an unreadable first, and so on, counted per sample
+        ("Redraws"). Each pair of SAMPLE and REDRAW has its own key. Raises
+        CacheMiss in a replay for an answer the cache lacks or cannot hold,
+        CacheCorruptionError for an entry that is not one, ValueError for a
+        SAMPLE that is neither None nor a non-empty string and for a REDRAW
+        that is not an int of 0 or more. Appends the call's line to the
+        run's `llm-calls.jsonl`."""
         why_not = uncacheable(alias)
         if why_not is not None:
             if self.mode == "replay":
@@ -341,6 +381,7 @@ class Cache:
             raw=raw,
             stop=stop,
             redraw=redraw,
+            sample=sample,
         )
         key = cache_key(inputs)
         path = entry_path(self.root, key)
@@ -350,7 +391,10 @@ class Cache:
                 self._log(key, alias, stored)
                 return stored
             if self.mode == "replay":
-                which = "" if redraw == 0 else f" for redraw {redraw}"
+                named = ([] if sample is None else [f"sample {sample!r}"]) + (
+                    [] if redraw == 0 else [f"redraw {redraw}"]
+                )
+                which = f" for {', '.join(named)}" if named else ""
                 raise CacheMiss(
                     f"{alias}: no stored answer{which} under key {key[:16]}… in "
                     f"{self.root} — a replay asks no model; run normally to fill "
@@ -411,12 +455,14 @@ def store_stand_in(
     raw: bool = False,
     stop: list[str] | None = None,
     redraw: int = 0,
+    sample: str | None = None,
 ) -> Path:
     """Store ANSWER as a stand-in for what ALIAS would answer to PROMPT, in
     the cache directory ROOT (`default_root` of the lab), so that a replay
     (`Cache(run, replay=True)`) answers that call from it — a trial of a
-    pipeline without a model. With REDRAW it stands for that redraw of the
-    call (`Cache.complete`). Returns the entry's path.
+    pipeline without a model. With SAMPLE and REDRAW it stands for that
+    sample and that redraw of the call (`Cache.complete`). Returns the
+    entry's path.
 
     The key comes from `key_inputs` and `cache_key`, the functions
     `Cache.complete` builds its key with, given the same arguments with
@@ -440,8 +486,9 @@ def store_stand_in(
     Raises:
         SystemExit: The lab has not declared the cache (`llm.cache_declared`),
             before anything is written; a replay would refuse to open.
-        ValueError: ALIAS cannot be cached (`uncacheable`), REDRAW is not
-            an int of 0 or more, or another
+        ValueError: ALIAS cannot be cached (`uncacheable`), SAMPLE is
+            neither None nor a non-empty string, REDRAW is not an int of 0
+            or more, or another
             entry stands under the key — a model's answer, or a stand-in
             with another answer; the cache keeps the first answer under a
             key, so that entry must be moved aside first.
@@ -460,6 +507,7 @@ def store_stand_in(
         raw=raw,
         stop=stop,
         redraw=redraw,
+        sample=sample,
     )
     key = cache_key(inputs)
     root = root.resolve()

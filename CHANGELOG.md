@@ -2,6 +2,12 @@
 
 labkit does not carry legacy paths: a format or API change is a break, announced here with the last version that still has the old behaviour. Reproduce an old run with the repo's own commit and the labkit version it pins (`requirements.txt` / `requirements.lock`).
 
+## Unreleased
+
+### Added
+
+- **A caller that wants several independent answers to the same call names them: `llm_cache.Cache.complete(..., sample=NAME)`.** The key of the raw-answer cache held the model, the prompt, the sampling values and the redraw number, so a caller that asked the same prompt three times on purpose — three generations per argument — read the first stored answer three times; a lab worked around it with one cache directory per generation. `sample` names one wanted answer, any non-empty string compared as written (`"g1"`, `"2:g1"`): each name gets its own key and entry, and a continued run asks no stored sample again. Without one (`None`, the default) nothing enters the key, so every stored entry stays valid and `CACHE_VERSION` stays 1; no named sample shares that entry. It stands beside `redraw`, which replaces an answer the caller could not read: every sample has its own redraws. A replay that lacks an answer raises `CacheMiss`, naming the sample when one is given and the redraw when it is not 0; a repeat of a whole run (`Run.draw`) reads and stores nothing, as before; anything but `None` or a non-empty string raises `ValueError`. `store_stand_in` takes the same argument. The call's line in `llm-calls.jsonl` is unchanged: it carries the key, and the entry under that key names the sample in its `inputs`. Checked with `tests/test_llm_cache.py` (`Samples`) against the stand-in ollama server, not against a served model. Documented beside it, unchanged in code: `Cache.complete` sends no sampling parameter beyond temperature, token cap and stop strings; a model that needs a repetition penalty or a reasoning effort gets a model name of its own at the server (`docs/stagekit-areas.md`, "Other sampling parameters").
+
 ## 0.120.0 — 2026-12-08
 
 ### Added

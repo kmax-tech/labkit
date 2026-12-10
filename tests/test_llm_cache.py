@@ -10,7 +10,11 @@ stored under the key the real call path builds, so a replay of exactly
 that call hits and any other misses; marked as stand-ins in the entry and
 the call log; the cache directory keeps itself out of git. Redraws
 (`redraw`): each further answer to the same call has its own entry, the
-first answer keeps the key it had, and a replay lacking one misses.
+first answer keeps the key it had, and a replay lacking one misses. Samples
+(`sample`): each named independent answer to the same call has its own
+entry and its own redraws, a call without a sample keeps the key it had
+and shares its answer with no named sample, a sample is no redraw, and a
+replay lacking one misses.
 
 The model is a stand-in ollama server (`ollama_fixture`): its request count
 says whether a call reached a model.
@@ -463,6 +467,134 @@ class Redraws(CacheCase):
         self.assertEqual(self.server.chats, 0)
 
 
+class Samples(CacheCase):
+    """`sample`: a caller that wants several independent answers to one
+    call names them; each is stored under its own key."""
+
+    PROMPT = "Write a counterargument."
+
+    def ask(
+        self, calls: tuple[tuple[str | None, int], ...], *, replay: bool = False
+    ) -> tuple[runlog.Run, list[llm_cache.Answer]]:
+        """One run asking PROMPT once per (sample, redraw) in CALLS."""
+        answers: list[llm_cache.Answer] = []
+        with runlog.run("e", {"model": "o"}, self.area) as run:
+            cache = llm_cache.Cache(run, root=self.root, replay=replay)
+            for sample, redraw in calls:
+                answers.append(
+                    cache.complete(
+                        "o", self.PROMPT, temperature=1, sample=sample, redraw=redraw
+                    )
+                )
+        return run, answers
+
+    def test_each_sample_asks_the_model_and_has_its_own_entry(self) -> None:
+        run, answers = self.ask((("g1", 0), ("g2", 0), ("2:g1", 0)))
+        self.assertEqual(self.server.chats, 3)
+        self.assertEqual([a.origin for a in answers], [None, None, None])
+        keys = [line["key"] for line in self.calls(run)]
+        self.assertEqual(len(set(keys)), 3)
+        for key in keys:
+            self.assertTrue(llm_cache.entry_path(self.root, key).exists())
+
+    def test_a_continued_run_asks_no_stored_sample_again(self) -> None:
+        first, _ = self.ask((("g1", 0), ("g2", 0)))
+        second, answers = self.ask((("g1", 0), ("g2", 0), ("g3", 0)))
+        self.assertEqual(self.server.chats, 3)  # only g3 was new
+        self.assertEqual(
+            [a.origin.run if a.origin else None for a in answers],
+            [first.run_id, first.run_id, None],
+        )
+        self.assertEqual(
+            [line["hit"] for line in self.calls(second)], [True, True, False]
+        )
+
+    def test_a_call_without_a_sample_keeps_the_key_it_had(self) -> None:
+        # the key inputs of a call without a sample carry no `sample` field:
+        # they are the inputs an entry stored before `sample` existed was
+        # keyed by
+        named = {
+            "system": None,
+            "temperature": 1,
+            "max_tokens": None,
+            "raw": False,
+            "stop": None,
+        }
+        without = llm_cache.key_inputs("o", self.PROMPT, **named)
+        self.assertEqual(
+            llm_cache.key_inputs("o", self.PROMPT, **named, sample=None), without
+        )
+        self.assertNotIn("sample", without)
+        first = llm_cache.key_inputs("o", self.PROMPT, **named, sample="g1")
+        self.assertEqual(first, {**without, "sample": "g1"})
+
+    def test_no_named_sample_shares_the_answer_of_a_call_without_one(self) -> None:
+        run, _ = self.ask(((None, 0), ("0", 0), ("1", 0), ("01", 0)))
+        self.assertEqual(self.server.chats, 4)
+        self.assertEqual(len({line["key"] for line in self.calls(run)}), 4)
+
+    def test_a_sample_is_no_redraw(self) -> None:
+        # sample "1" is a wanted answer, redraw 1 replaces an unreadable
+        # one: the same digit under either name must not share a key
+        run, _ = self.ask((("1", 0), (None, 1)))
+        self.assertEqual(self.server.chats, 2)
+        keys = [line["key"] for line in self.calls(run)]
+        self.assertEqual(len(set(keys)), 2)
+
+    def test_each_sample_has_its_own_redraws(self) -> None:
+        first, _ = self.ask((("g1", 0), ("g1", 1), ("g2", 0)))
+        second, answers = self.ask((("g2", 0), ("g2", 1)))
+        self.assertEqual(self.server.chats, 4)  # redraw 1 of g2 was new
+        self.assertEqual(
+            [a.origin.run if a.origin else None for a in answers],
+            [first.run_id, None],
+        )
+        self.assertEqual(len({line["key"] for line in self.calls(first)}), 3)
+        self.assertNotIn(
+            self.calls(second)[1]["key"], [line["key"] for line in self.calls(first)]
+        )
+
+    def test_a_replay_lacking_the_sample_misses_and_asks_no_model(self) -> None:
+        self.ask((("g1", 0),))
+        with self.assertRaisesRegex(llm_cache.CacheMiss, "sample 'g2'"):
+            self.ask((("g1", 0), ("g2", 0)), replay=True)
+        self.assertEqual(self.server.chats, 1)
+
+    def test_a_miss_names_the_sample_and_the_redraw(self) -> None:
+        with self.assertRaisesRegex(llm_cache.CacheMiss, "sample '2:g1', redraw 1"):
+            self.ask((("2:g1", 1),), replay=True)
+        self.assertEqual(self.server.chats, 0)
+
+    def test_a_sample_that_is_no_name_is_refused(self) -> None:
+        for bad in ("", 0, 1, True, b"g1"):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, "sample"):
+                    self.ask(((bad, 0),))  # type: ignore[arg-type]  # the refused input
+        self.assertEqual(self.server.chats, 0)
+
+    def test_a_repeat_reads_and_stores_no_sample(self) -> None:
+        first, _ = self.ask((("g1", 0),))
+        with runlog.run("e", {"model": "o"}, self.area, repeat_of=first.run_id) as run:
+            cache = llm_cache.Cache(run, root=self.root)
+            stored = cache.complete("o", self.PROMPT, temperature=1, sample="g1")
+            self.assertIsNone(stored.origin)  # asked anew beside a stored answer
+            cache.complete("o", self.PROMPT, temperature=1, sample="g2")
+        self.assertEqual(self.server.chats, 3)
+        new_key = self.calls(run)[1]["key"]
+        self.assertFalse(llm_cache.entry_path(self.root, new_key).exists())
+
+    def test_a_stand_in_can_stand_for_a_sample(self) -> None:
+        llm_cache.store_stand_in(
+            self.root, "o", self.PROMPT, "first", temperature=1, sample="g1"
+        )
+        llm_cache.store_stand_in(
+            self.root, "o", self.PROMPT, "second", temperature=1, sample="g2"
+        )
+        _, answers = self.ask((("g1", 0), ("g2", 0)), replay=True)
+        self.assertEqual([a.response.text for a in answers], ["first", "second"])
+        self.assertEqual(self.server.chats, 0)
+
+
 class StandIns(CacheCase):
     """`store_stand_in`: a fixed answer under the key the real call path
     builds (`key_inputs`, `cache_key`), marked as a stand-in."""
@@ -529,7 +661,15 @@ class StandIns(CacheCase):
         # a default that drifted would store under a key no default call gets
         stored = inspect.signature(llm_cache.store_stand_in).parameters
         called = inspect.signature(llm_cache.Cache.complete).parameters
-        for name in ("system", "temperature", "max_tokens", "raw", "stop", "redraw"):
+        for name in (
+            "system",
+            "temperature",
+            "max_tokens",
+            "raw",
+            "stop",
+            "redraw",
+            "sample",
+        ):
             with self.subTest(name):
                 self.assertEqual(stored[name].default, called[name].default)
 
