@@ -91,9 +91,12 @@ answers live beside the experiment, not in git.
 
 The run record: `llm-cache.json` (cache version, mode, directory), written
 when the run opens the cache, and `llm-calls.jsonl`, one line per call —
-key, alias, `hit`, for a hit its origin (the run that stored it, and when,
-and whether it is a stand-in),
-the usage (of the original call for a hit), and why a call was not cached.
+key, alias, the sample's name (null for a call without one), the redraw
+number (0 for the first answer), `hit`, for a hit its origin (the run that
+stored it, and when, and whether it is a stand-in), the usage (of the
+original call for a hit), and why a call was not cached. Sample and redraw
+are what tells two calls of one prompt apart, so the line says them in
+words beside the key.
 `runs.read_model_calls` reads it back; `fresh_usage` sums the calls that asked the
 model: a hit adds no cost.
 """
@@ -388,7 +391,7 @@ class Cache:
         if why_not is None and self.mode != "repeat":
             stored = read_entry(path, key)
             if stored is not None:
-                self._log(key, alias, stored)
+                self._log(key, alias, sample, redraw, stored)
                 return stored
             if self.mode == "replay":
                 named = ([] if sample is None else [f"sample {sample!r}"]) + (
@@ -417,17 +420,27 @@ class Cache:
                 path, entry_text(key, inputs, response, self.run_id, stand_in=False)
             )
         answer = Answer(response, None)
-        self._log(key, alias, answer, why_not)
+        self._log(key, alias, sample, redraw, answer, why_not)
         return answer
 
     def _log(
-        self, key: str, alias: str, answer: Answer, uncached: str | None = None
+        self,
+        key: str,
+        alias: str,
+        sample: str | None,
+        redraw: int,
+        answer: Answer,
+        uncached: str | None = None,
     ) -> None:
-        """One line of the run's `llm-calls.jsonl` for this call."""
+        """One line of the run's `llm-calls.jsonl` for this call; SAMPLE
+        and REDRAW are the call's, SAMPLE null in the line for a call
+        without one, REDRAW always a number."""
         origin = answer.origin
         line = {
             "key": key,
             "alias": alias,
+            "sample": sample,
+            "redraw": redraw,
             "hit": origin is not None,
             "origin": None
             if origin is None

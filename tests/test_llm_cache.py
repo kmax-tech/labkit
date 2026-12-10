@@ -14,7 +14,8 @@ first answer keeps the key it had, and a replay lacking one misses. Samples
 (`sample`): each named independent answer to the same call has its own
 entry and its own redraws, a call without a sample keeps the key it had
 and shares its answer with no named sample, a sample is no redraw, and a
-replay lacking one misses.
+replay lacking one misses; the call's line names the sample and the
+redraw.
 
 The model is a stand-in ollama server (`ollama_fixture`): its request count
 says whether a call reached a model.
@@ -582,6 +583,34 @@ class Samples(CacheCase):
         self.assertEqual(self.server.chats, 3)
         new_key = self.calls(run)[1]["key"]
         self.assertFalse(llm_cache.entry_path(self.root, new_key).exists())
+
+    def test_the_call_line_names_the_sample(self) -> None:
+        self.ask((("g1", 1),))
+        run, _ = self.ask(((None, 0), ("g1", 1), ("2:g1", 0)))
+        lines = self.calls(run)
+        self.assertEqual([line["hit"] for line in lines], [False, True, False])
+        self.assertEqual(
+            [(line["sample"], line["redraw"]) for line in lines],
+            [(None, 0), ("g1", 1), ("2:g1", 0)],  # the hit names its own too
+        )
+        self.assertEqual(len(runs.read_model_calls(run.dir)), 3)  # still reads
+
+    def test_the_call_line_names_the_redraw_of_its_sample(self) -> None:
+        run, _ = self.ask((("g1", 0), ("g1", 1), (None, 0), (None, 2)))
+        lines = self.calls(run)
+        self.assertEqual(
+            [(line["sample"], line["redraw"]) for line in lines],
+            [("g1", 0), ("g1", 1), (None, 0), (None, 2)],
+        )
+        self.assertEqual(len(runs.read_model_calls(run.dir)), 4)  # still reads
+
+    def test_the_line_of_a_call_that_is_not_cached_names_the_sample(self) -> None:
+        self.server.digest = None  # no weights digest: asked, not cached
+        llm._FROZEN.clear()
+        run, _ = self.ask((("g1", 0),))
+        [line] = self.calls(run)
+        self.assertIn("unavailable", line["uncached"])
+        self.assertEqual((line["sample"], line["redraw"]), ("g1", 0))
 
     def test_a_stand_in_can_stand_for_a_sample(self) -> None:
         llm_cache.store_stand_in(
