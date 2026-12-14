@@ -287,6 +287,19 @@ Keiner dieser Vorschläge ist ein Bauauftrag. Herkunft und Grenzen der beiden An
 
 Bei mehreren Commits: erst alle Änderungen samt `TODO.md`, dann liest der unabhängige Leser, dann die ganze Suite einmal allein, dann pfadweise committen. Mehrere Agenten arbeiten in eigenen Worktrees oder an getrennten Dateien, nie im selben Arbeitsbaum an überlappenden Dateien; je Agent nur die berührten Tests mit `-n 2`, und ein zeitabhängiger Test wird nicht wegen Überlast abgeschwächt.
 
+### Laufnachweise im Code-Mitschnitt eines Laufs — Bauwunsch aus dem Paper-Labor, 2026-12-14
+
+Gefunden in `/Users/max/projects/argmining27-paper` (dort `TODO.md`, „Notiert, nicht geplant“, Punkt „Laufnachweise mit 487 MB Patch je Lauf“; Commit `1568951`). Neun Läufe einer Nacht trugen je zwei Dateien von 487 MB: `uncommitted.patch` und `code/argmining27-paper.patch`, bytegleich. Der Inhalt war kein Code. Auf dem Rechner, der die Läufe fuhr, fehlten 785 versionierte Dateien unter `experiments/*/runs` im Arbeitsverzeichnis, weil das Werkzeug zum Hochschieben (`ferry`) Laufordner auslässt; git meldete sie als gelöscht, und runlog schrieb den ganzen Unterschied zu jedem Lauf. Folgen: 9 GB für neun Läufe, 19 Minuten Zurückholen, und ein Push zu GitHub scheitert an der Grenze von 100 MB je Datei.
+
+Das Labor hat ein Pflaster (`infra/restore-tracked-run-records.sh` stellt die fehlenden versionierten Laufdateien vor jedem Lauf wieder her; danach ist der Patch 0 Bytes). Dauerhaft gehört es hierher. Zu bauen:
+
+1. **Laufnachweise sind kein Code.** Der Mitschnitt der uncommitteten Änderungen nimmt `experiments/*/runs/`, `experiments/*/run-starts/` und `runs.tsv` aus. Ein Unterschied dort sagt nichts über den Code, der die Zahl erzeugt hat.
+2. **Eine Kopie.** `uncommitted.patch` und `code/<repo>.patch` halten denselben Inhalt zweimal; eine Datei reicht, die andere Stelle verweist darauf.
+3. **Eine Grenze mit lauter Meldung.** Übersteigt der Mitschnitt eine Größe (Vorschlag: 5 MB), sagt runlog das beim Start mit den größten Pfaden, statt still Hunderte MB zu schreiben. Ob er dann abbricht oder nur warnt, ist zu entscheiden.
+4. **Test:** ein Repo mit einer gelöschten versionierten Datei unter `runs/` und einer geänderten Codedatei; der Mitschnitt enthält nur die Codedatei.
+
+Nicht Teil des Wunsches: die neun vorhandenen Läufe. Sie bleiben, wie sie sind (Entscheidung Max, 2026-12-14).
+
 ## Bei der nächsten Nutzung beobachten
 
 Kein Modellversuch ohne Forschungsauftrag. Technisch ist die Übergabe von Auswahl und Vorgeschichte an den Prüfer abgenommen; ob echte Agenten dadurch wissenschaftlich besser entscheiden, ist nicht untersucht.
