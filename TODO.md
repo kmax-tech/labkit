@@ -310,6 +310,14 @@ Zur Grenze (Punkt 3): Codex rät zur Warnung, und der Patch wird ganz geschriebe
 
 Weitere Tests zu Punkt 4: ein Baum, an dem nur Laufnachweise abweichen (leerer Patch, kein „Patch verloren“); die verbliebenen Änderungen lassen sich wieder anwenden; die Schwelle knapp darunter und darüber; der Verweis in `code.json`.
 
+Rückmeldung aus dem Paper-Labor zur Zweitmeinung, 2026-12-14 (dort wurde nur dieser Abschnitt gelesen, kein labkit-Code); hier am Code geprüft:
+
+- **Reihenfolge.** Der Ausschluss allein beseitigt den Schaden (487 MB je Lauf). Er kommt zuerst; „eine Kopie“ und die Grenze können warten. Der Ausschluss und der geänderte Verweis in `code.json` sind beide Formatbrüche: entweder in derselben Breaking-Version, oder die eine Kopie entfällt.
+- **Die Marke „Baum geändert“ (`+dirty`) übergeht Laufnachweise heute nicht.** Am Start zählt sie auch unversionierte Dateien (`provenance.git_state`, `labkit/run/provenance.py:72`, Aufruf `:710`). Der Ordner des ersten Laufs ist unversioniert, bis er committet ist; ab dem zweiten Lauf einer Nacht ist die Marke also gesetzt, auch ohne geänderte Codezeile. Für den Stand am Ende nennt der Docstring genau diesen Grund und zählt dort nur versionierte Dateien. Vorschlag des Labors: Die Marke übergeht Laufnachweise mit derselben Pfadfunktion wie der Patch. Entscheidung offen.
+- **Eine Zeile, die abweichende Laufnachweise zählt.** Zum Beispiel „785 versionierte Laufdateien fehlen im Arbeitsverzeichnis“, beim Start gemeldet und im Laufnachweis gehalten. Ohne sie macht der Ausschluss den Zustand dauerhaft unsichtbar, der neun Läufe lang still blieb. Ein Feld im Nachweis ist eine Formatänderung und gehört in dieselbe Breaking-Version.
+- **Schwelle mit Grund: 50 MB statt geschätzter 5 MB.** Ab 50 MB warnt GitHub beim Push selbst, ab 100 MB lehnt es die Datei ab. Labor und Codex raten beide zur Warnung statt zum Abbruch.
+- **Ursache außerhalb dieses Repos.** Die Laufordner fehlen auf dem Rechner der Läufe, weil das Werkzeug zum Hochschieben (`ferry`) sie auslässt. Ob es versionierte Laufdateien mitschicken soll, ist ein eigener Auftrag in `/Users/max/projects/ferry`; solange nicht, bleibt das Pflaster im Labor nötig, auch nach dem Umbau hier.
+
 Nicht Teil des Wunsches: die neun vorhandenen Läufe. Sie bleiben, wie sie sind (Entscheidung Max, 2026-12-14).
 
 ## Bei der nächsten Nutzung beobachten
