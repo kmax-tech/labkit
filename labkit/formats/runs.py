@@ -427,9 +427,10 @@ def script_copy_path(run_dir: Path, suffix: str) -> Path:
 
 def patch_path(run_dir: Path) -> Path:
     """RUN_DIR's `uncommitted.patch`: the tracked files' `git diff HEAD` at
-    the start. runlog writes it whenever the tree differs from the commit
-    then, untracked files counted — the run's own new directory is one, so
-    nearly every run keeps the file, empty where no tracked file differed."""
+    the start, run records left out (`tree_changes.code_patch`). runlog
+    writes it when the record's `git` carries DIRTY_MARK: the tree differed
+    from the commit outside the run records, untracked files counted —
+    empty where no tracked file differed."""
     return run_dir / "uncommitted.patch"
 
 
@@ -526,6 +527,17 @@ RUN_ID = re.compile(
 #: a gate that sees only RUN_ID sees no citation in `…T12-48-00_final` and
 #: lets it through
 RUN_ID_LIKE = re.compile(r"\b\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}_[\w-]+")
+
+
+def run_of(rel: str) -> str | None:
+    """The run id of REL, a path relative to an area, when it lies in a run's
+    folder (`runs/<run_id>/…`); else None."""
+    parts = rel.split("/")
+    if len(parts) >= 3 and parts[0] == RUNS_DIR and RUN_ID.fullmatch(parts[1]):
+        return parts[1]
+    return None
+
+
 #: a run id (RUN_ID_LIKE) or a date, with a time of day where one follows:
 #: digit runs prose carries that are never one of its numbers — the report
 #: checks and recheck mask them before they look for a number
@@ -1286,7 +1298,7 @@ class RunSummary:
     run_kind: RunKind  # preparation · probe · measurement, as config.json records it
     derived_from: str | None  # the run whose rows this one re-evaluated
     models: tuple[str, ...]  # model aliases the run resolved; () when none
-    git: str  # the commit at start, "+dirty" when the tree was not clean (untracked files count)
+    git: str  # the commit at start, "+dirty" when the tree differed outside the run records (untracked files count)
     uncommitted_bytes: int  # size of uncommitted.patch; 0: no tracked file differed
     command: str | None  # the command line that started it; None: not recorded
 
@@ -1661,11 +1673,10 @@ def patch_contradicts_record(rd: RunDir) -> str | None:
     """The clause saying that run RD keeps changes in its
     `uncommitted.patch` although its record says the tree was clean (its
     `git` does not end in DIRTY_MARK), naming both files — or None where
-    the two agree. A run that starts from a clean tree leaves no patch or
-    an empty one (runlog reads the mark before the run's directory exists
-    and writes the patch after, when that directory alone makes the tree
-    differ), so a patch with content beside such a record is a
-    contradiction: a file left by something else, or a record changed
+    the two agree. A run that starts from a clean tree leaves no patch
+    (runlog writes one only beside the mark; a record written before
+    that rule may hold an empty one), so a patch with content beside such
+    a record is a contradiction: a file left by something else, or a record changed
     since. Which of the two is what the run started from is not known, so
     no reader of a run's start picks one (`start_point`,
     `run_code_check.code_since_run`); the way out is

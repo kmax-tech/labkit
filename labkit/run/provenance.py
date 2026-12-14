@@ -25,6 +25,7 @@ from labkit.formats import console, jsonl, repo
 from labkit.formats.files import write_atomic_bytes
 from labkit.formats.gate import with_way_out
 from labkit.formats.digests import DIGEST_CHARS, file_digest, tree_digest
+from labkit.formats.tree_changes import TreeChanges, read_tree_changes
 from labkit.formats.runs import (
     DIRTY_MARK,
     LEAKAGE_CHECK_KEY,
@@ -70,17 +71,33 @@ MEASURED_ROLES = (
 
 
 def git_state(cwd: Path, untracked: bool = True) -> str:
-    """HEAD's short commit, `+dirty` when the tree differs from it.
-
-    `untracked=True` (the state at start) counts untracked files too: a file
-    git does not know may have been run. `untracked=False` (the state at the
-    end) counts tracked files only — the run's own products (`runs/<id>/`,
-    `output/`, `runs.tsv`) are untracked until committed, so every finished
-    run would read `+dirty` and the index column would say nothing."""
+    """HEAD's short commit, `+dirty` when the tree differs from it outside
+    the run records; `no-git` outside a repository and before the first
+    commit. Reads git (`read_tree_changes`); `marked_commit` alone
+    decides the mark, here and for a run's start (`record_provenance`,
+    which keeps the tree it read). Raises GitError when git fails."""
     rev = repo.head_sha(cwd, short=True)
-    if not rev:
+    tree = read_tree_changes(cwd) if rev else None
+    return marked_commit(rev, tree, untracked=untracked)
+
+
+def marked_commit(rev: str, changes: TreeChanges | None, *, untracked: bool) -> str:
+    """REV, HEAD's short commit, with `+dirty` when CHANGES — the tree's
+    differences from it, None without a commit — names one outside the
+    run records; `no-git` for an empty REV.
+
+    A run record never sets the mark (`tree_changes.is_run_record_path`):
+    the folder an earlier run left uncommitted, or a tracked record the
+    working tree lacks, says nothing about the code, and a mark every run
+    of a series carries would say nothing either.
+
+    `untracked=True` (the state at start) counts untracked files too: a
+    file git does not know may have been run. `untracked=False` (the state
+    at the end) counts tracked files only — what the run wrote beside its
+    record (`output/`) is untracked until committed and is not drift."""
+    if not rev or changes is None:
         return NO_GIT
-    return f"{rev}{DIRTY_MARK if repo.tree_dirty(cwd, untracked=untracked) else ''}"
+    return f"{rev}{DIRTY_MARK if changes.differs(untracked=untracked) else ''}"
 
 
 def parse_lock(lock: Path) -> dict[str, str | None]:
@@ -687,14 +704,20 @@ class Provenance:
     started — git state and commit, the environment, the models resolved.
 
     Attributes:
-        git: HEAD's short commit, `+dirty` when the tree differs (`git_state`).
+        git: HEAD's short commit, `+dirty` when the tree differs outside
+            the run records (`marked_commit`).
         git_full: HEAD's full commit, "" outside a repo.
+        tree: The tree's differences from HEAD that GIT was decided from
+            (`read_tree_changes`), None outside a repo and before the first
+            commit: the paths of the run's patch and the run records it
+            leaves out.
         env: Interpreter, lock fingerprint and drift (`env_state`).
         models: Alias → resolved spec (`resolve_models`); {} for a derived run.
     """
 
     git: str
     git_full: str
+    tree: TreeChanges | None
     env: str
     models: dict
 
@@ -706,9 +729,12 @@ def record_provenance(base_dir: Path, config: dict, derived: bool) -> Provenance
     rows were answered by its parent's model, and today's models.toml would
     record a provenance the rows never had (`runs.model_provenance_run`
     walks derived_from to the run that did)."""
+    rev = repo.head_sha(base_dir, short=True)
+    tree = read_tree_changes(base_dir) if rev else None
     return Provenance(
-        git=git_state(base_dir),
+        git=marked_commit(rev, tree, untracked=True),
         git_full=repo.head_sha(base_dir),
+        tree=tree,
         env=env_state(base_dir),
         models={} if derived else resolve_models(config),
     )

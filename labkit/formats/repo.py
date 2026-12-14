@@ -941,11 +941,18 @@ TREE_PATCH_ARGS = (
 )
 
 
-def tree_patch(cwd: Path) -> str:
+def tree_patch(cwd: Path, paths: Sequence[str] | None = None) -> str:
     """The working tree's tracked changes against HEAD as a patch that
-    applies again (TREE_PATCH_ARGS), unstripped — what a run keeps as its
-    `uncommitted.patch`. Raises GitError when git fails."""
-    r = git_run(list(TREE_PATCH_ARGS), cwd)
+    applies again (TREE_PATCH_ARGS), unstripped — whole, or with PATHS
+    only the changes of those paths, each relative to the repository's
+    root and taken literally. Which paths a run keeps as its
+    `uncommitted.patch`: `tree_changes.code_patch`. Raises GitError when
+    git fails."""
+    # every path travels on git's command line: a list long enough to
+    # pass the system's limit fails there, so a caller names paths only
+    # when it leaves some out
+    narrowed = [] if paths is None else ["--", *(f":(top,literal){p}" for p in paths)]
+    r = git_run([*TREE_PATCH_ARGS, *narrowed], cwd)
     if r.returncode != 0:
         raise GitError(f"git diff HEAD in {cwd}: {r.stderr.strip()}")
     return r.stdout
@@ -1205,7 +1212,7 @@ def status_entries(repo: Path, pathspec: tuple[str, ...] = ()) -> list[tuple[str
     (`"notes/messung/gr\303\266\303\237e.md"`), which then names no file
     and goes unchecked. A rename or copy comes as its new path
     with the old one dropped. Raises RuntimeError when git fails."""
-    return [(xy, path) for xy, path, _ in _status_records(repo, pathspec)]
+    return [(xy, path) for xy, path, _ in status_records(repo, pathspec)]
 
 
 def touched_paths(repo: Path) -> list[Path]:
@@ -1214,7 +1221,7 @@ def touched_paths(repo: Path) -> list[Path]:
     this work touched" reads, since a file removed from an area changes it
     as an edit does. Raises RuntimeError when git fails."""
     out: list[Path] = []
-    for _, path, source in _status_records(repo, ()):
+    for _, path, source in status_records(repo, ()):
         out.append(repo / path)
         if source is not None:
             out.append(repo / source)
@@ -1490,17 +1497,19 @@ def head_before(repo: Path, when: datetime) -> str | None:
     return parent.stdout.strip() if parent.returncode == 0 else ""
 
 
-def _status_records(
+def status_records(
     repo: Path, pathspec: tuple[str, ...]
 ) -> list[tuple[str, str, str | None]]:
     """(XY, path, source of a rename or copy or None) per `git status`
-    entry — the one parse behind `status_entries` and `touched_paths`."""
+    entry under REPO (PATHSPEC narrows it), every untracked file listed
+    on its own — the one parse behind `status_entries`, `touched_paths`
+    and `tree_changes.read_tree_changes`. Raises GitError when git fails."""
     r = git_run(
         ["status", "--porcelain", "-z", "--untracked-files=all", "--", *pathspec],
         repo,
     )
     if r.returncode != 0:
-        raise RuntimeError(f"git status failed in {repo}: {r.stderr.strip()}")
+        raise GitError(f"git status failed in {repo}: {r.stderr.strip()}")
     entries = r.stdout.split("\0")
     out: list[tuple[str, str, str | None]] = []
     i = 0

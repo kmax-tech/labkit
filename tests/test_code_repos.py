@@ -93,6 +93,48 @@ class CodeRecord(unittest.TestCase):
         self.assertIn("+VALUE = 2  # edited, not committed", patch)
         self.assertEqual(entry["read_at"], "start")
 
+    def test_the_runs_own_repository_has_one_patch_which_its_entry_names(
+        self,
+    ) -> None:
+        """A changed tracked module of the lab repo is in `uncommitted.patch`
+        alone; another checkout's patch stays under `code/`."""
+        name, path = self.module(self.lab)
+        git(self.lab, "add", "-A")
+        git(self.lab, "commit", "-q", "-m", "a topic module")
+        path.write_text("VALUE = 2  # edited, not committed\n", encoding="utf-8")
+        self.load(self.lab, name)
+        fw = self.tmp / "framework"
+        fw_name, fw_path = self.module(self.tmp)
+        checkout(fw, {fw_path.name: fw_path.read_text()})
+        fw_path.unlink()
+        (fw / fw_path.name).write_text("VALUE = 3\n", encoding="utf-8")
+        self.load(fw, fw_name)
+        with runlog.run("e", {}, self.area) as run:
+            pass
+        own = self.entry(run.dir, self.lab)
+        self.assertEqual((own["dirty"], own["patch"]), (True, "uncommitted.patch"))
+        self.assertIn("+VALUE = 2", (run.dir / own["patch"]).read_text())
+        other = self.entry(run.dir, fw)
+        self.assertEqual(other["patch"], "code/framework.patch")
+        self.assertFalse((run.dir / "code" / "lab.patch").exists())
+
+    def test_the_own_repository_first_seen_at_the_finish_keeps_its_own_patch(
+        self,
+    ) -> None:
+        """A changed module of the lab repo imported only during the run:
+        its entry is read at the end, and its patch is that moment's, under
+        `code/` — never the name of a start patch that may not exist."""
+        name, path = self.module(self.lab)
+        git(self.lab, "add", "-A")
+        git(self.lab, "commit", "-q", "-m", "a topic module")
+        with runlog.run("e", {}, self.area) as run:
+            path.write_text("VALUE = 2  # edited during the run\n", encoding="utf-8")
+            self.load(self.lab, name)
+        self.assertFalse((run.dir / "uncommitted.patch").exists())
+        own = self.entry(run.dir, self.lab)
+        self.assertEqual((own["read_at"], own["patch"]), ("end", "code/lab.patch"))
+        self.assertIn("+VALUE = 2", (run.dir / own["patch"]).read_text())
+
     def test_a_clean_checkout_is_named_without_a_patch(self) -> None:
         fw = self.tmp / "framework"
         name, path = self.module(self.tmp)

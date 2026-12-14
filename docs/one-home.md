@@ -92,6 +92,10 @@ A second answer to any of these questions is drift: move the caller to the home,
 
 `commands.audit_command` (quoted, `--protocol` where the area holds several); a check that does not know the working directory names `labkit-audit <area>` and report-check fills it (`gate.Findings(audit=…)`)
 
+## Which paths are a run record, and how does a tree differ from HEAD apart from them — a run's `+dirty` mark, its patch?
+
+`tree_changes.is_run_record_path` (a run's folder, its start file, an area's run index — composed of `runs.run_of`, `run_starts.is_start_file`, `run_index.RUN_INDEX`), `tree_changes.read_tree_changes` (one `git status`, sorted: tracked and untracked paths outside the run records, run records missing or changed), `tree_changes.code_patch` (the patch a run keeps), `provenance.marked_commit` (the mark)
+
 ## Ask git about the repository — HEAD, a dirty tree, a path in the git directory, the files a state holds under a folder
 
 `repo.head_sha` (short form, "" outside a repo or unborn), `repo.tree_dirty` (untracked counted or not), `repo.git_dir_path` (this worktree's or the common git dir: locks, stop base, session log), `repo.local_dir` (labkit's local state about a path: in the git dir, else the temp dir — the audit locks, the detached starts), `repo.files_at` (the index's or a revision's files, None where there is no such state — by exit code, not git's words), `repo.branch_refs` (every local and remote-tracking branch), `repo.worktree_roots` (every worktree's directory), `repo.head_before` (the commit HEAD's line stood on before a time, by commit dates)

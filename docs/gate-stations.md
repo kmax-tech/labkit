@@ -806,7 +806,7 @@ Calls:
 Calls:
 
 - `runlog._repeat_draw` — (repeat_of, draw, config) for config.json, before mkdir and under the index lock the caller holds: a repeat draws a completed primary run of this area again, comparable in protocol, promise block, config and inputs (`answering_run.repeat_mismatch`) — else a refusal.
-- `runlog.Run._write_record` — config.json — what this run was, written once at start — plus the script snapshot, the dirty-tree patch and the imported code (`code_repos.write_code`).
+- `runlog.Run._write_record` — config.json — what this run was, written once at start — plus the script snapshot, the patch of a tree that carries the mark (`uncommitted.patch`), the count of the tracked run records it leaves out (`tree_changes.write_records_left_out`) and the imported code (`code_repos.write_code`); a patch above `tree_changes.PATCH_WARN_BYTES` and missing tracked run records are warned of.
 - `runlog.Run._write_start_file` — The run's start file (`run_starts`): its id, the protocol id it is bound to ("" unbound), the time now in UTC and RUN_KIND, whole and synced to disk, outside the run's directory.
 
 **At this station:**

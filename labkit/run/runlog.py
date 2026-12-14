@@ -17,12 +17,19 @@ numbers.
                                    state, note, the runs this one continues
     runs/<run_id>/script-source.py  the script AS IT RAN (untracked or dirty
                                    code is in no commit and in no diff)
-    runs/<run_id>/uncommitted.patch  the tracked files' diff against the commit;
-                                   empty when only untracked files differed
-                                   (the run's own directory is one)
+    runs/<run_id>/uncommitted.patch  the tracked files' diff against the commit,
+                                   run records left out (`tree_changes`);
+                                   written when the record's `git` carries
+                                   `+dirty`, empty when only untracked
+                                   files differed
+    runs/<run_id>/run-records-left-out.json  how many tracked run records
+                                   were missing or changed at the start;
+                                   written when there is one to count
     runs/<run_id>/source-untracked/  untracked files next to the script, verbatim
     runs/<run_id>/code.json        the code the run imported, per git repository:
-                                   commit, patch, untracked files copied to
+                                   commit, patch (the lab repo's is
+                                   `uncommitted.patch`, another repo's lies
+                                   in code/), untracked files copied to
                                    code/ (`code_repos`)
     runs/<run_id>/<raw files>      verbatim model output etc. (save_raw)
     runs/<run_id>/start-file       the mark that a start file was written for
@@ -145,10 +152,17 @@ from labkit.formats import console, repo, runs
 from labkit.formats.files import write_atomic
 from labkit.formats.gate import with_way_out
 from labkit.formats.standard_contract import lane
+from labkit.formats.tree_changes import (
+    code_patch,
+    large_patch_warning,
+    missing_records_warning,
+    write_records_left_out,
+)
 from labkit.formats.runs import (
     COMPLETED,
     COMPLETION_FILE,
     CONFIG_FILE,
+    DIRTY_MARK,
     MEASUREMENT,
     OUTPUTS_FILE,
     PROBE,
@@ -584,6 +598,9 @@ class Run:
         self._unfrozen_ack = unfrozen_ack
         self._audit_failed = audit_failed
         self._code = code
+        #: the repository the area lies in, None outside one: its patch is
+        #: the run's `uncommitted.patch`, which code.json names
+        self._own_root = repo.git_root(base_dir)
         self._outputs: list[Path] = []
         # per .jsonl output: the runs its rows named at registration, None
         # when they could not be read
@@ -699,8 +716,12 @@ class Run:
 
     def _write_record(self, provenance: Provenance) -> None:
         """config.json — what this run was, written once at start — plus the
-        script snapshot, the dirty-tree patch and the imported code
-        (`code_repos.write_code`). Not the protocol's settings
+        script snapshot, the patch of a tree that carries the mark
+        (`uncommitted.patch`), the count of the tracked run records it
+        leaves out (`tree_changes.write_records_left_out`) and the imported
+        code (`code_repos.write_code`); a patch above
+        `tree_changes.PATCH_WARN_BYTES` and missing tracked run records are
+        warned of. Not the protocol's settings
         head (protocol_block.PROTOCOL_HEAD_KEYS). Every field but the two
         snapshots is set on the run before this is called."""
         frozen = {
@@ -735,14 +756,26 @@ class Run:
         write_atomic(
             self.dir / CONFIG_FILE, json.dumps(frozen, ensure_ascii=False, indent=2)
         )
-        # A dirty tree makes the commit hash a lie: save what it doesn't cover.
-        # Asked after the run's directory exists, which is untracked: true for
-        # a run from a clean tree too, whose patch is then empty — a reader
-        # takes an empty patch beside a clean record as no change
-        # (`runs.patch_contradicts_record`).
-        if repo.head_sha(self.base) and repo.tree_dirty(self.base):
-            write_atomic(patch_path(self.dir), repo.tree_patch(self.base))
-        code_repos.write_code(self.dir, self._code)
+        # A dirty tree makes the commit hash a lie: save what it doesn't
+        # cover. Written exactly when the record carries the mark — a reader
+        # holds the two against each other (`runs.patch_lost`,
+        # `runs.patch_contradicts_record`) —, from the tree the mark was
+        # decided from; empty when only untracked files differed.
+        tree = provenance.tree
+        if tree is not None and provenance.git.endswith(DIRTY_MARK):
+            patch = code_patch(self.base, tree)
+            write_atomic(patch_path(self.dir), patch)
+            self._warn(large_patch_warning(patch, patch_path(self.dir).stat().st_size))
+        if tree is not None:
+            write_records_left_out(self.dir, tree)
+            self._warn(missing_records_warning(tree))
+        code_repos.write_code(self.dir, self._code, own_root=self._own_root)
+
+    @staticmethod
+    def _warn(sentence: str | None) -> None:
+        """Print SENTENCE, a warning of the run's start, when there is one."""
+        if sentence is not None:
+            print(sentence)
 
     def output(self, *paths: str | Path) -> None:
         """Register the files this run WRITES.
@@ -906,7 +939,10 @@ class Run:
         # after completion.json leaves a run the index missed but `reindex`
         # can rebuild in full.
         code_repos.write_code(
-            self.dir, self._code, code_repos.read_code(tuple(sys.modules.values()))
+            self.dir,
+            self._code,
+            code_repos.read_code(tuple(sys.modules.values())),
+            own_root=self._own_root,
         )
         # tracked files only: the run's own untracked products are not drift
         git_end = git_state(self.base, untracked=False)

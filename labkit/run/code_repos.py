@@ -11,7 +11,11 @@ git does not track, copied as they were:
 
     runs/<run_id>/code.json             one entry per repository (`write_code`)
     runs/<run_id>/code/<name>.patch     `git diff HEAD` of a repository with
-                                        tracked changes
+                                        tracked changes, its run records
+                                        left out (`tree_changes`); the
+                                        run's own repository has none
+                                        here — its entry names
+                                        `uncommitted.patch`
     runs/<run_id>/code/<name>/<rel>     an imported file git does not track
 
 Not a repository's code: what lies under an install prefix (the stdlib,
@@ -42,8 +46,15 @@ from pathlib import Path
 from labkit.formats import repo
 from labkit.formats.files import write_atomic, write_atomic_bytes
 from labkit.formats.gate import with_way_out
-from labkit.formats.runs import CODE_DIR, CODE_FILE, RECORD_SHA_CHARS, RUN_SCHEMA
+from labkit.formats.runs import (
+    CODE_DIR,
+    CODE_FILE,
+    RECORD_SHA_CHARS,
+    RUN_SCHEMA,
+    patch_path,
+)
 from labkit.formats.digests import file_digest
+from labkit.formats.tree_changes import code_patch, read_tree_changes
 
 #: an imported file above this size is not copied, and a measurement
 #: refuses to start on it (`require_recordable`): a "source file" that
@@ -59,8 +70,9 @@ class RepoCode:
         root: The checkout's top directory, resolved.
         origin: `git remote get-url origin`, None without that remote.
         commit: HEAD's full commit; "" before the first commit.
-        patch: The tracked changes against HEAD (`repo.tree_patch`), ""
-            when there are none or HEAD is unborn.
+        patch: The tracked changes against HEAD without the run records
+            (`tree_changes.code_patch`), "" when there are none or HEAD
+            is unborn.
         untracked: The imported files git does not track, relative to
             ROOT — every imported file when HEAD is unborn.
         too_large: The part of UNTRACKED above `COPY_CAP`, not copied.
@@ -157,7 +169,7 @@ def _repo_code(root: Path, files: list[Path]) -> RepoCode | None:
         root=root,
         origin=origin.stdout.strip() if origin.returncode == 0 else None,
         commit=commit,
-        patch=repo.tree_patch(root) if commit else "",
+        patch=code_patch(root, read_tree_changes(root)) if commit else "",
         untracked=ordered,
         too_large=tuple(r for r in ordered if (root / r).stat().st_size > COPY_CAP),
     )
@@ -195,13 +207,26 @@ def require_recordable(found: CodeScan) -> None:
         )
 
 
-def write_code(run_dir: Path, start: CodeScan, end: CodeScan | None = None) -> None:
+def write_code(
+    run_dir: Path,
+    start: CodeScan,
+    end: CodeScan | None = None,
+    *,
+    own_root: Path | None,
+) -> None:
     """Write RUN_DIR's `code.json`, the patches and the copies of untracked
     files: the repositories of START (`read_at: "start"`) and, given END
     (the scan at a clean finish), those it adds (`read_at: "end"`) and the
     untracked files it adds to a start repository, copied now. A file
-    above `COPY_CAP` is listed under `not_copied`. Raises OSError when a
-    file cannot be read or written."""
+    above `COPY_CAP` is listed under `not_copied`.
+
+    OWN_ROOT is the repository the run's area lies in, None outside one.
+    Its patch at the start is the run's `uncommitted.patch`, which runlog
+    writes then: this function writes no second file for it, and its
+    entry's `patch` names that one. When that repository is first seen at
+    the finish (no module of it was imported before), its patch is the
+    tree's state then and is written to `code/` like any other. Raises
+    OSError when a file cannot be read or written."""
     names: dict[Path, str] = {}
     entries: list[dict] = []
     for read_at, found in (("start", start), ("end", end)):
@@ -218,7 +243,9 @@ def write_code(run_dir: Path, start: CodeScan, end: CodeScan | None = None) -> N
             name = _name(code.root, names)
             names[code.root] = name
             patch = None
-            if code.patch:
+            if code.patch and code.root == own_root and read_at == "start":
+                patch = patch_path(run_dir).name
+            elif code.patch:
                 patch = f"{CODE_DIR}/{name}.patch"
                 (run_dir / CODE_DIR).mkdir(exist_ok=True)
                 write_atomic(run_dir / patch, code.patch)

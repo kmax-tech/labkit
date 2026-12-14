@@ -112,9 +112,9 @@ from labkit.formats.runs import (
     FAILURE_FILE,
     METRICS_FILE,
     OUTPUTS_FILE,
-    RUN_ID,
     RUNS_DIR,
     patch_path,
+    run_of,
     script_copy_path,
 )
 
@@ -140,15 +140,6 @@ DECISION_LOST = "record decision lost"
 #: the suffixes of the files labkit writes under `audits/` (records,
 #: reviews, failed attempts, the journal, kept answers, handover records)
 AUDIT_SUFFIXES = (".toml", ".jsonl", ".txt", ".json")
-
-
-def run_of(rel: str) -> str | None:
-    """The run id of REL, a path relative to an area, when it lies in a run's
-    folder (`runs/<run_id>/…`); else None."""
-    parts = rel.split("/")
-    if len(parts) >= 3 and parts[0] == RUNS_DIR and RUN_ID.fullmatch(parts[1]):
-        return parts[1]
-    return None
 
 
 def closed_runs(files: Iterable[str]) -> set[str]:

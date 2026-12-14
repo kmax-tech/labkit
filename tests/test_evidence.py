@@ -29,7 +29,7 @@ from labkit.gates import hook_post_change
 from labkit.gates import hook_session
 from datetime import datetime, timezone  # noqa: E402
 
-from labkit.formats import audit_records, evidence, gate, run_starts  # noqa: E402
+from labkit.formats import audit_records, evidence, gate, run_starts, runs  # noqa: E402
 from labkit.formats.area_state import INDEX, state_of  # noqa: E402
 from labkit.gates import audit, agent_hooks  # noqa: E402
 from labkit.gates import undecided
@@ -188,7 +188,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(
             evidence.closed_runs(files), {CLOSED, "2026-10-28T12-00-00_ef56"}
         )
-        self.assertIsNone(evidence.run_of("runs/not-a-run/metrics.json"))
+        self.assertIsNone(runs.run_of("runs/not-a-run/metrics.json"))
 
     def test_the_journal_an_open_run_and_a_new_file_break_nothing(self):
         entries = [

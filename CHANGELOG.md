@@ -2,6 +2,20 @@
 
 labkit does not carry legacy paths: a format or API change is a break, announced here with the last version that still has the old behaviour. Reproduce an old run with the repo's own commit and the labkit version it pins (`requirements.txt` / `requirements.lock`).
 
+## Unreleased
+
+### Breaking
+
+0.121.0 is the last version with the old behaviour of each. The run record schema stays 5 and no run is migrated: a run recorded before reads as before, its patch and its mark as they were written.
+
+- **A run's patch and its `+dirty` mark leave run records out.** A run keeps what its commit does not cover: the mark in `config.json` (`git`) and the tracked changes as `uncommitted.patch`. Both took every difference of the working tree, the records of earlier runs among them. A lab whose remote machine was sent the code without the run folders had 785 tracked run files missing there; git named them deleted, and each of nine runs of one night wrote the whole difference into its record — 487 MB per run, twice, none of it code. And the mark was set for every run of a series but the first, since the folder the run before left uncommitted made the tree differ. Now a file in a run's folder (`runs/<run_id>/…`), a run's start file (`run-starts/<run_id>.json`) and a run index (`runs.tsv`) of any area are in neither, whether deleted, changed or new (`tree_changes.is_run_record_path`, the one home — by the path's shape alone, so a file named `runs.tsv` is a run index wherever it lies; `tree_changes.code_patch`, `provenance.marked_commit`). The mark at a run's end and the `git` column of the run index follow the same rule. Unchanged: an untracked file outside the run records still sets the mark at the start, since it may have been run; a tracked change of anything else is in the patch as before, and where no run record differs the patch is the same `git diff HEAD` as before. What a reader of a run's start rebuilds (`run_code.code_then`: the commit with the patch) holds a run record as the commit has it. The patches of the other repositories a run imports code from (`code/<name>.patch`) follow the same rule. Not changed: `preflight`'s warning of uncommitted changes, which still counts every path.
+- **The lab repo's patch is written once, and only beside the mark.** A run that imported a module of its own repository wrote the same changes twice, as `uncommitted.patch` and as `code/<repo>.patch`. The second file is gone: the repository's entry in `code.json` names `uncommitted.patch` under `patch` (`code_repos.write_code`, new keyword `own_root`); only when the repository is first seen at the run's finish, no module of it imported before, is its patch that moment's and written to `code/`. `uncommitted.patch` is written exactly when the record carries `+dirty`; a run from a clean tree no longer leaves an empty one. Every reader in labkit reads `uncommitted.patch`; a tool of yours that read `code/<repo>.patch` for the lab repo reads the entry's `patch` instead.
+
+### Added
+
+- **The run records a patch left out are counted, and the missing ones told.** Leaving them out must not hide them: a run whose working tree lacks tracked run records, or holds changed ones, writes `runs/<run_id>/run-records-left-out.json` (`{"missing": N, "changed": M}`; no file when both are 0), and its start prints one warning naming how many are missing, the first of them and how to get them back. A tracked run index the run before wrote a row into counts as changed and is not warned of.
+- **A patch above 50 MB is told at the run's start and written whole.** The warning names the size and the five largest parts (`tree_changes.large_patch_warning`, `PATCH_WARN_BYTES`). The run starts: the patch is the record of what ran, and a refusal would cost a night's run for a file that is complete. The number is where a push to GitHub starts to warn about a file (50 MiB; it refuses one above 100 MiB). Told for the lab repo's patch only, not for another repository's under `code/`.
+
 ## 0.121.0 — 2026-12-10
 
 ### Added
