@@ -287,39 +287,17 @@ Keiner dieser Vorschläge ist ein Bauauftrag. Herkunft und Grenzen der beiden An
 
 Bei mehreren Commits: erst alle Änderungen samt `TODO.md`, dann liest der unabhängige Leser, dann die ganze Suite einmal allein, dann pfadweise committen. Mehrere Agenten arbeiten in eigenen Worktrees oder an getrennten Dateien, nie im selben Arbeitsbaum an überlappenden Dateien; je Agent nur die berührten Tests mit `-n 2`, und ein zeitabhängiger Test wird nicht wegen Überlast abgeschwächt.
 
-### Laufnachweise im Code-Mitschnitt eines Laufs — Bauwunsch aus dem Paper-Labor, 2026-12-14
+### Laufnachweise zählen nicht als Code — gebaut 2026-12-14, Rest offen
 
-Gefunden in `/Users/max/projects/argmining27-paper` (dort `TODO.md`, „Notiert, nicht geplant“, Punkt „Laufnachweise mit 487 MB Patch je Lauf“; Commit `1568951`). Neun Läufe einer Nacht trugen je zwei Dateien von 487 MB: `uncommitted.patch` und `code/argmining27-paper.patch`, bytegleich. Der Inhalt war kein Code. Auf dem Rechner, der die Läufe fuhr, fehlten 785 versionierte Dateien unter `experiments/*/runs` im Arbeitsverzeichnis, weil das Werkzeug zum Hochschieben (`ferry`) Laufordner auslässt; git meldete sie als gelöscht, und runlog schrieb den ganzen Unterschied zu jedem Lauf. Folgen: 9 GB für neun Läufe, 19 Minuten Zurückholen, und ein Push zu GitHub scheitert an der Grenze von 100 MB je Datei.
+Anlass: Im Paper-Labor (`/Users/max/projects/argmining27-paper`, dessen `TODO.md`, „Laufnachweise mit 487 MB Patch je Lauf“) fehlten auf dem Rechner der Läufe 785 versionierte Laufdateien; jeder von neun Läufen einer Nacht schrieb den Unterschied zweimal als 487 MB Patch in seinen Nachweis. Gebaut ist, was `CHANGELOG.md` unter „Unreleased“ beschreibt: Patch und Marke „Baum geändert“ (`+dirty`) übergehen Laufnachweise (`labkit/formats/tree_changes.py`), ein Patch je Repo, die Zählung der ausgelassenen Laufdateien, die Warnung ab 50 MB. Entscheidungen von Max, 2026-12-14; gegengelesen von Codex und vom Paper-Labor.
 
-Das Labor hat ein Pflaster: `infra/restore-tracked-run-records.sh` stellt die fehlenden versionierten Laufdateien vor jedem Lauf wieder her; danach ist der Patch 0 Bytes. Dauerhaft gehört es hierher. Der Bauwunsch wurde am 2026-12-14 von Codex und vom Paper-Labor gegengelesen und an den genannten Stellen im Code geprüft; die Entscheidungen sind von Max, 2026-12-14. Die neun vorhandenen Läufe gehören nicht dazu und bleiben, wie sie sind.
+Offen:
 
-Entschieden:
-
-- **Laufnachweise sind kein Code.** Der Patch der uncommitteten Änderungen und die Marke „Baum geändert“ (`+dirty`) übergehen beide die Pfade der Laufnachweise, und nur diese. Eine unversionierte Datei außerhalb davon zählt für die Marke weiter, denn sie kann gelaufen sein.
-- **Ein großer Patch warnt, er bricht nicht ab.** Ab 50 MB meldet runlog beim Start die größten Pfade und schreibt den Patch ganz. Der Grund für die Zahl: Ab 50 MiB warnt git beim Push zu GitHub, ab 100 MiB lehnt GitHub die Datei ab (https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github). Der Grund gegen den Abbruch: Ein großer Patch ist vollständig festgehalten; abgelehnt wird heute nur, was sich nicht festhalten lässt (`code_repos.require_recordable`, `labkit/run/code_repos.py:182`).
-- **Das Werkzeug zum Hochschieben (`ferry`) wird geändert**, sodass versionierte Laufdateien auf dem Zielrechner ankommen. Auftrag: `/Users/max/projects/ferry/TODO.md`, „Versionierte Laufdateien mitschicken“. Bis er gebaut ist, bleibt das Pflaster im Labor nötig, auch nach dem Umbau hier.
-
-Zu bauen, Schritte 1 bis 5 in einer Breaking-Version (der Inhalt von `uncommitted.patch`, die Bedeutung der Marke, ein neues Feld und der Verweis in `code.json` ändern sich; der Eintrag nennt die letzte Version, die das alte Format schreibt):
-
-1. **Eine Heimat für „Pfad eines Laufnachweises“.** Heute gibt es drei Teilantworten, je relativ zu einem Bereich: der Ordner eines Laufs (`evidence.run_of`, `labkit/formats/evidence.py:145`), seine Startdatei (`run_starts.is_start_file`, `labkit/formats/run_starts.py:101`) und der Laufindex `runs.tsv` (`run_index.RUN_INDEX`, `labkit/formats/run_index.py:26`). Eine Funktion fasst alle drei; Patch, Marke und Zählung benutzen sie.
-2. **Der Patch nimmt diese Pfade aus**, gleich ob eine Datei gelöscht, geändert oder neu ist (`repo.tree_patch`, `labkit/formats/repo.py:944`). Weichen nur Laufnachweise ab, ist der Patch leer.
-3. **Die Marke übergeht diese Pfade** (`provenance.git_state`, `labkit/run/provenance.py:72`). Heute zählt sie am Start auch unversionierte Dateien, und der noch nicht committete Ordner des ersten Laufs setzt sie für jeden weiteren Lauf der Nacht. Zu halten: Trägt ein Lauf die Marke, steht seine Patch-Datei da, auch leer; sonst meldet `runs.patch_lost` (`labkit/formats/runs.py:1639`) den Patch als verloren.
-4. **Eine Zeile zählt abweichende Laufnachweise**, beim Start gemeldet und im Laufnachweis gehalten, zum Beispiel „785 versionierte Laufdateien fehlen im Arbeitsverzeichnis“. Ohne sie macht der Ausschluss den Zustand dauerhaft unsichtbar, der neun Läufe lang still blieb.
-5. **Ein Patch je Repo.** Die zwei Dateien entstehen aus zwei getrennten Abfragen: `runlog` schreibt `uncommitted.patch` (`labkit/run/runlog.py:744`), `code_repos.write_code` schreibt `code/<repo>.patch`, wenn ein importiertes Modul im selben Repo liegt (`labkit/run/code_repos.py:221`). Alle Leser, die grep fand, lesen `uncommitted.patch`; diese Datei bleibt, `code.json` verweist für das Hauptrepo darauf, fremde Repos behalten ihre eigene.
-6. **Die Warnung ab 50 MB**, mit den größten Pfaden. Kein Formatbruch; kann nach der Breaking-Version kommen.
-
-Beim Bauen zu prüfen:
-
-- `run_code.code_then` baut den Baum eines Laufs aus Commit plus Patch (`labkit/formats/run_code.py:76`); ausgenommene Dateien stehen darin im Stand des Commits, nicht in dem des Laufs. Der Codevergleich zweier Läufe nimmt `runs/` schon aus (`labkit/formats/run_code.py:95`). Ungeprüft: ob eine `code:`-Anfrage (`labkit/checks/protocol_runs.py:383`) einen Pfad unter `runs/` nennen darf; wenn ja, lehnt sie ihn ab.
-- Vorhandene Patches werden nicht nachträglich gekürzt: Der Stempel einer Erkundung liest ihre Bytes (`labkit/formats/scope_sha.py:1093`).
-
-Tests:
-
-- ein Repo mit einer gelöschten versionierten Datei unter `runs/` und einer geänderten Codedatei: der Patch hält nur die Codedatei, und er lässt sich wieder anwenden;
-- nur Laufnachweise weichen ab: keine Marke, kein „Patch verloren“, die Zählzeile nennt die Zahl;
-- eine unversionierte Codedatei setzt die Marke weiter;
-- die Schwelle knapp darunter und darüber;
-- der Verweis in `code.json`.
+1. **Veröffentlichen.** Die Änderung ist Breaking und wartet auf `just release`; das Paper-Labor braucht danach den neuen Pin. Sein Pflaster (`infra/restore-tracked-run-records.sh`) bleibt nötig, bis `ferry` versionierte Laufdateien mitschickt (`/Users/max/projects/ferry/TODO.md`, „Versionierte Laufdateien mitschicken“): labkit schreibt den Patch dann zwar nicht mehr, warnt aber bei jedem Start vor den fehlenden Dateien.
+2. **`preflight` zählt Laufnachweise weiter als uncommittete Änderung.** Die Station „working tree“ warnt über `repo.tree_dirty` (`labkit/gates/preflight.py:676`), also auch, wenn nur Laufnachweise abweichen. Dieselbe Frage wie bei der Marke; nicht mitgebaut, weil es der Befund eines Gates ist.
+3. **Eine `code:`-Anfrage des Prüfers darf einen Pfad unter `runs/` nennen** (`required_check.code_request`, `labkit/formats/required_check.py:136`, nimmt jeden Pfad im Repo). Für einen neuen Lauf zeigt sie eine Laufdatei dann im Stand des Commits, nicht in dem, den der Lauf sah. Ablehnen wäre richtig; nicht mitgebaut, weil es den Vertrag einer Prüfanfrage ändert.
+4. **Die Warnung ab 50 MB gilt nur für den Patch des eigenen Repos**, nicht für den eines fremden Repos unter `code/`.
+5. **Die Schwelle 50 MB ist nicht an echten Patchgrößen gemessen**; sie folgt der Grenze, ab der ein Push zu GitHub warnt.
 
 ## Bei der nächsten Nutzung beobachten
 
