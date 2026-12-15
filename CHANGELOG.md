@@ -6,6 +6,8 @@ labkit does not carry legacy paths: a format or API change is a break, announced
 
 ### Changed
 
+- **The stop does not run report-check again on a commit the commit gates passed on.** `claude-hook pre-commit`, passing on a staged change, notes the index it judged over HEAD in the git directory (`labkit-commits-checked/<parent>-<tree>`, holding the labkit version; `hook_session.write_commit_checked`). The stop runs report-check only on the working tree's changes and on the session's commits without such a note of this labkit version (`hook_session.ungated_commit_paths`): a commit past the pre-commit (`--no-verify`), a merge, one checked by another version. Before, it ran report-check on every path the session committed since its base, and a stop that outran its budget kept that base, so each later stop read more. The stop's other checks (undecided audits, evidence the session's commits changed, reports owed) still read every path. One note per passing commit stays in the git directory.
+
 - **A stop over many committed files searches each directory's area once.** The stop, the commit and report-check ask which area each changed path lies in (`repo.areas_of`); they asked once per path, though the answer depends only on its directory. A session that committed 2 000 notes in 5 directories outside any area asked 36 074 times and now 128 times; its stop took 9.0 s and takes 4.6 s in the new test (`tests/test_stop_hook_scale.py`). What the stop holds is unchanged.
 
 ## 0.122.0 — 2026-12-15

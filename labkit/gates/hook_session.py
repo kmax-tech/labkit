@@ -40,6 +40,7 @@ from labkit.formats.repo import (
     fork_point,
     git_dir_path,
     git_root,
+    git_run,
     head_before,
     head_sha,
     paths_committed_since,
@@ -239,6 +240,96 @@ def write_stop_base(path: Path, sha: str) -> None:
     files.write_atomic(path, sha + "\n")
 
 
+def commit_checked_file(repo: Path, parent: str, tree: str) -> Path | None:
+    """`<common git dir>/labkit-commits-checked/<PARENT>-<TREE>`: the note
+    that labkit's commit gates passed on the index TREE over the commit
+    PARENT ("root" before the first commit); None outside git. Shared by
+    every worktree, as their commits are."""
+    base = git_dir_path(repo, "labkit-commits-checked", common=True)
+    return None if base is None else base / f"{parent or 'root'}-{tree}"
+
+
+def write_commit_checked(repo: Path) -> None:
+    """Note that labkit's commit gates passed on the index as it stands over
+    HEAD (`commit_checked_file`), holding the labkit version that checked.
+    A commit made of exactly this index over exactly this HEAD needs no
+    second run of the same gates at the stop (`ungated_commit_paths`).
+    Nothing is written where the version is unknown: a note no stop can
+    match to its own gates would be trusted blindly.
+
+    Side effects:
+        Writes the note and git's tree object of the index (`write-tree`).
+
+    Raises:
+        RuntimeError: git fails to write the tree.
+    """
+    checked_by = console.installed_version()
+    if checked_by is None:
+        return
+    r = git_run(["write-tree"], repo)
+    if r.returncode != 0:
+        raise RuntimeError(f"git write-tree failed in {repo}: {r.stderr.strip()}")
+    path = commit_checked_file(repo, head_sha(repo), r.stdout.strip())
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    files.write_atomic(path, checked_by + "\n")
+
+
+def ungated_commit_paths(repo: Path, base: str) -> list[Path]:
+    """Every path a commit after BASE up to HEAD touched, leaving out the
+    commits labkit's commit gates passed on (`write_commit_checked`): a
+    commit with one parent whose note for its parent and tree holds the
+    version of this labkit. A merge, a commit past the pre-commit
+    (`--no-verify`) and one checked by another labkit version count as
+    not gated. BASE as in `repo.paths_committed_since`; "" lists every
+    commit. Raises RuntimeError when git fails."""
+    if not head_sha(repo):
+        return []
+    log = git_run(
+        ["log", "--format=%H %T %P", f"{base}..HEAD" if base else "HEAD"], repo
+    )
+    if log.returncode != 0:
+        raise RuntimeError(f"git log failed in {repo}: {log.stderr.strip()}")
+    ours = console.installed_version()
+    ungated: list[str] = []
+    for line in log.stdout.splitlines():
+        commit, tree, *parents = line.split()
+        note = (
+            commit_checked_file(repo, parents[0] if parents else "", tree)
+            if len(parents) <= 1
+            else None
+        )
+        if (
+            ours is None
+            or note is None
+            or not note.is_file()
+            or note.read_text(encoding="utf-8").strip() != ours
+        ):
+            ungated.append(commit)
+    out: list[Path] = []
+    for commit in ungated:
+        r = git_run(
+            [
+                "diff-tree",
+                "--root",
+                "--no-commit-id",
+                "-r",
+                "-z",
+                "--name-only",
+                "--no-renames",
+                commit,
+            ],
+            repo,
+        )
+        if r.returncode != 0:
+            raise RuntimeError(
+                f"git diff-tree {commit} failed in {repo}: {r.stderr.strip()}"
+            )
+        out += [repo / p for p in r.stdout.split("\0") if p]
+    return list(dict.fromkeys(out))
+
+
 def keep_stop_base(repo: Path, event: dict) -> None:
     """Keep HEAD as the session's stop base when the session has none yet:
     called before every Bash command (`pre_run`), so before any commit the
@@ -272,7 +363,9 @@ class SessionCommits(NamedTuple):
     is the commit the session's commits come after ("" from the first
     commit; None when none are told), STARTED when the session began —
     its stop base kept, else its transcript's first record; None unknown
-    (`session_evidence` reads both)."""
+    (`session_evidence` reads both). UNGATED, where told, is the part of
+    PATHS no commit gate passed on: the one part report-check at the stop
+    must read again."""
 
     paths: list[Path]
     note: str
@@ -280,6 +373,9 @@ class SessionCommits(NamedTuple):
     hold: bool = False
     since: str | None = None
     started: datetime | None = None
+    #: the PATHS of commits labkit's commit gates did not pass
+    #: (`ungated_commit_paths`); None when every one of PATHS counts
+    ungated: list[Path] | None = None
 
 
 def committed_in_session(repo: Path, event: dict) -> SessionCommits:
@@ -303,7 +399,11 @@ def committed_in_session(repo: Path, event: dict) -> SessionCommits:
     start = fork_point(repo, base)
     if start == base:
         return SessionCommits(
-            paths_committed_since(repo, base), "", since=base, started=began
+            paths_committed_since(repo, base),
+            "",
+            since=base,
+            started=began,
+            ungated=ungated_commit_paths(repo, base),
         )
     if start is None:
         return SessionCommits(
@@ -322,6 +422,7 @@ def committed_in_session(repo: Path, event: dict) -> SessionCommits:
         f"are checked",
         since=start,
         started=began,
+        ungated=ungated_commit_paths(repo, start),
     )
 
 
@@ -363,4 +464,5 @@ def committed_since_transcript(repo: Path, event: dict) -> SessionCommits:
         ),
         since=base,
         started=start,
+        ungated=ungated_commit_paths(repo, base),
     )

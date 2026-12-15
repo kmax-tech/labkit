@@ -95,6 +95,7 @@ from types import FrameType
 from labkit.formats.area_state import state_of
 from labkit.gates import registered_report
 from labkit.gates.hook_session import SessionCommits
+from labkit.gates.hook_session import write_commit_checked
 from labkit.gates.hook_session import write_stop_base
 from labkit.gates.hook_session import committed_in_session
 from labkit.gates.hook_session import project_dir
@@ -296,14 +297,19 @@ def _stop_checks(repo: Path, event: dict) -> tuple[bool, bool, str]:
         )
     rc = 0
     chains: dict[Path, report_check.ReleaseChain] = {}
-    if changed:
+    # a commit the commit gates passed on was read by this same report-check
+    # on the very index it holds; reading it again costs the most at the
+    # stop and grows with every commit of a long session
+    ungated = session.paths if session.ungated is None else session.ungated
+    to_report_check = list(dict.fromkeys(in_tree + ungated))
+    if to_report_check:
         # every changed path, not only a protocol: a script edited after the
         # answer was written back reopens the area's reported numbers; its
         # lines are kept to be told under the stop's own heading
         lines: list[str] = []
         try:
             reported = report_check.hold_changed_paths(
-                changed, repo, staged=False, tell=lines.append
+                to_report_check, repo, staged=False, tell=lines.append
             )
             rc, chains = reported.exit, reported.chains
         except RunIndexError as exc:
@@ -457,7 +463,10 @@ def commit_gates(argv: list[str]) -> int:
     (`report_check.inputs_not_compared_lines`). Each gate tells its own findings; what to do
     is `next`'s step per protocol touched, printed once (`steps_for`), from
     the index the commit carries. Exit 0 when nothing holds, 1 held, 2
-    outside a repository or with arguments (it reads the index itself)."""
+    outside a repository or with arguments (it reads the index itself).
+    Passing on a staged change, it notes the index as checked
+    (`hook_session.write_commit_checked`), so the stop does not run
+    report-check on the commit again."""
     if argv:
         console.refuse(
             "claude-hook pre-commit", "takes no arguments: it reads the index"
@@ -501,6 +510,7 @@ def commit_gates(argv: list[str]) -> int:
         )
         held = True
     if not held:
+        write_commit_checked(repo)
         return 0
     # what to do is `next`'s step, read from the index the commit judges
     # and the chains report-check ran on it

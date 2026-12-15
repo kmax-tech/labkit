@@ -1,6 +1,6 @@
 # Plan: Der Stopp-Hook bleibt in einem großen Labor unter seiner Zeitgrenze und wird nach einem Ausreißer nicht immer langsamer
 
-**Stand:** 2026-12-15 · Schritt 1 von 5 · arbeitet
+**Stand:** 2026-12-15 · Schritt 3 von 5 · wartet auf den Autor: Entwurf für den abgebrochenen Stopp, und ob die Git-Wiederverwendung jetzt gebaut wird
 
 **Ziel.** Heute braucht der Stopp-Hook im Paper-Labor 64 bis 70 s für eine Sitzung mit 3 511 geänderten Pfaden (Grenze 90 s), und ein Stopp über der Grenze behält seinen alten Vergleichsstand, so dass der nächste noch mehr prüft (`TODO.md`, „Prüfungsübersicht, Tests und Laufzeit“, Punkt 13). Danach findet labkit den Bereich eines Pfades einmal je Verzeichnis, ein abgebrochener Stopp setzt beim nächsten dort fort, wo er stand, und ein Test an einem großen künstlichen Repo zeigt Laufzeit und unveränderte Befunde vor jedem Release. Was geprüft wird, ändert sich nicht.
 
@@ -8,8 +8,8 @@
 
 ## Schritte
 
-1. → Großtest: künstliches Repo mit vielen Dateien, vielen Lauf-Ordnern, einem Bereich mit übernommenem Ergebnis, ohne Antwort-Cache; misst die Stopp-Prüfung und hält ihre Befunde fest (`slow`). Vorher die heutige Zeit messen, damit die Grenze des Tests begründet ist.
-2. ○ `find_area` je Verzeichnis merken, innerhalb eines Aufrufs; Gültigkeit: gleiche Suchgrenze, gleicher Protokollbestand (Einwand Codex, `labkit/formats/repo.py:1162`).
+1. ✓ Großtest `tests/test_stop_hook_scale.py` (`slow`): 2 000 Notizen in 5 Verzeichnissen außerhalb jedes Bereichs, an den Hooks vorbei committet; zählt die Bereichsabfragen und hält mit einem Zwilling fest, dass der Stopp dasselbe aufhält. Rot vorher: 36 074 Abfragen. Commit `cd2c9217`.
+2. ✓ Bereich je Verzeichnis einmal gesucht (`repo.areas_of`), innerhalb eines Aufrufs, damit Suchgrenze und Protokollbestand gleich bleiben: 128 statt 36 074 Abfragen, Stopp im Test 4,6 statt 9,0 s. Commit `cd2c9217`.
 3. ○ Abgebrochener Stopp: statt den Vergleichsstand festzuhalten und beim nächsten Mal alles erneut zu prüfen, eine Arbeitsliste der noch ungeprüften Commits bzw. Pfade führen. Kein Zurücksetzen des Stands: das ließe Commits ungeprüft (Einwand Codex, `labkit/gates/agent_hooks.py:213`).
 4. ○ Großtest erneut: Zeit vorher/nachher abwechselnd gemessen, Befunde gleich.
 5. ○ Ganze Suite, `code-clarity` auf den Diff, `TODO.md` nachziehen, CHANGELOG-Eintrag.
@@ -22,5 +22,5 @@
 
 ## Geprüft und nicht geprüft
 
-- Geprüft: noch nichts.
+- Geprüft: `tests/test_stop_hook_scale.py` rot vor, grün nach Schritt 2; die elf Testdateien, die Bereichssuche und Hooks lesen, 384 bestanden; `just guard` Exit 0; Commit-Hook (schnell) Exit 0.
 - Nicht geprüft: ein echtes Labor nach dem Umbau; die Hooks vor einem Kommando und nach einer Änderung.

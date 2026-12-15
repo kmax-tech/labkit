@@ -36,7 +36,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from labkit.checks import report_blocks  # noqa: E402
-from labkit.gates import agent_hooks, report_hold  # noqa: E402
+from labkit.gates import agent_hooks, report_check, report_hold  # noqa: E402
 from labkit.tools import protocol_result
 from labkit.formats import audit_records, promises, repo, scope_sha, shell  # noqa: E402
 from protocol_fixture import (
@@ -977,6 +977,51 @@ class Stop(StopFixture):
         rc, _, err = self._stop()
         self.assertEqual(rc, 0, err)
         self.assertEqual(self._base(), repo.head_sha(self.root))
+
+    def _commit_through_the_gates(self) -> None:
+        """Stage the tree and commit it as the stamped pre-commit does: the
+        commit gates first, from the repository's root, then the commit."""
+        _git(self.root, "add", "-A")
+        with contextlib.chdir(self.root):
+            rc, _, _ = _run(lambda _event: agent_hooks.commit_gates([]), {})
+        self.assertEqual(rc, 0)
+        _git(self.root, "commit", "-qm", "through the gates", "--no-verify")
+
+    def test_a_commit_the_commit_gates_passed_is_not_read_again(self):
+        """report-check passed on the very index the commit holds; the stop
+        does not run it on that commit's paths again (the answer committed
+        past the gates before it still is)."""
+        self._answer(self.RUN)
+        _git(self.root, "add", "-A")
+        _git(self.root, "commit", "-qm", "the answer", "--no-verify")
+        self._command()
+        (self.root / "notes.md").write_text("a note\n", encoding="utf-8")
+        self._commit_through_the_gates()
+        with mock.patch.object(
+            report_check, "hold_changed_paths", wraps=report_check.hold_changed_paths
+        ) as checked:
+            rc, _, err = self._stop()
+        self.assertEqual(rc, 0, err)
+        read = {p.resolve() for call in checked.call_args_list for p in call.args[0]}
+        self.assertIn((self.area / "PROTOCOL-x.md").resolve(), read)
+        self.assertNotIn((self.root / "notes.md").resolve(), read)
+
+    def test_the_twin_a_note_of_another_labkit_is_read_again(self):
+        """The gates of another version passed: the commit is read again,
+        and a wrong answer in it is held."""
+        self._command()
+        self._answer("2026-10-01T09-00-00_ffff")
+        _git(self.root, "add", "-A")
+        tree = _git(self.root, "write-tree").strip()
+        parent = repo.head_sha(self.root)
+        _git(self.root, "commit", "-qm", "the wrong answer", "--no-verify")
+        note = hook_session.commit_checked_file(self.root, parent, tree)
+        assert note is not None
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text("0.0.0\n", encoding="utf-8")
+        rc, _, err = self._stop()
+        self.assertEqual(rc, 2, err)
+        self.assertIn("which cannot answer for", err)
 
     def test_the_twin_a_correct_commit_stops_and_moves_the_base(self):
         _run(hook_pre_run.pre_run, _bash(self.root, "ls"))
