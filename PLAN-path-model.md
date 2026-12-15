@@ -31,6 +31,7 @@ Steht in der Note [Der Weg](docs/notes/2026-12-15-the-path.md): zwei Wege, die v
 - Autor, 2026-12-15: labkit sperrt nur an der Grenze zum Bericht; vorher warnt es, sobald etwas geschieht (etwa beim Lesen zurückgelegter Texte), damit man umsteuern kann.
 - Autor, 2026-12-15: „der Text sagt nicht mehr, als die Zahl trägt“ hat zwei Teile — die Auswahl offenlegen (Status, Zahl der Varianten, nach Ergebnis gewählt; labkit vergleicht exakt mit den Aufzeichnungen) und das Audit der Auswertung mit drei festen Fragen (nur statischer Beleg).
 - Autor, 2026-12-15: Nachrechenbarkeit ist keine Ausnahme vom Begründen, sondern Voraussetzung: eine Zahl ohne nachrechenbaren Lauf steht nicht auf dem Weg, keine Begründung gibt sie frei. „Aufzeichnung fehlt“ teilt sich damit: die des berichteten Laufs fällt unter die Voraussetzung, jede andere ist eine begründbare Abweichung.
+- Autor, 2026-12-15: ein Audit der Auswertung, das nicht lief, ist eine begründbare Abweichung und sperrt nicht — sonst wartet die Arbeit auf das Audit, und ein Audit, das nicht fertig wird oder dessen Befunde sich nicht klären lassen, hält den Bericht ohne Ausweg fest. Das ersetzt für diesen Fall die heutige Regel, dass eine Prüfung, die nicht laufen konnte, sperrt.
 - Erledigt 15.12.: der Laufzeit-Bau lief vorher, auf dem heutigen labkit (Commits `cd2c9217` bis `a8bc9667`, CHANGELOG Unreleased).
 - Grenze, bekannt: TLA prüft den Entwurf, nicht den Code; das Nachspielen der Geschichte ist das Bauteil, das den Weg im Code durchsetzt.
 
