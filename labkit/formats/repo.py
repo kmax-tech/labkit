@@ -20,11 +20,13 @@ clone as in any other that holds the object.
 from __future__ import annotations
 
 import argparse
+import fnmatch
+import itertools
 import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, TypeVar
@@ -315,8 +317,16 @@ def protocol_file_name(slug: str) -> str:
 
 #: directories a repo-wide scan never reads: nothing under them is a living
 #: file of the lab — a protocol copied into `runs/<id>/` or shipped in
-#: `.venv/` is a record or a package, not a second protocol
-SKIP_DIRS = frozenset({".git", ".venv", "node_modules", "__pycache__", "runs", "data"})
+#: `.venv/` is a record or a package, not a second protocol. `cache` is the
+#: stored model answers (`llm_cache.default_root`, `cache/llm/`): one file per
+#: answer, soon hundreds of thousands, and a scan that lists them outruns
+#: the stop hook's limit. A name counts at any depth and for every reader of
+#: this set and of SKIP_DIRS_AND_OUTPUT: under a directory named `cache`
+#: there is no protocol, no place for a report, and no script that enters
+#: an area's scope digest or a run's copied code
+SKIP_DIRS = frozenset(
+    {".git", ".venv", "node_modules", "__pycache__", "runs", "data", "cache"}
+)
 #: an area's audit evidence directory (`audit_files.DIR` reads it): records,
 #: the attempt journal, reviews — no report stands there
 EVIDENCE_DIR = "audits"
@@ -337,13 +347,45 @@ def is_protocol_path(rel: PurePath) -> bool:
     return is_protocol_name(rel.name) and not SKIP_DIRS & set(rel.parts[:-1])
 
 
+def entries_outside_skipped_dirs(root: Path) -> Iterator[Path]:
+    """Walk ROOT and yield every entry outside SKIP_DIRS, in no fixed order.
+
+    The one walk behind the repo-wide scans (`repo_protocols`,
+    `markdown_files`). An entry is a file, a directory or a symbolic link;
+    one whose own name or whose directory above is in SKIP_DIRS is left
+    out, the selection `is_protocol_path` makes for one path. A skipped
+    directory is not opened: a lab holds thousands of run folders and
+    stored answers, and a walk that listed them and dropped the hits
+    afterwards took a quarter of a minute per scan. A symbolic link to a
+    directory is yielded and not followed.
+
+    Raises:
+        OSError: a directory outside SKIP_DIRS cannot be listed.
+    """
+
+    def fail(error: OSError) -> None:
+        raise error
+
+    for directory, subdirs, names in os.walk(root, onerror=fail):
+        # in place: os.walk descends only into what stays in the list
+        subdirs[:] = [d for d in subdirs if d not in SKIP_DIRS]
+        here = Path(directory)
+        for name in itertools.chain(subdirs, names):
+            # a file or a link named like a skipped directory is left out too
+            if name not in SKIP_DIRS:
+                yield here / name
+
+
 def repo_protocols(root: Path) -> list[Path]:
     """Every protocol anywhere under ROOT, outside SKIP_DIRS, sorted — the
-    repo-wide form of `area_protocols`."""
+    repo-wide form of `area_protocols`. By name alone: a directory or a
+    link named like a protocol is returned too (`protocol_link` refuses a
+    link). Raises OSError when a directory outside SKIP_DIRS cannot be
+    listed."""
     return sorted(
         p
-        for p in root.rglob(PROTOCOL_GLOB)
-        if not SKIP_DIRS & set(p.relative_to(root).parts)
+        for p in entries_outside_skipped_dirs(root)
+        if fnmatch.fnmatchcase(p.name, PROTOCOL_GLOB)
     )
 
 
@@ -684,10 +726,17 @@ def ignoring_rules(repo: Path, paths: list[Path]) -> dict[Path, str]:
 
 
 def markdown_files(root: Path) -> list[Path]:
-    """Every Markdown file under ROOT in the working tree, sorted — the
-    walk behind the reports a state holds (`report_hold.state_reports`);
-    which of them is a report's place is `report_place`'s question."""
-    return sorted(root.rglob(f"*{REPORT_SUFFIX}"))
+    """Every Markdown file under ROOT in the working tree, outside
+    SKIP_DIRS, sorted — the walk behind the reports a state holds
+    (`report_hold.state_reports`). One under `runs/`, `data/` or another
+    of SKIP_DIRS is not returned: no report stands there
+    (`report_place_problem`). By name alone, a directory named `*.md`
+    included; which of the entries returned is a report's place is
+    `report_place`'s question. Raises OSError when a directory outside
+    SKIP_DIRS cannot be listed."""
+    return sorted(
+        p for p in entries_outside_skipped_dirs(root) if p.name.endswith(REPORT_SUFFIX)
+    )
 
 
 def state_text(repo: Path, path: Path, *, staged: bool) -> str | None:

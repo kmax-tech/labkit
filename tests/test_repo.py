@@ -120,6 +120,61 @@ class RepoWide(unittest.TestCase):
             self.assertTrue(repo.is_protocol_name("PROTOCOL-s2-foo.md"))
             self.assertFalse(repo.is_protocol_name("PROTOCOL-x.md.bak"))
 
+    def test_the_repo_wide_scans_never_list_a_skipped_directory(self):
+        """Neither scan opens a directory under SKIP_DIRS: a lab with
+        thousands of run folders is read as fast as one with none. Both
+        still return every file outside them."""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            live = root / "experiments" / "01-x" / "PROTOCOL-x.md"
+            report = root / "experiments" / "01-x" / "REPORT.md"
+            for f in (
+                live,
+                report,
+                root / "experiments" / "01-x" / "runs" / "r1" / "PROTOCOL-x.md",
+                root / "experiments" / "01-x" / "runs" / "r1" / "deep" / "note.md",
+                root / ".venv" / "lib" / "site" / "README.md",
+                root / "data" / "raw" / "PROTOCOL-x.md",
+                root / "cache" / "llm" / "f2" / "answer.md",
+            ):
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text("")
+            for scan, expected in (
+                (repo.repo_protocols, [live]),
+                (repo.markdown_files, [live, report]),
+            ):
+                with self.subTest(scan=scan.__name__):
+                    listed: list[Path] = []
+                    scandir = os.scandir
+
+                    def recording(path, listed=listed, scandir=scandir):
+                        listed.append(Path(os.fspath(path)))
+                        return scandir(path)
+
+                    with mock.patch("os.scandir", recording):
+                        found = scan(root)
+                    self.assertEqual(found, expected)
+                    if scan is repo.repo_protocols:
+                        # the walk and the test of one path select the same
+                        self.assertEqual(
+                            found,
+                            sorted(
+                                f
+                                for f in root.rglob("*")
+                                if repo.is_protocol_path(f.relative_to(root))
+                            ),
+                        )
+                    # the known positive: the scan did list directories
+                    self.assertIn(root / "experiments" / "01-x", listed)
+                    self.assertEqual(
+                        [
+                            p
+                            for p in listed
+                            if repo.SKIP_DIRS & set(p.relative_to(root).parts)
+                        ],
+                        [],
+                    )
+
     def test_a_protocol_path_is_a_protocol_name_outside_the_skipped_dirs(self):
         """The selection of `repo_protocols`, asked of one relative path."""
         for rel, is_one in (
@@ -128,6 +183,7 @@ class RepoWide(unittest.TestCase):
             ("data/reference/PROTOCOL-x.md", False),
             ("experiments/01-x/runs/r1/PROTOCOL-x.md", False),
             ("experiments/01-x/data/PROTOCOL-x.md", False),
+            ("cache/llm/PROTOCOL-x.md", False),
             ("experiments/01-x/notes.md", False),
             # a directory named like a skipped one only in part is none
             ("experiments/01-database/PROTOCOL-x.md", True),
