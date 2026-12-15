@@ -1228,6 +1228,115 @@ def _git_env(added: Mapping[str, str] | None) -> dict[str, str]:
     return {**os.environ, **(added or {}), **NO_REPLACE_ENV}
 
 
+#: the git subcommands whose answer reads refs, the index and objects only,
+#: never the working tree — given that their revisions are of `_REV` and
+#: no option of `_TREE_OPTIONS` is among their arguments
+_STORE_READERS = frozenset(
+    {
+        "rev-parse",
+        "rev-list",
+        "merge-base",
+        "cat-file",
+        "ls-tree",
+        "log",
+        "show",
+        "diff-tree",
+        "ls-files",
+        "diff",
+    }
+)
+#: options under which a reader of `_STORE_READERS` reads the working tree
+_TREE_OPTIONS = frozenset(
+    {
+        "-o",
+        "--others",
+        "-m",
+        "--modified",
+        "-d",
+        "--deleted",
+        "-k",
+        "--killed",
+        "--no-index",
+    }
+)
+#: a revision whose meaning is fixed by HEAD, the index or a full hash:
+#: HEAD or a full hash with ~ and ^ steps, a range of two, or a path read
+#: from one of them or from the index (`:path`)
+_REV = re.compile(
+    r"(?:(?:HEAD|[0-9a-f]{40}|[0-9a-f]{64})(?:[~^]\d*)*)?"
+    r"(?:\.\.\.?(?:HEAD|[0-9a-f]{40}|[0-9a-f]{64})(?:[~^]\d*)*|:.*)?"
+)
+
+
+def _reads_the_store_only(args: list[str]) -> bool:
+    """Whether git ARGS answer from refs, the index and objects alone: a
+    subcommand of `_STORE_READERS`, no option of `_TREE_OPTIONS`, every
+    word before `--` that is no option a revision of `_REV`; a `diff`
+    only with `--cached` or two such revisions (else it reads the tree)."""
+    if not args or args[0] not in _STORE_READERS:
+        return False
+    words = console.split_command(args[1:])[0]
+    if any(w.split("=", 1)[0] in _TREE_OPTIONS for w in words):
+        return False
+    revisions = [w for w in words if not w.startswith("-")]
+    if not all(_REV.fullmatch(w) and w for w in revisions):
+        return False
+    if args[0] == "diff":
+        return "--cached" in words or "--staged" in words or len(revisions) >= 2
+    return True
+
+
+def _store_state(cwd: Path, env: Mapping[str, str]) -> tuple[object, ...] | None:
+    """What an answer of `_reads_the_store_only` rests on under CWD: inode,
+    change time and size of HEAD, the branch it names, `packed-refs` and
+    the index git reads (`GIT_INDEX_FILE` when set) — git replaces each by
+    renaming a new file over it. None outside a repository or when HEAD
+    does not read. The limit: two rewrites of one file to the same size
+    within one tick of the file system's clock, the second reusing the
+    first's inode, look unchanged. Asks git where the repository is once per
+    command (`console.once_per_command`): that does not move while one
+    runs."""
+
+    def where() -> tuple[str, str] | None:
+        r = _git_run(
+            ["rev-parse", "--absolute-git-dir", "--git-common-dir"],
+            cwd,
+            GIT_TIMEOUT_S,
+            env,
+            None,
+        )
+        lines = r.stdout.split("\n")
+        return (lines[0], lines[1]) if r.returncode == 0 and len(lines) > 1 else None
+
+    found = console.once_per_command(
+        ("git-dirs", str(cwd), env.get("GIT_DIR", "")),
+        where,
+        keep=lambda w: w is not None,
+    )
+    if found is None:
+        return None
+    own = Path(found[0])
+    common = Path(found[1]) if Path(found[1]).is_absolute() else cwd / found[1]
+    try:
+        head = (own / "HEAD").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    index = Path(env["GIT_INDEX_FILE"]) if env.get("GIT_INDEX_FILE") else own / "index"
+    if not index.is_absolute():
+        index = cwd / index
+    files_read = [own / "HEAD", common / "packed-refs", index]
+    if head.startswith("ref: "):
+        files_read.append(common / head[len("ref: ") :])
+    state: list[object] = [head]
+    for f in files_read:
+        try:
+            s = f.stat()
+            state.append((str(f), s.st_ino, s.st_mtime_ns, s.st_size))
+        except FileNotFoundError:
+            state.append((str(f), None))
+    return tuple(state)
+
+
 def git_run(
     args: list[str],
     cwd: Path,
@@ -1235,9 +1344,43 @@ def git_run(
     env: Mapping[str, str] | None = None,
     stdin: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run git with STDIN given, in the process's environment with ENV
-    added and then `NO_REPLACE_ENV`, which ENV cannot undo; the caller
-    reads the exit code. The program started is the one the machine's
+    """`_git_run` once per command for a question whose answer reads refs,
+    the index and objects only (`_reads_the_store_only`): asked again when
+    HEAD, its branch, `packed-refs` or the index changed since
+    (`_store_state`) — by labkit, a program it started or anyone else —,
+    never kept with STDIN or a failed answer, and kept by nothing outside
+    a command (`console.once_per_command`). The parameters, result and
+    errors are `_git_run`'s."""
+    full_env = _git_env(env)
+    if (
+        stdin is not None
+        or not console.keeps_answers()
+        or not _reads_the_store_only(args)
+    ):
+        return _git_run(args, cwd, timeout, full_env, stdin)
+    state = _store_state(cwd, full_env)
+    if state is None:
+        return _git_run(args, cwd, timeout, full_env, stdin)
+    git_vars = tuple(
+        sorted((k, v) for k, v in full_env.items() if k.startswith("GIT_"))
+    )
+    return console.once_per_command(
+        ("git", tuple(args), str(cwd), git_vars, state),
+        lambda: _git_run(args, cwd, timeout, full_env, stdin),
+        keep=lambda r: r.returncode == 0,
+    )
+
+
+def _git_run(
+    args: list[str],
+    cwd: Path,
+    timeout: float,
+    full_env: Mapping[str, str],
+    stdin: str | None,
+) -> subprocess.CompletedProcess[str]:
+    """Run git with STDIN given in FULL_ENV, the environment `_git_env`
+    builds (the process's, the caller's additions, `NO_REPLACE_ENV`,
+    which the additions cannot undo); the caller reads the exit code. The program started is the one the machine's
     settings name, else `git` on PATH (`machine_config.git_program`).
     Raises GitError only when git itself cannot run (missing binary,
     timeout); `machine_config.MachineConfigError` when the machine's
@@ -1251,7 +1394,7 @@ def git_run(
             capture_output=True,
             text=True,
             timeout=timeout,
-            env=_git_env(env),
+            env=dict(full_env),
             input=stdin,
         )
     except (OSError, subprocess.SubprocessError) as exc:

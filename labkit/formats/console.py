@@ -55,6 +55,13 @@ def one_command() -> Iterator[None]:
         _kept_answers = None
 
 
+def keeps_answers() -> bool:
+    """Whether a command is running (`one_command`), so that
+    `once_per_command` keeps answers: a caller that would pay for a key
+    asks first."""
+    return _kept_answers is not None
+
+
 def once_per_command(
     key: Hashable, ask: Callable[[], T], *, keep: Callable[[T], bool] | None = None
 ) -> T:
