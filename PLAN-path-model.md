@@ -57,6 +57,30 @@ Offen, für den Autor:
 2. Ansehmodus bei einer Frage, die nicht im Cache steht: Fehler (nichts wird gefragt) oder das Modell fragen, ohne die Antwort zu speichern?
 3. Baut das Gerüst auf stagekit auf (Stufen gibt es dort schon) oder auf labkits eigener Vorlage?
 
+### Bausteine statt Arten (Vorschlag des Autors, 16.12.)
+
+Heute hat das Protokoll ein Feld `kind = "<compute | fit | apply>"` und `labkit-init exp` drei Gerüste (`labkit/formats/standard_contract.py`: compute, estimator, model); stagekit wird für Bereiche mit Modellaufrufen eigens angeschlossen (`docs/stagekit-areas.md`). Ein Bereich hat genau eine Art.
+
+Vorschlag: ein Protokoll mit einem kleinen Kern, dazu Bausteine, die ein Bereich nach Bedarf dazunimmt. Jeder Baustein bringt seine Pflichtangaben im Protokoll und sein Modul im Code mit.
+
+| Baustein       | Wann                                       | Pflichtangaben im Protokoll                                                  | Modul im Code                               |
+|----------------|--------------------------------------------|------------------------------------------------------------------------------|---------------------------------------------|
+| Kern (immer)   | jede Zahl                                  | Frage, Daten, berichtete Zahl, Kriterium, erkundend oder bestätigt           | `load`, `evaluate`, `run`                   |
+| Berechnen      | eine Zahl allein aus Daten                 | nichts über den Kern hinaus                                                  | —                                           |
+| Modell laden   | ein fertiges Modell wird angewandt         | welches Modell, welche Gewichte (Prüfsumme)                                  | `model.py`: laden, `predict`                |
+| Anpassen (fit) | ein Klassifikator oder Wald wird trainiert | Aufteilung in Training und Test, Hyperparameter, Seed, worauf trainiert wird | `fit.py`: `train`, Modell speichern         |
+| LLM            | Modellaufrufe mit Prompts                  | Modelle, Prompt-Vorlagen, Stufen der Pipeline                                | stagekit-Stufen über das gemeinsame Backend |
+
+Bausteine lassen sich kombinieren: LLM-Antworten als Merkmale, darauf ein angepasster Klassifikator, ist LLM plus Anpassen. Was jemand für einen Baustein angeben muss, steht nur einmal, beim Baustein.
+
+Eine Stelle für alles Wichtige: Die Werte eines Laufs (Modelle, Prompts, Stufen, Hyperparameter) stehen in einer Konfiguration im Ordner des Bereichs. stagekit und der übrige Code lesen sie; labkit zeichnet sie mit dem Lauf auf. Wer den Ordner öffnet, sieht dort, was der Lauf braucht.
+
+Offen, für den Autor:
+
+4. Bausteine kombinierbar, oder eine Art je Bereich wie heute?
+5. Eine Konfiguration im Bereich, die stagekit und labkit beide lesen, oder stehen die Werte im Kopf des Protokolls?
+6. stagekit nur für den Baustein LLM, oder laufen auch Anpassen und Berechnen als stagekit-Stufen?
+
 ## Entscheidungen
 
 - Autor, 2026-12-15: erst den richtigen Weg aufschreiben, dann die Bestandsaufnahme gegen ihn.
