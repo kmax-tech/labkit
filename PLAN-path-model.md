@@ -75,11 +75,16 @@ Bausteine lassen sich kombinieren: LLM-Antworten als Merkmale, darauf ein angepa
 
 Eine Stelle für alles Wichtige: Die Werte eines Laufs (Modelle, Prompts, Stufen, Hyperparameter) stehen in einer Konfiguration im Ordner des Bereichs. stagekit und der übrige Code lesen sie; labkit zeichnet sie mit dem Lauf auf. Wer den Ordner öffnet, sieht dort, was der Lauf braucht.
 
+Entschieden vom Autor, 16.12.:
+
+4. Bausteine sind kombinierbar. Es gibt ein Protokoll und keine Sonderarten.
+5. Protokoll und Konfiguration werden getrennt. Das Protokoll ist nur für Menschen: Es führt durch Frage, Vorgehen und Ergebnis. Alles Technische steht in einer Konfiguration im Bereich, die Maschinen lesen: Hyperparameter, Modelle, Stufen, Konstanten der Kriterien, Artefakte des Laufs. Nichts wird von dort ins Protokoll übertragen; der Grund sind die Defekte, die das Abschreiben in Markdown gebracht hat. Damit fällt der TOML-Kopf des heutigen Protokolls („Head (read by the checks)“) weg.
+6. stagekit ist eine empfohlene Erweiterung für Arbeit mit LLMs, nicht Pflicht. Ein Bereich nimmt das Werkzeug, das zu seiner Aufgabe passt; Berechnen und Anpassen brauchen kein stagekit.
+
 Offen, für den Autor:
 
-4. Bausteine kombinierbar, oder eine Art je Bereich wie heute?
-5. Eine Konfiguration im Bereich, die stagekit und labkit beide lesen, oder stehen die Werte im Kopf des Protokolls?
-6. stagekit nur für den Baustein LLM, oder laufen auch Anpassen und Berechnen als stagekit-Stufen?
+7. Wo stehen die Prompts? Vorschlag: als eigene Dateien, wie die Prompt-Vorlagen in stagekit; die Konfiguration verweist auf sie, labkit bindet sie über ihre Prüfsumme an den Lauf. Das Protokoll nennt sie und verlinkt sie, kopiert sie aber nicht; wer sie lesen will, öffnet die Datei. Damit entfällt das heutige Abschreiben mit `protocol-fill --prompts`.
+8. Das Kriterium hat einen Satz für Menschen und Werte für die Maschine (Kennzahl, Vergleich, Schwelle). Vorschlag: Die Werte stehen in der Konfiguration, der Satz im Protokoll nennt sie beim Namen statt sie zu wiederholen. Ob Satz und Werte zusammenpassen, liest das Audit, nicht eine mechanische Prüfung.
 
 ## Entscheidungen
 
@@ -99,6 +104,7 @@ Offen, für den Autor:
 - Autor, 2026-12-15, nach kalter Lesung beider Notes durch Codex: (1) bis zum Festlegen ist der Plan frei, danach ist jede Planänderung Abweichung 8 mit einem Satz Begründung; wer weiter erkunden will, ohne Plan und Läufe anzufassen, beginnt eine neue Arbeitsnotiz, deren Läufe erkundend sind. (2) Variante = aufgezeichneter Messlauf desselben Plans oder derselben Arbeitsnotiz, ohne Wiederholungen und Neuauswertungen; bei fehlenden Aufzeichnungen „mindestens N“. (3) Abweichung 6: zurückgelegte Texte gelesen, bevor ihre Annotation committet war; menschliches Lesen erklärt der Autor. (4) „Bestätigt“ bleibt auch ohne beide Audits möglich, die Note nennt den Preis. (5) Keine eigene menschliche Freigabe; die Note sagt, dass Git nur die eingetragene Identität festhält.
 - Erledigt 15.12.: der Laufzeit-Bau lief vorher, auf dem heutigen labkit (Commits `cd2c9217` bis `a8bc9667`, CHANGELOG Unreleased).
 - Grenze, bekannt: TLA prüft den Entwurf, nicht den Code; das Nachspielen der Geschichte ist das Bauteil, das den Weg im Code durchsetzt.
+- Autor, 2026-12-16, zum Code eines Bereichs: Bausteine kombinierbar; Protokoll nur für Menschen, alles Technische in einer Konfiguration im Bereich, nichts wird übertragen; stagekit empfohlen für LLM-Arbeit, nicht Pflicht (Abschnitt „Bausteine statt Arten“).
 
 ## Geprüft und nicht geprüft
 
