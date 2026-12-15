@@ -29,6 +29,26 @@ Reusing cached answers is not what makes a number unconfirmed. Fresh model answe
 
 The path "exploration's data" fits labkit's existing contract: a protocol of type `exploratory` that reads the exploration run's outputs as inputs (their origin recorded, `labkit/run/input_origins.py`), adopts a result and is reported as an exploratory result. What is missing is that the paper's wording follows from it.
 
+## How careful empirical research handles this
+
+Asked of an independent reader (Codex) on 2026-12-15; the sources it named are listed below and not yet checked against their text. The author added two limits from practice in computer science.
+
+Research in computer science is iterative: ask, measure, try, adjust, understand, measure again. Often the data or the annotation change because the measuring showed that the theory itself was unclear. That is not a fault; it sharpens the concept. It changes the question, though: an earlier number answers the earlier question.
+
+Careful research therefore has three stations, not two:
+
+1. **Explore.** Change question, data and concept freely. Keep a lab notebook: the dated question, the data and subsets looked at, code, prompts, model and settings, the results seen, each essential change with its reason, the variants dropped. A run record and a short note cover this; approving each change beforehand is no general research norm. What matters is that one can later tell which decisions the results shaped.
+2. **Fix the plan.** Before looking at the data that are to confirm: hypothesis, analysis, exclusions, sample size.
+3. **Test on untouched data.** Once, with the fixed plan. A check at the paper's border can show that a number is traced; it cannot repair independence lost earlier.
+
+Without untouched data the result is exploratory, and is reported so: "We developed the operationalisation iteratively on these data; the differences reported are exploratory findings." That is a legitimate, weaker claim. Formal preregistration is no requirement at ACL venues; the ACL Rolling Review checklist asks for transparency about the parameter search and its results.
+
+Reusing stored model answers checks the computation, not the model's behaviour. A paper says so: "The analysis uses archived answers from the exploratory collection; no new model calls were made", with date, model, prompts, sampling settings and the share reused. labkit records all of these per call already.
+
+Two limits from practice: annotated data are usually scarce, and a test set annotated at the start follows the first, unclear theory, so it may measure something other than the finished system. Both are met by reserving **raw texts, not annotations**: at the start of an exploration a sample of unannotated texts is set aside; it is annotated under the final guideline once the concept stands, and before the system's outputs on it are seen. A small test set (50 to 100 cases) confirms only roughly, with a wide interval; reported beside the exploratory result, that is more honest than a precise number on the data the theory was developed on.
+
+Sources named by the reader, not yet checked: Gelman & Loken, "The garden of forking paths"; Nosek et al. 2018, PNAS, "The preregistration revolution"; Wagenmakers et al. 2012, "An agenda for purely confirmatory research"; ACL Rolling Review, Responsible NLP research checklist; Center for Open Science, Registered Reports.
+
 ## Questions a build has to answer first
 
 1. **What stays binding while exploring?** "Blocks nothing" needs limits. A later run that reads an exploration run's output has its input origin checked by `finalize`, including the source protocol and its promises (`labkit/gates/finalize.py`). Decide which records of an exploration stay binding (completed run, output paths, digests) and which promises fall away.
@@ -36,6 +56,9 @@ The path "exploration's data" fits labkit's existing contract: a protocol of typ
 3. **Is there a gate at the paper's border?** Today only the answering run without adoption is held. A gate "an exploration run never reaches a report as a result" would be new. It has to leave the discussion block (`--discuss`) as a way out.
 4. **Where is "data seen" declared?** A field in the protocol's head, set by the author and judged by the audit, or derived from recorded input origins. Shared input digests are static evidence only (`labkit/gates/report_exploration.py`); they cannot decide it.
 5. **Breaking change.** Changing what `exploratory` means is a format break (`CHANGELOG.md`, "Breaking"); a public API name it touches warns for one release first (`docs/architecture.md`, "Public API").
+6. **Reserved raw texts.** The one new mechanism the first version would add, kept simple: the protocol lists the ids of the texts set aside at the start of an exploration; labkit warns when an exploration run reads one of them; the confirming protocol's annotation of them is committed before its first run, which the run record can show.
+
+The first version stays simple on purpose: the three stations and this one mechanism, nothing more, until use shows what else is needed.
 
 ## Not part of this draft
 
