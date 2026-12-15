@@ -254,8 +254,14 @@ def write_commit_checked(repo: Path) -> None:
     HEAD (`commit_checked_file`), holding the labkit version that checked.
     A commit made of exactly this index over exactly this HEAD needs no
     second run of the same gates at the stop (`ungated_commit_paths`).
-    Nothing is written where the version is unknown: a note no stop can
-    match to its own gates would be trusted blindly.
+    The note says that the gates passed once on this content and the
+    repository as it stood then, per passing hook run: a commit the hook
+    passed but git or the editor then aborted leaves its note, which a
+    later commit of the same index over the same HEAD uses. Nothing is
+    written where the version is unknown: a note no stop can match to its
+    own gates would be trusted blindly. An editable install keeps its
+    version string across code changes, so its notes also cover gates
+    changed since.
 
     Side effects:
         Writes the note and git's tree object of the index (`write-tree`).
@@ -282,8 +288,9 @@ def ungated_commit_paths(repo: Path, base: str) -> list[Path]:
     commit with one parent whose note for its parent and tree holds the
     version of this labkit. A merge, a commit past the pre-commit
     (`--no-verify`) and one checked by another labkit version count as
-    not gated. BASE as in `repo.paths_committed_since`; "" lists every
-    commit. Raises RuntimeError when git fails."""
+    not gated; a merge's paths are those it changed against its first
+    parent, the side the session worked on, resolved conflicts included.
+    BASE as in `repo.paths_committed_since`; "" lists every commit. Raises RuntimeError when git fails."""
     if not head_sha(repo):
         return []
     log = git_run(
@@ -318,6 +325,8 @@ def ungated_commit_paths(repo: Path, base: str) -> list[Path]:
                 "-z",
                 "--name-only",
                 "--no-renames",
+                "-m",
+                "--first-parent",
                 commit,
             ],
             repo,
@@ -373,8 +382,10 @@ class SessionCommits(NamedTuple):
     hold: bool = False
     since: str | None = None
     started: datetime | None = None
-    #: the PATHS of commits labkit's commit gates did not pass
-    #: (`ungated_commit_paths`); None when every one of PATHS counts
+    #: the paths of the commits labkit's commit gates did not pass
+    #: (`ungated_commit_paths`); None when not told — the commits come
+    #: from the whole repository (base "") or none were read —, and then
+    #: every one of PATHS is read again
     ungated: list[Path] | None = None
 
 

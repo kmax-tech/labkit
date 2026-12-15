@@ -43,6 +43,16 @@ class StoreReaders(unittest.TestCase):
             ("log", "main"): False,  # a branch other than HEAD's
             ("status", "--porcelain"): False,
             ("write-tree",): False,
+            ("ls-files", "--eol"): False,  # an option outside the allowed ones
+            ("ls-files", "-om"): False,
+            ("ls-files", "--oth"): False,
+            ("log", "--all"): False,  # refs the state does not see
+            ("rev-list", "--al"): False,
+            ("log", "-g", "--format=%H"): False,  # the reflog
+            ("log", "--since=2.hours.ago"): False,  # the clock
+            ("rev-list", "--first-parent", "--since=@1700000000", "HEAD"): True,
+            ("show", ":/fix"): False,  # searches every ref
+            ("diff-tree", "--root", "-r", "-m", "--first-parent", "a" * 40): True,
         }
         for args, expected in cases.items():
             with self.subTest(args=args):

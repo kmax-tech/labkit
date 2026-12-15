@@ -1183,3 +1183,32 @@ class Stop(StopFixture):
 
     def test_a_session_id_that_is_no_file_name_keeps_no_base(self):
         self.assertIsNone(hook_session.stop_base_file(self.root, "../x"))
+
+
+class UngatedCommits(unittest.TestCase):
+    """`hook_session.ungated_commit_paths`: the paths of the commits no
+    commit gate passed on."""
+
+    def test_a_merge_names_what_it_changed_against_its_first_parent(self):
+        """A merge counts as not gated; the file the merge itself changed,
+        as when a conflict is resolved, is among its paths."""
+        root = Path(tempfile.mkdtemp()).resolve()
+        init_repo(root)
+        (root / "a.md").write_text("a\n", encoding="utf-8")
+        _git(root, "add", "-A")
+        _git(root, "commit", "-qm", "a")
+        base = repo.head_sha(root)
+        _git(root, "checkout", "-qb", "side")
+        (root / "b.md").write_text("b\n", encoding="utf-8")
+        _git(root, "add", "-A")
+        _git(root, "commit", "-qm", "b")
+        _git(root, "checkout", "-q", "-")
+        _git(root, "merge", "-q", "--no-ff", "--no-commit", "side")
+        (root / "resolved.md").write_text("by the merge\n", encoding="utf-8")
+        _git(root, "add", "-A")
+        _git(root, "commit", "-qm", "merge", "--no-verify")
+        merge = repo.head_sha(root)
+        paths = hook_session.ungated_commit_paths(root, merge + "^1")
+        self.assertIn(root / "resolved.md", paths)
+        self.assertIn(root / "b.md", paths)
+        self.assertNotEqual(base, merge)

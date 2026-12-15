@@ -298,8 +298,9 @@ def _stop_checks(repo: Path, event: dict) -> tuple[bool, bool, str]:
     rc = 0
     chains: dict[Path, report_check.ReleaseChain] = {}
     # a commit the commit gates passed on was read by this same report-check
-    # on the very index it holds; reading it again costs the most at the
-    # stop and grows with every commit of a long session
+    # on the index it holds, the repository as it stood then; reading it
+    # again costs the most at the stop and grows with every commit of a
+    # long session
     ungated = session.paths if session.ungated is None else session.ungated
     to_report_check = list(dict.fromkeys(in_tree + ungated))
     if to_report_check:
@@ -466,7 +467,9 @@ def commit_gates(argv: list[str]) -> int:
     outside a repository or with arguments (it reads the index itself).
     Passing on a staged change, it notes the index as checked
     (`hook_session.write_commit_checked`), so the stop does not run
-    report-check on the commit again."""
+    report-check on the commit again; no note where labkit's version is
+    unknown (a source tree on `PYTHONPATH`), and RuntimeError when git
+    cannot write the index's tree."""
     if argv:
         console.refuse(
             "claude-hook pre-commit", "takes no arguments: it reads the index"

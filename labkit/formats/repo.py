@@ -1229,8 +1229,7 @@ def _git_env(added: Mapping[str, str] | None) -> dict[str, str]:
 
 
 #: the git subcommands whose answer reads refs, the index and objects only,
-#: never the working tree — given that their revisions are of `_REV` and
-#: no option of `_TREE_OPTIONS` is among their arguments
+#: never the working tree — given the conditions of `_reads_the_store_only`
 _STORE_READERS = frozenset(
     {
         "rev-parse",
@@ -1245,20 +1244,44 @@ _STORE_READERS = frozenset(
         "diff",
     }
 )
-#: options under which a reader of `_STORE_READERS` reads the working tree
-_TREE_OPTIONS = frozenset(
-    {
-        "-o",
-        "--others",
-        "-m",
-        "--modified",
-        "-d",
-        "--deleted",
-        "-k",
-        "--killed",
-        "--no-index",
-    }
+#: the only options `ls-files` and `diff` may carry for their answer to be
+#: kept: both read the working tree under options a list of exclusions
+#: would miss (`ls-files --eol`, bundled `-om`, git's abbreviations)
+_INDEX_READER_OPTIONS = {
+    "ls-files": frozenset({"-z", "-s", "--stage", "-c", "--cached", "--full-name"}),
+    "diff": frozenset(
+        {
+            "--cached",
+            "--staged",
+            "--name-only",
+            "--name-status",
+            "-z",
+            "--no-renames",
+            "--quiet",
+            "--exit-code",
+            "--numstat",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "--diff-filter",
+        }
+    ),
+}
+#: options that read refs other than HEAD's line, the reflog, or the clock:
+#: what `_store_state` does not see change. A date given as `@<seconds>`
+#: does not read the clock and is no reason to refuse
+_OTHER_STATE_OPTIONS = (
+    "--all",
+    "--branches",
+    "--tags",
+    "--remotes",
+    "--glob",
+    "--exclude",
+    "--reflog",
+    "--walk-reflogs",
+    "-g",
 )
+_DATE_OPTIONS = ("--since", "--until", "--after", "--before", "--max-age", "--min-age")
 #: a revision whose meaning is fixed by HEAD, the index or a full hash:
 #: HEAD or a full hash with ~ and ^ steps, a range of two, or a path read
 #: from one of them or from the index (`:path`)
@@ -1268,18 +1291,44 @@ _REV = re.compile(
 )
 
 
+def _names_option(word: str, options: Sequence[str]) -> bool:
+    """Whether the option WORD (its name before `=`) is one of OPTIONS or,
+    for a long option, an abbreviation git accepts for one of them."""
+    name = word.split("=", 1)[0]
+    if name in options:
+        return True
+    return (
+        name.startswith("--")
+        and len(name) > 3
+        and any(o.startswith(name) for o in options)
+    )
+
+
 def _reads_the_store_only(args: list[str]) -> bool:
-    """Whether git ARGS answer from refs, the index and objects alone: a
-    subcommand of `_STORE_READERS`, no option of `_TREE_OPTIONS`, every
-    word before `--` that is no option a revision of `_REV`; a `diff`
-    only with `--cached` or two such revisions (else it reads the tree)."""
+    """Whether git ARGS answer from refs, the index and objects alone, so
+    that `_store_state` sees every change of what they read: a subcommand
+    of `_STORE_READERS`; for `ls-files` and `diff` no option outside
+    `_INDEX_READER_OPTIONS`; no option of `_OTHER_STATE_OPTIONS`, and a
+    date option only as `@<seconds>`; every word before `--` that is no
+    option a revision of `_REV`, none searching every ref (`:/text`); a
+    `diff` only with `--cached` or two such revisions (else it reads the
+    tree)."""
     if not args or args[0] not in _STORE_READERS:
         return False
     words = console.split_command(args[1:])[0]
-    if any(w.split("=", 1)[0] in _TREE_OPTIONS for w in words):
+    options = [w for w in words if w.startswith("-")]
+    allowed = _INDEX_READER_OPTIONS.get(args[0])
+    if allowed is not None and any(w.split("=", 1)[0] not in allowed for w in options):
+        return False
+    if any(_names_option(w, _OTHER_STATE_OPTIONS) for w in options):
+        return False
+    if any(
+        _names_option(w, _DATE_OPTIONS) and not w.split("=", 1)[-1].startswith("@")
+        for w in options
+    ):
         return False
     revisions = [w for w in words if not w.startswith("-")]
-    if not all(_REV.fullmatch(w) and w for w in revisions):
+    if not all(w and _REV.fullmatch(w) and not w.startswith(":/") for w in revisions):
         return False
     if args[0] == "diff":
         return "--cached" in words or "--staged" in words or len(revisions) >= 2

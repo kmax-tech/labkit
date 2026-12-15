@@ -68,7 +68,8 @@ def once_per_command(
     """ASK's answer, asked at most once per command for KEY.
 
     For a question whose answer cannot change while the command runs — an
-    object read by its full hash — and whose answer is immutable. The
+    object read by its full hash —, or one whose KEY holds the state the
+    answer rests on (`repo.git_run`), and whose answer is immutable. The
     caller owes both; KEY names the question whole (what is asked, where,
     of what), since two questions under one key get the first one's answer.
 
