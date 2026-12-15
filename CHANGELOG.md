@@ -2,6 +2,12 @@
 
 labkit does not carry legacy paths: a format or API change is a break, announced here with the last version that still has the old behaviour. Reproduce an old run with the repo's own commit and the labkit version it pins (`requirements.txt` / `requirements.lock`).
 
+## Unreleased
+
+### Changed
+
+- **A stop over many committed files searches each directory's area once.** The stop, the commit and report-check ask which area each changed path lies in (`repo.areas_of`); they asked once per path, though the answer depends only on its directory. A session that committed 2 000 notes in 5 directories outside any area asked 36 074 times and now 128 times; its stop took 9.0 s and takes 4.6 s in the new test (`tests/test_stop_hook_scale.py`). What the stop holds is unchanged.
+
 ## 0.122.0 — 2026-12-15
 
 ### Breaking

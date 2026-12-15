@@ -1186,10 +1186,14 @@ def areas_of(
     a path under no area contributes nothing. The first step of
     `scope_sha.areas_touched`, which is the one answer the gates ask (it
     adds the areas a declared scope, a validation or a shared import
-    reaches); PROTOCOLS as in `find_area`."""
+    reaches); PROTOCOLS as in `find_area`. A path's area depends only on its
+    directory, so each directory is searched once."""
     out: list[Path] = []
+    by_directory: dict[Path, Path | None] = {}
     for path in paths:
-        area = find_area(path, stop=stop, protocols=protocols)
+        if path.parent not in by_directory:
+            by_directory[path.parent] = find_area(path, stop=stop, protocols=protocols)
+        area = by_directory[path.parent]
         if area is not None and area not in out:
             out.append(area)
     return out
