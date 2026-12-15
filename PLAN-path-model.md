@@ -1,0 +1,28 @@
+# Plan: labkit beschreibt einen richtigen Weg, zeichnet Abweichungen auf und verlangt an der Grenze zum Paper nur ihre Begründung
+
+**Stand:** 2026-12-15 · Schritt 1 von 6 · arbeitet (Entwurf, nichts gebaut)
+
+**Ziel.** Heute verbietet labkit viele einzelne Abkürzungen und hat für jeden Sonderfall einen eigenen Ausweg (reparieren, übergeben, diskutieren, zurückziehen, ersetzen, Audit-Entscheidungen); bei 82 000 Zeilen Code und 5 061 Tests ist das für einen Menschen eine Blackbox, und ein Agent findet immer neue Wege daran vorbei. Danach beschreibt labkit einen Weg — erkunden, Plan festlegen, auf unberührten Daten testen, berichten —, zeichnet während der Arbeit auf, ohne aufzuhalten, gleicht an der Grenze zum Paper die Geschichte gegen den Weg ab und listet jede Abweichung. Der einzige Ausweg: die Abweichung begründen, der Bericht nennt sie. Idee des Autors vom 29.11. („Erlaubnisliste statt Umgehungsliste“, `TODO.md`), zusammengeführt mit „Erkunden als Note“ ([Entwurf](docs/notes/2026-12-15-exploration-as-note.md)).
+
+**Fertig, wenn:** der Weg auf einer Seite erklärt ist; ein kleines TLA-Modell zeigt, dass kein Bericht eine unbegründete Abweichung durchlässt; jede heutige Regel und Prüfstelle ist eingeordnet (deckt der Weg sie, braucht sie einen eigenen Grund, fällt sie weg); der Autor hat entschieden, ob labkit in sich verschlankt oder ein neuer Kern entsteht.
+
+## Schritte
+
+1. → Den Weg in Alltagsworten aufschreiben: Stationen, was jede aufzeichnet, was als Abweichung zählt, wie sie begründet wird. Note unter `docs/notes/`, höchstens eine Seite Kern.
+2. ○ Bestand der heutigen Auswege und Stationen aus `docs/gate-stations.md` und `docs/rules-map.md` (erzeugt, nichts neu zu zählen): welcher Ausweg behandelt welchen Fall.
+3. ○ Kleines TLA-Modell des Wegs neben `docs/model/AreaLifecycle.tla`: Übergänge des Wegs, eine Fehleraktion „Schritt außerhalb des Wegs“, Eigenschaft „kein Bericht mit unbegründeter Abweichung“. Zustandszahl und Laufzeit festhalten.
+4. ○ Bestandsaufnahme gegen den Weg: je Regel des Standards und je Prüfstelle eine Zeile — vom Weg gedeckt / eigener Grund nötig (welcher) / entfällt; wo vorhanden, ob sie in einem echten Labor je angeschlagen hat. Tabelle in der Note.
+5. ○ Skizze des Nachspielens: welche Aufzeichnungen die Geschichte bilden, wie ein Schritt einem Übergang zugeordnet wird, grobe Größe des Codes.
+6. ○ Entscheidung des Autors: in labkit verschlanken oder neuer Kern (alte Labore behalten ihren Pin).
+
+## Entscheidungen
+
+- Autor, 2026-12-15: erst den richtigen Weg aufschreiben, dann die Bestandsaufnahme gegen ihn.
+- Autor, 2026-12-15: ein Ausweg statt vieler — Abweichung begründen, der Bericht nennt sie. Großer Formatbruch; alte Labore behalten ihren Pin.
+- Offen, beim Autor: ob der Laufzeit-Bau (`PLAN-stop-hook-runtime.md`) wartet, bis Schritt 4 vorliegt.
+- Grenze, bekannt: TLA prüft den Entwurf, nicht den Code; das Nachspielen der Geschichte ist das Bauteil, das den Weg im Code durchsetzt.
+
+## Geprüft und nicht geprüft
+
+- Geprüft: noch nichts.
+- Nicht geprüft: ob der Weg die Fälle der heutigen Auswege wirklich abdeckt — das ist Schritt 4.
