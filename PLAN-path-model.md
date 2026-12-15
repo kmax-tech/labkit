@@ -1,6 +1,6 @@
 # Plan: labkit beschreibt einen richtigen Weg, zeichnet Abweichungen auf und verlangt an der Grenze zum Paper nur ihre Begründung
 
-**Stand:** 2026-12-15 · Schritt 1 von 6 · Note zum Weg geschrieben und um die zwei Arten der Begründung ergänzt, der Autor liest sie; danach Schritt 2
+**Stand:** 2026-12-15 · Schritte 1 und 2 als Entwurf geschrieben, der Autor liest beide; offen für Schritt 4: ob der Weg noch eine Übernahme braucht, und dass ein Lauf ohne Audit vor dem Lauf mit Begründung berichtbar wird
 
 **Ziel.** Heute verbietet labkit viele einzelne Abkürzungen und hat für jeden Sonderfall einen eigenen Ausweg (reparieren, übergeben, diskutieren, zurückziehen, ersetzen, Audit-Entscheidungen); bei 82 000 Zeilen Code und 5 061 Tests ist das für einen Menschen eine Blackbox, und ein Agent findet immer neue Wege daran vorbei. Danach beschreibt labkit einen Weg — erkunden, Plan festlegen, auf unberührten Daten testen, berichten —, zeichnet während der Arbeit auf, ohne aufzuhalten, gleicht an der Grenze zum Paper die Geschichte gegen den Weg ab und listet jede Abweichung. Der einzige Ausweg: die Abweichung begründen, der Bericht nennt sie. Idee des Autors vom 29.11. („Erlaubnisliste statt Umgehungsliste“, `TODO.md`), zusammengeführt mit „Erkunden als Note“ ([Entwurf](docs/notes/2026-12-15-exploration-as-note.md)).
 
@@ -9,7 +9,7 @@
 ## Schritte
 
 1. → Den Weg in Alltagsworten aufschreiben: Stationen, was jede aufzeichnet, was als Abweichung zählt, wie sie begründet wird. Note unter `docs/notes/`, höchstens eine Seite Kern. Entwurf: `docs/notes/2026-12-15-the-path.md`, wartet auf die Lesung des Autors.
-2. ○ Bestand der heutigen Auswege und Stationen aus `docs/gate-stations.md` und `docs/rules-map.md` (erzeugt, nichts neu zu zählen): welcher Ausweg behandelt welchen Fall.
+2. → Bestand der heutigen Auswege und Stationen aus `docs/gate-stations.md` und `docs/rules-map.md` (erzeugt, nichts neu zu zählen): welcher Ausweg behandelt welchen Fall. Entwurf: `docs/notes/2026-12-15-ways-out-inventory.md` — 21 Auswege; erste Lesung: 9 werden zur Begründung, 4 zur Textkorrektur oder anderer Laufangabe, 5 ohne Fall, 3 bleiben (einer vereinfacht). Wartet auf die Lesung des Autors.
 3. ○ Kleines TLA-Modell des Wegs neben `docs/model/AreaLifecycle.tla`: Übergänge des Wegs, eine Fehleraktion „Schritt außerhalb des Wegs“, Eigenschaft „kein Bericht mit unbegründeter Abweichung“. Zustandszahl und Laufzeit festhalten.
 4. ○ Bestandsaufnahme gegen den Weg: je Regel des Standards und je Prüfstelle eine Zeile — vom Weg gedeckt / eigener Grund nötig (welcher) / entfällt; wo vorhanden, ob sie in einem echten Labor je angeschlagen hat. Tabelle in der Note. Beleg aus einem echten Labor: was die Agenten in argmining27-paper aufgehalten hat (acht Klassen aus 20 Sitzungen, internes Beleg-Repo `2026-12-15-argmining27-agent-trouble/`, Kurzfassung in `TODO.md`, „Beim Aufsetzen eines Labors“).
 5. ○ Skizze des Nachspielens: welche Aufzeichnungen die Geschichte bilden, wie ein Schritt einem Übergang zugeordnet wird, grobe Größe des Codes.
