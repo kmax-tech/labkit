@@ -19,6 +19,19 @@
 
 Steht in der Note [Der Weg](docs/notes/2026-12-15-the-path.md): zwei Wege, die vier Stationen, die Voraussetzung, acht Arten von Abweichung, die Begründung. Hintergrund: [Erkunden als Note](docs/notes/2026-12-15-exploration-as-note.md); die Zweitmeinungen von Codex liegen nicht im Repo, ihre Einwände stehen unter „Entscheidungen“.
 
+## Mögliche Lösungen aus dem Labor (15.12., nicht gebaut)
+
+Aus den Beobachtungen in argmining27-paper (Beleg-Repo `2026-12-15-argmining27-agent-trouble/`, Beobachtungen 1–3). Gebaut wird nichts, bevor der Autor in Schritt 6 entschieden hat; jede Zeile wird in Schritt 4 gegen die Regeln geprüft.
+
+| Beobachtung                                                                                                                       | Mögliche Lösung                                                                                                                                                                                                                    | Wo im Weg                       |
+|-----------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------|
+| Nach jedem neuen Lauf ein volles Audit der Auswertung, mit Entscheidungen je Runde (drei an einem Abend)                          | Das Audit der Auswertung läuft einmal, wenn die Zahl in den Bericht geht, auf dem Stand, der dann gilt; Läufe davor werden nur aufgezeichnet                                                                                       | Station 4, Abweichungen 2 und 3 |
+| Übernahme verweigert, weil eine Aufrufzählung in `metrics.json` nicht nachrechenbar war; das erzwang Codeänderung, Lauf und Audit | Die Voraussetzung „nachrechenbar“ gilt für die Zahlen, die der Bericht nennt, nicht für jeden Schlüssel in `metrics.json`                                                                                                          | Voraussetzung                   |
+| Ein Lauf aus dem Cache ändert keine Zahl, kostet aber ein neues Audit                                                             | Der Lauf zeichnet auf, welche Zahlen sich gegenüber dem vorigen geändert haben („no number changed“ gibt es schon bei Neuauswertungen); ohne geänderte Zahl ist kein neuer Befund zu erwarten, das eine Audit an der Grenze reicht | Station 1, Station 4            |
+| Code, der zur Laufzeit geladen wird, trägt ein Agent als Dateneingabe ein                                                         | „Der Code“ eines Laufs neu bestimmen: Import-Hülle mit Warnung oder ganzer Commit (offene Frage bei Schritt 5)                                                                                                                     | Geprüfter Stand, Schritt 5      |
+| Die Audits fanden Echtes: Modellidentität im Cache, Vergleich mit einem Zufallswurf statt dem registrierten Band                  | Behalten: das Audit an der Grenze mit seinen vier Fragen; der Vergleich mit dem registrierten Band gehört zur Frage „Berechnet der Code, was Plan und Bericht sagen?“                                                              | Abweichung 2                    |
+| Parallele Sitzungen, wechselnde Pins, Rezepte fehlen                                                                              | beim Aufsetzen eines Labors (`TODO.md`, „Beim Aufsetzen eines Labors“), eigener Auftrag                                                                                                                                            | außerhalb des Wegs              |
+
 ## Entscheidungen
 
 - Autor, 2026-12-15: erst den richtigen Weg aufschreiben, dann die Bestandsaufnahme gegen ihn.
