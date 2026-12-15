@@ -17,7 +17,7 @@
 
 ## Der Weg
 
-Steht in der Note [Der Weg](docs/notes/2026-12-15-the-path.md): zwei Wege, die vier Stationen, die Voraussetzung, sieben Arten von Abweichung, die Begründung. Hintergrund: [Erkunden als Note](docs/notes/2026-12-15-exploration-as-note.md); die Zweitmeinungen von Codex liegen nicht im Repo, ihre Einwände stehen unter „Entscheidungen“.
+Steht in der Note [Der Weg](docs/notes/2026-12-15-the-path.md): zwei Wege, die vier Stationen, die Voraussetzung, acht Arten von Abweichung, die Begründung. Hintergrund: [Erkunden als Note](docs/notes/2026-12-15-exploration-as-note.md); die Zweitmeinungen von Codex liegen nicht im Repo, ihre Einwände stehen unter „Entscheidungen“.
 
 ## Entscheidungen
 
@@ -34,6 +34,7 @@ Steht in der Note [Der Weg](docs/notes/2026-12-15-the-path.md): zwei Wege, die v
 - Autor, 2026-12-15: ein Audit der Auswertung, das nicht lief, ist eine begründbare Abweichung und sperrt nicht — sonst wartet die Arbeit auf das Audit, und ein Audit, das nicht fertig wird oder dessen Befunde sich nicht klären lassen, hält den Bericht ohne Ausweg fest. Das ersetzt für diesen Fall die heutige Regel, dass eine Prüfung, die nicht laufen konnte, sperrt.
 - Autor, 2026-12-15: bei mehreren Varianten gilt die Wahl als nach dem Ergebnis getroffen; labkit prüft exakt nur die Anzahl, ein anderer Grund wird begründet. Eine Textkorrektur ist eine Änderung, die nichts ändert, was ein Lauf liest; sie braucht weder Messung noch Begründung, auch am Wortlaut des Plans („so einfach wie möglich, ich ändere das oft“).
 - Autor, 2026-12-15, nach Zweitmeinung von Codex („einfach und möglichst nachvollziehbar“): (1) ein Lauf ohne Audit vor dem Lauf ist begründbar (Abweichung 5), keine Startsperre, labkit warnt vor dem Start; Befunde eines gelaufenen Audits bleiben eigene Abweichungen, die Begründung des fehlenden Audits deckt sie nicht. Ersetzt für diesen Fall LAB-017. (2) Das Audit der Auswertung bekommt eine vierte Frage: Berechnet der Code, was Plan und Bericht sagen? (3) Die Übernahme als Freigabeprozess entfällt: auf dem bestätigten Weg nennt der Plan nach dem Testlauf in einer Zeile den antwortenden Lauf, den alle Berichte und die Nachrechnung lesen; auf dem kurzen Weg nennt ihn der Bericht. Zurückziehen, Übergabe, Diskussionsblock und die Reviews der Übernahme fallen weg.
+- Autor, 2026-12-15, nach kalter Lesung beider Notes durch Codex: (1) bis zum Festlegen ist der Plan frei, danach ist jede Planänderung Abweichung 8 mit einem Satz Begründung; wer weiter erkunden will, ohne Plan und Läufe anzufassen, beginnt eine neue Arbeitsnotiz, deren Läufe erkundend sind. (2) Variante = aufgezeichneter Messlauf desselben Plans oder derselben Arbeitsnotiz, ohne Wiederholungen und Neuauswertungen; bei fehlenden Aufzeichnungen „mindestens N“. (3) Abweichung 6: zurückgelegte Texte gelesen, bevor ihre Annotation committet war; menschliches Lesen erklärt der Autor. (4) „Bestätigt“ bleibt auch ohne beide Audits möglich, die Note nennt den Preis. (5) Keine eigene menschliche Freigabe; die Note sagt, dass Git nur die eingetragene Identität festhält.
 - Erledigt 15.12.: der Laufzeit-Bau lief vorher, auf dem heutigen labkit (Commits `cd2c9217` bis `a8bc9667`, CHANGELOG Unreleased).
 - Grenze, bekannt: TLA prüft den Entwurf, nicht den Code; das Nachspielen der Geschichte ist das Bauteil, das den Weg im Code durchsetzt.
 
