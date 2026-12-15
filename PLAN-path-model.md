@@ -19,6 +19,9 @@
 
 - Autor, 2026-12-15: erst den richtigen Weg aufschreiben, dann die Bestandsaufnahme gegen ihn.
 - Autor, 2026-12-15: ein Ausweg statt vieler — Abweichung begründen, der Bericht nennt sie. Großer Formatbruch; alte Labore behalten ihren Pin.
+- Autor, 2026-12-15, nach Gegenlesen durch Codex: Erkunden beginnt mit einer Arbeitsnotiz als Mini-Protokoll (Frage oder Vermutung; Daten und Fälle; vorläufige Definition und Messgröße; was dafür, dagegen oder unentschieden spräche; nächster Versuch). labkit erinnert, verweigert nicht; Ergänzungen datiert, nachträglich Rekonstruiertes als solches erkennbar. Die Notiz bekommt keine Pflichtfelder dazu; das Protokoll entsteht erst in Station 2 und verweist auf Notiz und Läufe.
+- Autor, 2026-12-15: die Prüfung der Umsetzung gebündelt am Ende von Station 2, vor dem Öffnen der zurückgelegten Daten. Codex' Einwand eingearbeitet: Sie erzeugt einen benannten geprüften Stand; eine spätere Änderung entwertet die betroffenen Teile, die erneut geprüft werden. Außerhalb bleiben, ohne einen Lauf aufzuhalten: die Aufzeichnung jedes Laufs, die Prüfung des abgeschlossenen Laufs (Herkunft, Ausgaben) und die Prüfung der Aussagen im Bericht.
+- Autor neigt zu ja, 2026-12-15: zwei Arten von Begründung statt des heutigen Reparaturwegs — „Fehler im Code“ (Bestätigung kann stehen) und „Entscheidung nach dem Ergebnis“ (frische Daten oder erkundend). Codex' Einwand: Der Ändernde schlägt die Art nur vor; ein unabhängiger Leser entscheidet anhand von Plan, Diff und beiden Ausgaben, und bis dahin heißt der Stand „ungeklärt“. Reine Textkorrekturen brauchen keine neue Messung.
 - Offen, beim Autor: ob der Laufzeit-Bau (`PLAN-stop-hook-runtime.md`) wartet, bis Schritt 4 vorliegt.
 - Grenze, bekannt: TLA prüft den Entwurf, nicht den Code; das Nachspielen der Geschichte ist das Bauteil, das den Weg im Code durchsetzt.
 
