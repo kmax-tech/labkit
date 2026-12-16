@@ -1,6 +1,6 @@
 # Plan: labkit beschreibt einen richtigen Weg, zeichnet Abweichungen auf und verlangt an der Grenze zum Paper nur ihre Begründung
 
-**Stand:** 2026-12-16 · Schritte 1 und 2 als Entwurf geschrieben, wartet auf die Lesung des Autors · Weg, Code eines Bereichs und Weg ins Paper entschieden (Notes unten) · nächster Schritt: Schritt 3 oder zuerst die Lesung der Notes.
+**Stand:** 2026-12-16 · Weg, Code eines Bereichs und Weg ins Paper im Gespräch entschieden und in Notes geschrieben (unten); die Lesung des Autors prüft, ob die Notes die Entscheidungen richtig wiedergeben · offen: ob eine Überschneidung von Lern- und Testmenge eine neunte Abweichung wird · nächster Schritt: Schritt 3 oder zuerst die Lesung der Notes.
 
 **Ziel.** Heute verbietet labkit viele einzelne Abkürzungen und hat für jeden Sonderfall einen eigenen Ausweg (reparieren, übergeben, diskutieren, zurückziehen, ersetzen, Audit-Entscheidungen). Bei 82 000 Zeilen Code und 5 061 Tests ist das für einen Menschen eine Blackbox, und ein Agent findet immer neue Wege daran vorbei. Danach beschreibt labkit einen Weg — erkunden, Plan festlegen, auf unberührten Daten testen, berichten. Es zeichnet während der Arbeit auf, ohne aufzuhalten, gleicht an der Grenze zum Paper die Geschichte gegen den Weg ab und listet jede Abweichung. Der einzige Ausweg ist, die Abweichung zu begründen; der Bericht nennt sie. Idee des Autors vom 29.11. („Erlaubnisliste statt Umgehungsliste“, `TODO.md`).
 
