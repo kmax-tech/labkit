@@ -1,6 +1,6 @@
 # Plan: labkit beschreibt einen richtigen Weg, zeichnet Abweichungen auf und verlangt an der Grenze zum Paper nur ihre Begründung
 
-**Stand:** 2026-12-16 · Schritte 1 und 2 als Entwurf geschrieben, der Autor liest beide. Am 15. und 16.12. dazu entschieden: der Weg (acht Abweichungen, Übernahme als Zeile im Plan), der Code eines Bereichs (Bausteine kombinierbar, Protokoll für Menschen und Konfiguration für Maschinen, Prompts als Dateien) und nach zwei Simulationen mit Zweitmeinung von Codex: `steps()` mit Recorder, Gerüst als Vorlage, Lernmengen-Vertrag, Ansehen nur aus Aufzeichnungen (Fragen 9–17). Nächster Schritt: Schritt 3, das kleine TLA-Modell des Wegs, oder zuerst die Lesung der Notes.
+**Stand:** 2026-12-16 · Schritte 1 und 2 als Entwurf geschrieben, der Autor liest beide. Am 15. und 16.12. dazu entschieden: der Weg (acht Abweichungen, Übernahme als Zeile im Plan), der Code eines Bereichs (Bausteine kombinierbar, Protokoll für Menschen und Konfiguration für Maschinen, Prompts als Dateien) und nach zwei Simulationen mit Zweitmeinung von Codex: `steps()` mit Recorder, Gerüst als Vorlage, Lernmengen-Vertrag, Ansehen nur aus Aufzeichnungen (Fragen 9–17). Neu am 16.12.: Tabellen und Abbildungen fürs Paper als Teil des Berichtens, offene Fragen 18–20. Nächster Schritt: Schritt 3, das kleine TLA-Modell des Wegs, oder zuerst die Lesung der Notes.
 
 **Ziel.** Heute verbietet labkit viele einzelne Abkürzungen und hat für jeden Sonderfall einen eigenen Ausweg (reparieren, übergeben, diskutieren, zurückziehen, ersetzen, Audit-Entscheidungen); bei 82 000 Zeilen Code und 5 061 Tests ist das für einen Menschen eine Blackbox, und ein Agent findet immer neue Wege daran vorbei. Danach beschreibt labkit einen Weg — erkunden, Plan festlegen, auf unberührten Daten testen, berichten —, zeichnet während der Arbeit auf, ohne aufzuhalten, gleicht an der Grenze zum Paper die Geschichte gegen den Weg ab und listet jede Abweichung. Der einzige Ausweg: die Abweichung begründen, der Bericht nennt sie. Idee des Autors vom 29.11. („Erlaubnisliste statt Umgehungsliste“, `TODO.md`), zusammengeführt mit „Erkunden als Note“ ([Entwurf](docs/notes/2026-12-15-exploration-as-note.md)).
 
@@ -13,6 +13,7 @@
 3. ○ Kleines TLA-Modell des Wegs neben `docs/model/AreaLifecycle.tla`: Übergänge des Wegs, eine Fehleraktion „Schritt außerhalb des Wegs“, Eigenschaft „kein Bericht mit unbegründeter Abweichung“. Zustandszahl und Laufzeit festhalten.
 4. ○ Bestandsaufnahme gegen den Weg: je Regel des Standards und je Prüfstelle eine Zeile — vom Weg gedeckt / eigener Grund nötig (welcher) / entfällt; wo vorhanden, ob sie in einem echten Labor je angeschlagen hat. Tabelle in der Note. Beleg aus einem echten Labor: was die Agenten in argmining27-paper aufgehalten hat (acht Klassen aus 20 Sitzungen, internes Beleg-Repo `2026-12-15-argmining27-agent-trouble/`, Kurzfassung in `TODO.md`, „Beim Aufsetzen eines Labors“). Dazu zwei Beobachtungen vom Abend des 15.12. (dort unten angehängt): Code, der zur Laufzeit geladen wird, trägt ein Agent als Dateneingabe ein; eine Neumessung mit unveränderten Zahlen startet das Audit der Auswertung erneut. Auf dem Weg wäre das zweite ein Fall für die Frage, ob eine Änderung nach dem Ergebnis überhaupt eine Zahl geändert hat.
 5. ○ Skizze des Nachspielens: welche Aufzeichnungen die Geschichte bilden, wie ein Schritt einem Übergang zugeordnet wird, grobe Größe des Codes. Offene Frage aus einem Labor (15.12.): Was ist „der Code“ eines Laufs und des geprüften Stands? Heute folgt der Stempel des Audits den `import`-Zeilen und sieht Code nicht, der zur Laufzeit geladen wird (`importlib`, `runpy`; `labkit/formats/scope_sha.py`, `measured_code`); ein Agent trug deshalb `00_prepare.py` von Hand als Dateneingabe ein. Der Lauf selbst kennt die Version ohnehin über Commit und Patch des ganzen Repos (`labkit/run/code_repos.py`, `write_code`). Abzuwägen: Import-Hülle (fein, aber lückenhaft, braucht eine Warnung) gegen den ganzen Commit (exakt und ohne Warnung, aber jede Änderung im Repo macht den geprüften Stand ungültig).
+5a. ○ Tabellen und Abbildungen fürs Paper: Fragen 18–20 entscheiden (Abschnitt „Tabellen und Abbildungen fürs Paper“), dann in die Skizze des Nachspielens aufnehmen, welche Zahlen einer Tabelle die Grenze mit dem antwortenden Lauf vergleicht.
 6. ○ Entscheidung des Autors: in labkit verschlanken oder neuer Kern (alte Labore behalten ihren Pin).
 
 ## Der Weg
@@ -169,6 +170,29 @@ Ebenfalls entschieden, 16.12.:
 
 7. Wo stehen die Prompts? Entschieden: als eigene Dateien, wie die Prompt-Vorlagen in stagekit; die Konfiguration verweist auf sie, labkit bindet sie über ihre Prüfsumme an den Lauf. Das Protokoll nennt sie und verlinkt sie, kopiert sie aber nicht; wer sie lesen will, öffnet die Datei. Damit entfällt das heutige Abschreiben mit `protocol-fill --prompts`.
 8. Das Kriterium hat einen Satz für Menschen und Werte für die Maschine (Kennzahl, Vergleich, Schwelle). Entschieden: Die Werte stehen in der Konfiguration, der Satz im Protokoll nennt sie beim Namen statt sie zu wiederholen. Ob Satz und Werte zusammenpassen, liest das Audit, nicht eine mechanische Prüfung.
+
+### Tabellen und Abbildungen fürs Paper (Frage des Autors, 16.12., nicht gebaut)
+
+Anlass: In argmining27-paper geht ein großer Teil der Arbeit in die Tabellen des Papers. `scripts/03_paper_tables.py` hat 667 Zeilen und ist um eine Tabelle nach der anderen gewachsen (14 Commits, zuletzt am 16.12.). Jede Tabelle sucht sich selbst den übernommenen Lauf ihres Bereichs und hat eigene Bedingungen, unter denen sie ablehnt. Dazu kommt `scripts/04_figure_data.py` mit 105 Zeilen. Eine Änderung an `lib/tables.py` machte die Zahl von Bereich 02 unnachprüfbar (Zeile in der Tabelle „Mögliche Lösungen“ oben). Am 16.12. kostete eine einzige Tabelle sechs Runden mit Schriftgröße und Spaltenbreite, bis LaTeX keine überbreite Zeile mehr meldete.
+
+Einordnung: Das Darstellen ist kein Baustein eines Bereichs wie Anpassen oder LLM. Eine Tabelle liest die Zahlen mehrerer Bereiche (Tabelle 4 aus Bereich 01, die Anhangstabelle zur Reihenfolge aus Bereich 04) und gehört deshalb zu Station 4, dem Berichten. Sie besteht aus zwei Teilen, die getrennt bleiben sollen:
+
+| Teil                                                                                | Wer                                                                                      | Was labkit prüft                                                                                                                                                              |
+|-------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Welche Zahl steht in welcher Zelle                                                  | ein Darstellungsmodul je Paper, das nur aufgezeichnete Ausgaben antwortender Läufe liest | exakt: Jede Zahl der Tabelle stammt aus einer benannten Kennzahl eines antwortenden Laufs, nach einer angegebenen Rundung; eine Zahl ohne solche Herkunft ist eine Abweichung |
+| Wie die Tabelle aussieht (Schriftgröße, Spaltenbreite, fette Bestwerte, Kopfzeilen) | das Paper                                                                                | nichts                                                                                                                                                                        |
+
+Vorschlag, nicht entschieden:
+
+- Das Darstellungsmodul liest wie das Ansehen nur aufgezeichnete Ausgaben und führt keinen Code eines Bereichs aus (Entscheidung zu Frage 16). Dann macht eine Änderung am Darstellungscode keine Zahl ungültig, und die Nachrechnung eines Laufs hängt nicht an ihm.
+- labkit liefert eine Abfrage „Kennzahl X des antwortenden Laufs von Bereich Y“ samt Herkunft (Lauf, Commit, bestätigt oder erkundend). Dann sucht nicht mehr jede Tabelle selbst den übernommenen Lauf.
+- Die Prüfung an der Grenze vergleicht die Zahlen in den Tabellendateien mit dieser Abfrage, wie heute `--check` des Skripts. Sie wird einmal in labkit gebaut statt in jedem Paper.
+
+Offene Fragen für den Autor:
+
+18. Gehört das Darstellen in labkit (Abfrage und Abgleich der Zahlen) oder bleibt es ganz im Paper-Repo und labkit liefert nur die Abfrage? Im ersten Fall prüft labkit jede Tabellenzahl gegen den Lauf; im zweiten bleibt das `--check` jedes Papers eigener Code.
+19. Wird eine abgeleitete Zahl wie eine Differenz mit Intervall in der Tabelle berechnet oder als eigene Kennzahl im Lauf aufgezeichnet? Im ersten Fall bleibt das Darstellungsmodul nicht rein lesend; im zweiten muss jede gezeigte Zahl vorher im Lauf stehen.
+20. Gelten Abbildungen (Daten der Figuren) genauso wie Tabellen? Wenn ja, gilt für sie dieselbe Herkunftsprüfung; wenn nein, bleiben sie außerhalb.
 
 ## Entscheidungen
 
