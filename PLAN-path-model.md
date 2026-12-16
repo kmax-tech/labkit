@@ -1,6 +1,6 @@
 # Plan: labkit beschreibt einen richtigen Weg, zeichnet Abweichungen auf und verlangt an der Grenze zum Paper nur ihre Begründung
 
-**Stand:** 2026-12-16 · Schritte 1 und 2 als Entwurf geschrieben, der Autor liest beide. Am 15. und 16.12. dazu entschieden: der Weg (acht Abweichungen, Übernahme als Zeile im Plan), der Code eines Bereichs (Bausteine kombinierbar, Protokoll für Menschen und Konfiguration für Maschinen, Prompts als Dateien) und nach zwei Simulationen mit Zweitmeinung von Codex: `steps()` mit Recorder, Gerüst als Vorlage, Lernmengen-Vertrag, Ansehen nur aus Aufzeichnungen (Fragen 9–17). Am 16.12. auch entschieden (Fragen 18–20, wie Codex rät): labkit liefert die Zahlen fürs Paper mit Herkunft, Form und Abgleich der Tabellen bleiben im Paper. Nächster Schritt: Schritt 3, das kleine TLA-Modell des Wegs, oder zuerst die Lesung der Notes.
+**Stand:** 2026-12-16 · Schritte 1 und 2 als Entwurf geschrieben, der Autor liest beide. Am 15. und 16.12. dazu entschieden: der Weg (acht Abweichungen, Übernahme als Zeile im Plan), der Code eines Bereichs (Bausteine kombinierbar, Protokoll für Menschen und Konfiguration für Maschinen, Prompts als Dateien) und nach zwei Simulationen mit Zweitmeinung von Codex: `steps()` mit Recorder, Gerüst als Vorlage, Lernmengen-Vertrag, Ansehen nur aus Aufzeichnungen (Fragen 9–17). Am 16.12. auch entschieden (Fragen 18–20, wie Codex rät): labkit liefert die Zahlen fürs Paper mit Herkunft, Form und Abgleich der Tabellen bleiben im Paper; im Durchspielen verhinderte das nur die Zahl aus dem falschen Lauf, offen sind die Vertrauenskette und das letzte Glied ins Paper (Fragen 21–22). Nächster Schritt: Schritt 3, das kleine TLA-Modell des Wegs, oder zuerst die Lesung der Notes.
 
 **Ziel.** Heute verbietet labkit viele einzelne Abkürzungen und hat für jeden Sonderfall einen eigenen Ausweg (reparieren, übergeben, diskutieren, zurückziehen, ersetzen, Audit-Entscheidungen); bei 82 000 Zeilen Code und 5 061 Tests ist das für einen Menschen eine Blackbox, und ein Agent findet immer neue Wege daran vorbei. Danach beschreibt labkit einen Weg — erkunden, Plan festlegen, auf unberührten Daten testen, berichten —, zeichnet während der Arbeit auf, ohne aufzuhalten, gleicht an der Grenze zum Paper die Geschichte gegen den Weg ab und listet jede Abweichung. Der einzige Ausweg: die Abweichung begründen, der Bericht nennt sie. Idee des Autors vom 29.11. („Erlaubnisliste statt Umgehungsliste“, `TODO.md`), zusammengeführt mit „Erkunden als Note“ ([Entwurf](docs/notes/2026-12-15-exploration-as-note.md)).
 
@@ -200,7 +200,7 @@ Zweitmeinung von Codex, 16.12., zum Einwand des Autors, jede Tabelle sehe anders
 - 19: Was eine neue wissenschaftliche Auswertung ist, wird im Lauf aufgezeichnet; Formatieren bleibt im Paper. Beleg: die Anhangstabelle nach Stärke der Präferenz lädt das Messskript von Bereich 01 und rechnet neue Mittelwerte (`scripts/03_paper_tables.py:352`), Differenz und Intervall der Reihenfolge-Tabelle dagegen werden nur formatiert (`:413`).
 - 20: derselbe Herkunftsvertrag für die Daten der Figuren, keine Prüfung des Bildes; die Abfrage muss dafür auch Reihen liefern, nicht nur einzelne Zahlen (`scripts/04_figure_data.py:79`).
 
-### Durchspielen der Zahlenabfrage fürs Paper (Aufbau 16.12., nicht gelaufen)
+### Durchspielen der Zahlenabfrage fürs Paper (gelaufen 16.12., Ergebnis: `docs/notes/2026-12-16-paper-lookup-simulation.md`)
 
 Frage: Hilft die entschiedene Abfrage (benannte Kennzahl oder Reihe eines Bereichs mit Lauf, Commit, Status; Abgleich der Tabellendateien im Paper) einem Menschen, eine falsche Zahl in einer Paper-Tabelle zu finden und zu vermeiden, verglichen mit heute (jede Tabelle sucht ihren Lauf selbst)?
 
@@ -211,6 +211,13 @@ Gemessen: gefundene Fehler je Fassung, Zeilen bis zur Ursache, Zeilen des Tabell
 Vorhersage: B findet den Lauf-Fehler sicher (Treffer nennt den Lauf), A nur, wenn der Abgleich zufällig denselben Lauf liest; die von Hand eingetragene Zahl bleibt in beiden unentdeckt, weil der Abgleich beim Paper bleibt; die neue Auswertung im Tabellencode fällt in B auf, wenn die Abfrage die Kennzahl nicht kennt; der Tabellencode wird in B um ein Viertel kürzer.
 
 Abbruch und Widerlegung: Die Abfrage wird verworfen oder geändert, wenn B nicht mindestens einen Fehler mehr findet als A, wenn der Tabellencode in B nicht kürzer wird, oder wenn Formatieren in B eine zweite Verdrahtung braucht. Höchstens vier Agenten, eine Runde.
+
+Ergebnis, 16.12.: Die Abfrage verhinderte in allen drei Fällen die Zahl aus einem nicht antwortenden Lauf (5 von 13 Symptomen verschwanden), wie vorhergesagt. Die anderen drei Fehler gingen in beiden Fassungen gleich durch; die neue Auswertung fiel in B nicht auf, sondern wanderte einmal in einen abgeleiteten Lauf, wo die Abfrage sie nicht sieht. Der Code wurde nicht kürzer (122/122, 100/112, 71/71 Zeilen): Das Abbruchkriterium zur Länge greift, die Abfrage bleibt nur für das, was sie verhindert. Der unabhängige Leser fand alle Ursachen in beiden Fassungen; kein `--check` fing einen Fehler. Was den Rest fangen würde, liegt nach der Abfrage, im Weg vom Lauf ins Paper.
+
+Idee des Autors danach, 16.12.: eine Vertrauenskette — jeder Schritt benutzt nur bestätigte Ausgaben eines früheren Laufs und wird selbst geprüft, bevor das Paper ihn benutzt. Offene Fragen:
+
+21. Verweist ein Glied auf seinen Vorgänger mit Lauf und Prüfsumme (wie heute `labkit/run/input_origins.py`), und gilt eine abgeleitete Zahl erst als bestätigt, wenn ihr eigener Lauf geprüft ist? Dann fängt die Prüfung des abgeleiteten Laufs den falschen Filter, und das Paper darf nur bestätigte Glieder abfragen.
+22. Wird das letzte Glied ausdrücklich: Zahlen im Ergebnistext und in Bildunterschriften nur aus einer erzeugten Datei, eine Zahl ohne Herkunft ist eine Abweichung? Das fängt von Hand eingetragene Zahlen, aber nur als Warnung, weil eine Suche nach Zahlen im Text nichts beweist; vertauschte Klassen und Grenzen bleiben beim Audit der Auswertung oder bei benannten Elementen der Reihen.
 
 ## Entscheidungen
 
