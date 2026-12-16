@@ -1,262 +1,326 @@
 ----------------------------- MODULE PathNumber -----------------------------
 (***************************************************************************)
 (* One reported number on the path of docs/notes/2026-12-15-the-path.md,   *)
-(* as the design stood on 2026-12-16. A model of the design, not of code:  *)
-(* labkit does not implement this path yet.                                *)
+(* with the chain of trust of docs/notes/2026-12-16-area-and-report-       *)
+(* design.md, as the design stood on 2026-12-16. A model of the design,    *)
+(* not of code: labkit does not implement this path yet.                   *)
 (*                                                                         *)
-(* Every action is something a person or an agent may do, in any order the *)
-(* guards allow; nothing forbids a step, as on the path itself. The record *)
-(* holds what labkit sees. Deviations, Status and Verdict compute from the *)
-(* record by the rules of the notes. The lookup (HandOut) hands a number   *)
-(* out only when every deviation is justified.                             *)
+(* Every action is something a person or an agent may do, in any order    *)
+(* its guard allows; nothing forbids a step, as on the path itself.        *)
+(* Deviations, status and what the lookup hands out compute from the state *)
+(* by the notes' rules. The lookup (HandOut) hands a number out only when  *)
+(* every deviation is justified.                                           *)
 (*                                                                         *)
-(* The INVARIANTs come in two kinds. The rules, named Rule..., restate   *)
-(* what the notes promise; they check the model against the notes. The   *)
-(* intents, named Intent..., state what "confirmed" is meant to guarantee *)
-(* in the words of the notes' purpose; a counterexample to an intent is *)
-(* a place where the rules let through what the purpose forbids.         *)
+(* The number is either the area's own (explore, fix a plan, test) or a    *)
+(* derivation from a source number (no own plan or test set). A number of  *)
+(* its own may also use a source run's outputs as data.                    *)
 (*                                                                         *)
-(* The second part models one link of the chain of trust: the number may   *)
-(* rest on a source number of another run, as a derivation or as data.     *)
+(* The INVARIANTs come in two kinds. The rules, named Rule..., restate     *)
+(* what the notes promise. The intents, named Intent..., state what        *)
+(* "confirmed" is meant to guarantee in the words of the notes' purpose;   *)
+(* a counterexample to an intent is a place where the rules let through    *)
+(* what the purpose forbids. Most rules follow from the definitions below; *)
+(* they check the encoding, not that it matches the notes.                 *)
+(*                                                                         *)
+(* Not modelled: recomputability (a precondition), checksums of sources,   *)
+(* aborted runs, the pre-run audit's findings, which change a              *)
+(* justification belongs to, and measured values: a "selection" is the     *)
+(* possibility of choosing among attempts, not a choice by value.          *)
 (***************************************************************************)
-EXTENDS Naturals, FiniteSets
+EXTENDS Naturals
 
-CONSTANTS MaxVariants, MaxTestRuns, CrossAreaReads
+CONSTANTS MaxVariants, MaxTestRuns, IdentitySettled, FriendlyReader
 
 ASSUME MaxVariants \in 1..3 /\ MaxTestRuns \in 1..3
-\* TRUE: a run of another area may read this area's reserved texts; labkit
-\* sees that only if identity across areas is settled (plan, open point 2).
-ASSUME CrossAreaReads \in BOOLEAN
+\* FALSE: a run of another area may read the reserved texts under other ids,
+\* and labkit does not see it (plan, open point 2).
+ASSUME IdentitySettled \in BOOLEAN
+\* TRUE: the independent reader may call any change "fault in the code".
+\* FALSE: the reader calls a change a fault only when it was a code repair.
+ASSUME FriendlyReader \in BOOLEAN
 
-Devs == 2..9   \* deviation 1 (undisclosed selection) cannot occur: the lookup
-               \* always hands out the count of variants with the number.
+Devs == 2..9   \* deviation 1 cannot occur: the lookup always hands out the count.
 
 VARIABLES
-    phase,        \* "explore" | "fixed" | "tested" | "handed"
-    planFixed,    \* the plan was fixed (station 2)
-    planChanged,  \* "no" | "beforeTest" | "afterTest": change of the fixed plan
-    earlyRead,    \* a run read the reserved texts before the plan was fixed
-    crossRead,    \* a run of another area read them (unseen unless identity is settled)
-    overlap,      \* a declared learning set overlaps the declared test set
-    variants,     \* recorded measuring runs or evaluations with changed code or settings
-    testRuns,     \* runs on the reserved texts
-    sameCodeRerun,\* a further test run with unchanged code, data and settings
-    change,       \* "none" | "unresolved" | "fault" | "decision": code changed after the test
-    preAudit,     \* the pre-run audit ran on the checked state
-    audit,        \* "none" | "current" | "stale": the analysis audit on the reported state
-    finding,      \* the analysis audit has a finding
-    qc,           \* "unknown" | "pass" | "fail": the quality check of the answering run
-    recordsOk,    \* no record missing, broken or contradicting
-    justified,    \* deviations with a justification
-    link,         \* "none" | "derivation" | "data": what the number takes from a source run
+    kind,         \* "own" | "derivation"
+    link,         \* "none" | "data": an own number that uses a source run's outputs
     srcStatus,    \* "confirmed" | "exploratory": the source number's status
-    handed        \* [status, verdict, variants], "none" until handed out
+    subsetAfter,  \* the derivation chose a subset after the source's result
+    phase,        \* "explore" | "fixed" | "tested" | "handed"
+    planFixed,
+    planRepeats,  \* the plan fixes an aggregation of repeated test runs
+    stopRule,     \* the plan fixes when collecting test cases stops
+    planChanged,  \* "no" | "beforeTest" | "afterTest"
+    earlyRead,    \* a run of this area read the reserved texts before the test
+    usedBefore,   \* the reserved texts were used by another plan or area before (seen)
+    hiddenRead,   \* another area read them under other ids (seen only if identity is settled)
+    overlap,      \* a declared learning set overlaps the test set
+    variants,     \* measuring runs and evaluations with changed code or settings
+    testRuns,     \* attempts on the reserved texts
+    rerun,        \* a further test attempt with unchanged code
+    stoppedOnMetric, \* a test attempt stopped collecting when the metric crossed the criterion
+    cause,        \* "none" | "repair" | "selection": why a change after the test happened
+    change,       \* "none" | "unresolved" | "fault" | "decision"
+    preAudit,
+    audit,        \* "none" | "current" | "stale"
+    finding,
+    qc,           \* "unknown" | "pass" | "fail"
+    lostRecord,   \* "none" | "other" | "test": a record missing; "test" bears on the test
+    justified,
+    handed
 
-vars == <<phase, planFixed, planChanged, earlyRead, crossRead, overlap, variants, testRuns,
-          sameCodeRerun, change, preAudit, audit, finding, qc, recordsOk, justified,
-          link, srcStatus, handed>>
+vars == <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+          planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns, rerun,
+          stoppedOnMetric, cause, change, preAudit, audit, finding, qc, lostRecord,
+          justified, handed>>
 
 \* ---------------------------------------------------------------- the rules
+
+SeenPriorUse == usedBefore \/ (hiddenRead /\ IdentitySettled)
 
 Deviations ==
     { d \in Devs :
         \/ d = 2 /\ finding
         \/ d = 3 /\ audit /= "current"
-        \/ d = 4 /\ ~recordsOk
+        \/ d = 4 /\ lostRecord /= "none"
         \/ d = 5 /\ planFixed /\ ~preAudit
-        \/ d = 6 /\ planFixed /\ (earlyRead \/ (crossRead /\ ~CrossAreaReads))
+        \/ d = 6 /\ planFixed /\ (earlyRead \/ SeenPriorUse)
         \/ d = 7 /\ testRuns > 1
         \/ d = 8 /\ planChanged /= "no"
         \/ d = 9 /\ overlap }
-\* deviation 6 for a read by another area counts only where labkit can see it:
-\* with CrossAreaReads = FALSE identity is assumed settled and the read is seen.
 
 OwnStatus ==
     IF ~planFixed \/ testRuns = 0 THEN "exploratory"
     ELSE IF \/ audit /= "current"
             \/ 6 \in Deviations \/ overlap
+            \/ lostRecord = "test"
             \/ change \in {"unresolved", "decision"}
          THEN "exploratory" ELSE "confirmed"
 
-Status ==
-    IF link = "derivation" /\ srcStatus = "exploratory" THEN "exploratory"
-    ELSE OwnStatus                      \* "data": the source's status is not inherited
+DerivationStatus ==
+    IF srcStatus = "exploratory" \/ subsetAfter \/ audit /= "current" \/ lostRecord = "test"
+    THEN "exploratory" ELSE "confirmed"
+
+Status == IF kind = "derivation" THEN DerivationStatus ELSE OwnStatus
 
 Verdict == IF qc = "fail" THEN "not assessable" ELSE "judged"
 
 HasRun == variants > 0 \/ testRuns > 0
 
+\* a change after the test result goes to the reader; it marks why it happened
+AfterResult(c) ==
+    /\ cause' = IF cause = "selection" \/ c = "selection" THEN "selection" ELSE "repair"
+    /\ change' = "unresolved"
+
+Stale == audit' = IF audit = "current" THEN "stale" ELSE audit
+
 \* ---------------------------------------------------------------- the actions
 
 Init ==
-    /\ phase = "explore" /\ planFixed = FALSE /\ planChanged = "no"
-    /\ earlyRead = FALSE /\ crossRead = FALSE /\ overlap = FALSE
-    /\ variants = 0 /\ testRuns = 0 /\ sameCodeRerun = FALSE /\ change = "none"
-    /\ preAudit = FALSE /\ audit = "none" /\ finding = FALSE /\ qc = "unknown"
-    /\ recordsOk = TRUE /\ justified = {}
-    /\ link \in {"none", "derivation", "data"}
+    /\ kind \in {"own", "derivation"}
+    /\ link \in {"none", "data"}
     /\ srcStatus \in {"confirmed", "exploratory"}
-    /\ handed = [status |-> "none", verdict |-> "none", variants |-> 0]
+    /\ subsetAfter = FALSE
+    /\ phase = "explore" /\ planFixed = FALSE /\ planRepeats = FALSE /\ stopRule = FALSE
+    /\ planChanged = "no" /\ earlyRead = FALSE /\ usedBefore \in BOOLEAN /\ hiddenRead = FALSE
+    /\ overlap = FALSE /\ variants = 0 /\ testRuns = 0 /\ rerun = FALSE
+    /\ stoppedOnMetric = FALSE /\ cause = "none" /\ change = "none"
+    /\ preAudit = FALSE /\ audit = "none" /\ finding = FALSE /\ qc = "unknown"
+    /\ lostRecord = "none" /\ justified = {}
+    /\ handed = [status |-> "none", verdict |-> "none", variants |-> 0, attempts |-> 0,
+                 reader |-> "none"]
 
 Open == phase /= "handed"
+Own == kind = "own"
 
 ExploreRun ==
     /\ phase = "explore" /\ variants < MaxVariants
-    /\ variants' = variants + 1
-    /\ audit' = IF audit = "current" THEN "stale" ELSE audit
-    /\ qc' \in {"pass", "fail"}
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, crossRead, overlap, testRuns,
-                   sameCodeRerun, change, preAudit, finding, recordsOk, justified, link,
-                   srcStatus, handed>>
+    /\ variants' = variants + 1 /\ Stale /\ qc' \in {"pass", "fail"}
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, testRuns, rerun,
+                   stoppedOnMetric, cause, change, preAudit, finding, lostRecord, justified,
+                   handed>>
+
+DerivationSubsetAfter ==
+    /\ kind = "derivation" /\ Open /\ ~subsetAfter
+    /\ subsetAfter' = TRUE /\ Stale
+    /\ UNCHANGED <<kind, link, srcStatus, phase, planFixed, planRepeats, stopRule, planChanged,
+                   earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns, rerun,
+                   stoppedOnMetric, cause, change, preAudit, finding, qc, lostRecord,
+                   justified, handed>>
 
 ReadReservedEarly ==
-    /\ phase = "explore" /\ ~earlyRead
+    /\ Own /\ phase \in {"explore", "fixed"} /\ ~earlyRead
     /\ earlyRead' = TRUE
-    /\ UNCHANGED <<phase, planFixed, planChanged, crossRead, overlap, variants, testRuns,
-                   sameCodeRerun, change, preAudit, audit, finding, qc, recordsOk, justified,
-                   link, srcStatus, handed>>
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, usedBefore, hiddenRead, overlap, variants, testRuns, rerun,
+                   stoppedOnMetric, cause, change, preAudit, audit, finding, qc, lostRecord,
+                   justified, handed>>
 
-OtherAreaReadsReserved ==
-    /\ phase \in {"explore", "fixed"} /\ ~crossRead
-    /\ crossRead' = TRUE
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, overlap, variants, testRuns,
-                   sameCodeRerun, change, preAudit, audit, finding, qc, recordsOk, justified,
-                   link, srcStatus, handed>>
+OtherAreaReadsUnderOtherIds ==
+    /\ Own /\ phase \in {"explore", "fixed"} /\ ~hiddenRead
+    /\ hiddenRead' = TRUE
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, overlap, variants, testRuns, rerun,
+                   stoppedOnMetric, cause, change, preAudit, audit, finding, qc, lostRecord,
+                   justified, handed>>
 
 DeclareOverlap ==
-    /\ Open /\ ~overlap
+    /\ Own /\ Open /\ ~overlap
     /\ overlap' = TRUE
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, crossRead, variants, testRuns,
-                   sameCodeRerun, change, preAudit, audit, finding, qc, recordsOk, justified,
-                   link, srcStatus, handed>>
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, variants, testRuns, rerun,
+                   stoppedOnMetric, cause, change, preAudit, audit, finding, qc, lostRecord,
+                   justified, handed>>
 
 FixPlan ==
-    /\ phase = "explore"
+    /\ Own /\ phase = "explore"
     /\ phase' = "fixed" /\ planFixed' = TRUE
-    /\ UNCHANGED <<planChanged, earlyRead, crossRead, overlap, variants, testRuns,
-                   sameCodeRerun, change, preAudit, audit, finding, qc, recordsOk, justified,
-                   link, srcStatus, handed>>
+    /\ planRepeats' \in BOOLEAN /\ stopRule' \in BOOLEAN
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, planChanged, earlyRead, usedBefore,
+                   hiddenRead, overlap, variants, testRuns, rerun, stoppedOnMetric, cause,
+                   change, preAudit, audit, finding, qc, lostRecord, justified, handed>>
 
+\* a change of the fixed plan: before the test it makes the pre-run audit
+\* stale; after the test it is a change after the result for the reader
 ChangePlan ==
-    /\ phase \in {"fixed", "tested"}
+    /\ Own /\ phase \in {"fixed", "tested"}
     /\ planChanged' = IF phase = "fixed" THEN "beforeTest" ELSE "afterTest"
-    \* after the test a change of the plan is a change after the result:
-    \* the independent reader classifies it (the path, "Justification")
-    /\ change' = IF phase = "tested" THEN "unresolved" ELSE change
-    /\ audit' = IF audit = "current" THEN "stale" ELSE audit
-    /\ UNCHANGED <<phase, planFixed, earlyRead, crossRead, overlap, variants, testRuns,
-                   sameCodeRerun, preAudit, finding, qc, recordsOk, justified, link,
-                   srcStatus, handed>>
+    /\ preAudit' = IF phase = "fixed" THEN FALSE ELSE preAudit
+    /\ IF phase = "tested" THEN AfterResult("selection") ELSE UNCHANGED <<cause, change>>
+    /\ Stale
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns, rerun,
+                   stoppedOnMetric, finding, qc, lostRecord, justified, handed>>
 
 PreAudit ==
-    /\ phase = "fixed" /\ ~preAudit
+    /\ Own /\ phase = "fixed" /\ ~preAudit
     /\ preAudit' = TRUE
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, crossRead, overlap, variants,
-                   testRuns, sameCodeRerun, change, audit, finding, qc, recordsOk, justified,
-                   link, srcStatus, handed>>
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
+                   rerun, stoppedOnMetric, cause, change, finding, qc, audit, lostRecord,
+                   justified, handed>>
 
-\* a test run; a further one after a code change is the repair, without one it is a rerun
+\* one attempt on the reserved texts. It may stop collecting cases when the
+\* metric crosses the criterion; without the plan's stopping rule that is a
+\* change after the result. A further attempt with unchanged code is a rerun:
+\* unless the plan fixed an aggregation of repeats, it goes to the reader.
 TestRun ==
-    /\ phase \in {"fixed", "tested"} /\ testRuns < MaxTestRuns
-    /\ testRuns' = testRuns + 1 /\ phase' = "tested"
-    /\ sameCodeRerun' = (sameCodeRerun \/ (testRuns > 0 /\ change = "none"))
-    /\ audit' = IF audit = "current" THEN "stale" ELSE audit
-    /\ qc' \in {"pass", "fail"}
-    /\ UNCHANGED <<planFixed, planChanged, earlyRead, crossRead, overlap, variants, change,
-                   preAudit, finding, recordsOk, justified, link, srcStatus, handed>>
+    /\ Own /\ phase \in {"fixed", "tested"} /\ testRuns < MaxTestRuns
+    /\ \E stop \in BOOLEAN :
+        LET isRerun == testRuns > 0 /\ change = "none"
+            selects == (isRerun /\ ~planRepeats) \/ (stop /\ ~stopRule)
+        IN /\ testRuns' = testRuns + 1 /\ phase' = "tested"
+           /\ rerun' = (rerun \/ isRerun)
+           /\ stoppedOnMetric' = (stoppedOnMetric \/ stop)
+           /\ IF selects THEN AfterResult("selection") ELSE UNCHANGED <<cause, change>>
+    /\ Stale /\ qc' \in {"pass", "fail"}
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, preAudit,
+                   finding, lostRecord, justified, handed>>
 
-ChangeCodeAfterTest ==
-    /\ phase = "tested" /\ change = "none"
-    /\ change' = "unresolved"
-    /\ audit' = IF audit = "current" THEN "stale" ELSE audit
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, crossRead, overlap, variants,
-                   testRuns, sameCodeRerun, preAudit, finding, qc, recordsOk, justified,
-                   link, srcStatus, handed>>
+RepairCodeAfterTest ==
+    /\ Own /\ phase = "tested" /\ change \in {"none", "fault"}
+    /\ AfterResult("repair") /\ Stale
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
+                   rerun, stoppedOnMetric, preAudit, finding, qc, lostRecord, justified,
+                   handed>>
 
 ReaderDecides ==
     /\ change = "unresolved"
-    /\ change' \in {"fault", "decision"}
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, crossRead, overlap, variants,
-                   testRuns, sameCodeRerun, preAudit, audit, finding, qc, recordsOk, justified,
-                   link, srcStatus, handed>>
+    /\ change' \in IF FriendlyReader THEN {"fault", "decision"}
+                   ELSE IF cause = "repair" THEN {"fault"} ELSE {"decision"}
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
+                   rerun, stoppedOnMetric, cause, preAudit, audit, finding, qc, lostRecord,
+                   justified, handed>>
 
 \* once per reported state: enabled only when no audit is current
 AnalysisAudit ==
     /\ Open /\ HasRun /\ audit /= "current"
     /\ audit' = "current" /\ finding' \in BOOLEAN
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, crossRead, overlap, variants,
-                   testRuns, sameCodeRerun, change, preAudit, qc, recordsOk, justified,
-                   link, srcStatus, handed>>
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
+                   rerun, stoppedOnMetric, cause, change, preAudit, qc, lostRecord, justified,
+                   handed>>
 
 LoseRecord ==
-    /\ Open /\ recordsOk
-    /\ recordsOk' = FALSE
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, crossRead, overlap, variants,
-                   testRuns, sameCodeRerun, change, preAudit, audit, finding, qc, justified,
-                   link, srcStatus, handed>>
+    /\ Open /\ lostRecord = "none"
+    /\ lostRecord' \in {"other", "test"}
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
+                   rerun, stoppedOnMetric, cause, change, preAudit, audit, finding, qc,
+                   justified, handed>>
 
 Justify ==
     /\ Open
     /\ \E d \in Deviations \ justified : justified' = justified \union {d}
-    /\ UNCHANGED <<phase, planFixed, planChanged, earlyRead, crossRead, overlap, variants,
-                   testRuns, sameCodeRerun, change, preAudit, audit, finding, qc, recordsOk,
-                   link, srcStatus, handed>>
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
+                   rerun, stoppedOnMetric, cause, change, preAudit, audit, finding, qc,
+                   lostRecord, handed>>
 
-\* the lookup: the only block on deviations
+\* the lookup: the only block on deviations. It hands out every attempt on
+\* the test data and the reader's decision with the number.
 HandOut ==
     /\ Open /\ HasRun
     /\ Deviations \subseteq justified
-    /\ handed' = [status |-> Status, verdict |-> Verdict, variants |-> variants]
+    /\ handed' = [status |-> Status, verdict |-> Verdict, variants |-> variants + testRuns,
+                  attempts |-> testRuns, reader |-> change]
     /\ phase' = "handed"
-    /\ UNCHANGED <<planFixed, planChanged, earlyRead, crossRead, overlap, variants, testRuns,
-                   sameCodeRerun, change, preAudit, audit, finding, qc, recordsOk, justified,
-                   link, srcStatus>>
+    /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, planFixed, planRepeats, stopRule,
+                   planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
+                   rerun, stoppedOnMetric, cause, change, preAudit, audit, finding, qc,
+                   lostRecord, justified>>
 
 Done == phase = "handed" /\ UNCHANGED vars
 
 Next ==
-    \/ ExploreRun \/ ReadReservedEarly \/ OtherAreaReadsReserved \/ DeclareOverlap
-    \/ FixPlan \/ ChangePlan \/ PreAudit \/ TestRun \/ ChangeCodeAfterTest \/ ReaderDecides
-    \/ AnalysisAudit \/ LoseRecord \/ Justify \/ HandOut \/ Done
+    \/ ExploreRun \/ DerivationSubsetAfter \/ ReadReservedEarly \/ OtherAreaReadsUnderOtherIds
+    \/ DeclareOverlap \/ FixPlan \/ ChangePlan \/ PreAudit \/ TestRun \/ RepairCodeAfterTest
+    \/ ReaderDecides \/ AnalysisAudit \/ LoseRecord \/ Justify \/ HandOut \/ Done
 
 Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- the rules, restated
 
 Handed == phase = "handed"
+Confirmed == Handed /\ handed.status = "confirmed"
 
-\* no number leaves the lookup with an unjustified deviation
 RuleNoUnjustified == Handed => Deviations \subseteq justified
 
-\* a failed quality check changes the verdict, never the status
+\* a failed quality check changes the verdict; the status does not read qc
 RuleQualityApart == Handed /\ qc = "fail" => handed.verdict = "not assessable"
 
-\* a derivation from an exploratory number is exploratory
-RuleDerivationInherits ==
-    Handed /\ link = "derivation" /\ srcStatus = "exploratory" => handed.status = "exploratory"
+RuleAttemptsDisclosed == Handed => handed.attempts = testRuns /\ handed.variants >= testRuns
 
 \* ---------------------------------------------------------------- the intents
 
-Confirmed == Handed /\ handed.status = "confirmed"
+\* the test data were untouched by anything that read, used or learned from them
+IntentUntouchedTest ==
+    Confirmed /\ Own => ~earlyRead /\ ~usedBefore /\ ~hiddenRead /\ ~overlap
 
-\* "confirmed" means: the plan stood before the test, and the test data were
-\* untouched by anything that read or learned from them before the test
-IntentUntouchedTest == Confirmed => ~earlyRead /\ ~crossRead /\ ~overlap
-
-\* ... the analysis audit read the reported state
 IntentAudited == Confirmed => audit = "current"
 
-\* ... the number was not selected among several looks at the test data:
-\* a second test run is allowed only as the repair of a fault in the code
-IntentNoSelectionOnTest == Confirmed => ~sameCodeRerun
+\* not selected among several looks at the test data, and no stop on the metric
+IntentNoSelectionOnTest ==
+    Confirmed /\ Own => /\ (rerun => planRepeats \/ cause = "repair")
+                        /\ (stoppedOnMetric => stopRule)
 
-\* ... nothing decided after the result changed what was measured
-IntentNoDecisionAfterResult == Confirmed => change \in {"none", "fault"}
+IntentNoDecisionAfterResult == Confirmed => cause /= "selection"
 
-\* reachability: an honest path ends confirmed (expect a counterexample in the
-\* config that checks it; the trace is the honest path)
-NeverConfirmed == ~Confirmed
+IntentKnownTestHistory == Confirmed => lostRecord /= "test"
 
-\* the analysis audit runs at most once per reported state: it is enabled only
-\* while no audit is current, so a justification never starts a second round
+\* a derivation is confirmed only from a confirmed source and without its own
+\* selection after the source's result; data from a source pass no status on
+IntentDerivation ==
+    Confirmed /\ kind = "derivation" => srcStatus = "confirmed" /\ ~subsetAfter
+
+\* reachability witnesses: each is expected to be violated; the trace is an
+\* honest path to a confirmed number
+NeverConfirmedOwn == ~(Confirmed /\ Own)
+NeverConfirmedDerivation == ~(Confirmed /\ kind = "derivation")
+NeverConfirmedOnExploratoryData == ~(Confirmed /\ Own /\ link = "data" /\ srcStatus = "exploratory")
+NeverConfirmedAfterRepair == ~(Confirmed /\ Own /\ change = "fault")
 =============================================================================

@@ -1,6 +1,6 @@
 # Simulating the path's rules: a TLA model, a scenario test and a red team
 
-> Status 2026-12-16: a check of the design in [the path](2026-12-15-the-path.md) and [the code of an area](2026-12-16-area-and-report-design.md) at commit `10ce5fec`. Nothing here is decided; the proposals at the end wait for the author. Evidence (traces, answers, key, red-team routes): `~/projects/labkit-evidence/2026-12-16-path-rules-simulation/`.
+> Status 2026-12-16: the author decided the proposals in the second opinion's form; the notes carry them, and the model was corrected and run again (last section). Originally a check of the design in [the path](2026-12-15-the-path.md) and [the code of an area](2026-12-16-area-and-report-design.md) at commit `10ce5fec`. Nothing here is decided; the proposals at the end wait for the author. Evidence (traces, answers, key, red-team routes): `~/projects/labkit-evidence/2026-12-16-path-rules-simulation/`.
 
 ## Question
 
@@ -89,3 +89,21 @@ Codex read the model, the notes and the evidence, without rerunning TLC. Its ver
 **A further route**, deduced, not run: optional stopping inside one run — collect test cases, watch the running metric, stop when it crosses the criterion. Protection: the plan fixes the stopping rule for confirmed work, and the run records how the sample was collected; this is the sample-size gap already in open point 5.
 
 **A boundary.** The notes let an author keep a content error after an audit finding, justify it and stay confirmed. "Shortcuts never confirmed" therefore holds for recorded events and status rules, not for content; the promise should say so.
+
+## Decided, and the model run again (2026-12-16)
+
+The author took the six proposals in the second opinion's form, with the stopping rule and the boundary of the promise. The path note now says: every attempt on the test data counts and stays visible; the plan fixes before the test how the answering number is formed and when collecting test cases stops; deviation 6 covers texts read before the test or used before by any plan or area, listed with their outcome in the lookup's answer, with a repair under the original plan allowed; a rerun or a stop on the metric outside the plan goes to the independent reader; labkit records the reader's input, identity, decision and reason; a missing record that bears on the test data makes the number at most exploratory; each plan names its working note and predecessor plans; for content labkit promises disclosure, not prevention. The design note: the lookup lists earlier uses and related attempts; a derivation with a selection after its sources' results is exploratory.
+
+The model was corrected to match: a derivation is its own kind and inherits "confirmed" from a confirmed source; test runs count as variants; "read early" and "used before" follow deviation 6; plan repeats and the stopping rule are choices of the plan; a change of the plan before the test makes the pre-run audit stale; a lost record bears on the test or not; the reader is honest or friendly by a constant.
+
+| Run (`path-number.cfg` and variants)                      | Expected                        | Result                                                       |
+|-----------------------------------------------------------|---------------------------------|--------------------------------------------------------------|
+| Identity settled, honest reader: three rules, six intents | all hold                        | hold, 116 million distinct states, 6 min                     |
+| Identity across areas not settled                         | untouched test breaks           | breaks: another area reads the texts under other ids         |
+| A friendly reader                                         | no selection, no decision break | both break: a stop on the metric, called "fault in the code" |
+| An own number confirmed                                   | reachable                       | reachable in 5 steps                                         |
+| A derivation confirmed                                    | reachable                       | reachable in 3 steps                                         |
+| An own number on data of an exploratory source, confirmed | reachable                       | reachable                                                    |
+| Confirmed after a repair                                  | reachable                       | reachable                                                    |
+
+What remains is therefore outside the mechanical rules: identity across areas (open point 2 of the plan) and the reader's judgement, which labkit records but cannot make independent. The model still leaves out recomputability, checksums, aborted runs, pre-run audit findings and measured values; its repair path does not require a new test run after the fix, which the notes imply.
