@@ -51,11 +51,29 @@ Ziel: Ein Mensch, der einen Lauf bekommt, findet in Minuten, wo er einsteigt, wa
 | Ansehmodus                              | Ein Lauf zum Ansehen und Debuggen: keine Laufaufzeichnung, keine Prüfsummen, keine Prüfungen; der Cache wird nur gelesen; Ausgaben in einen temporären Ordner. Er erzeugt keinen Lauf, also nichts, was der Bericht nennen könnte: die Voraussetzung „aus einem aufgezeichneten Lauf nachrechenbar“ hält ihn ohne eigene Sperre aus dem Bericht | `--dry-run` üblicher Werkzeuge                                    |
 | Ein kurzer Coding-Standard für Bereiche | Eine Seite: die Module, die Datenklassen, Ein- und Ausgabe am Rand, ein Test je zahlerzeugender Funktion. Ergänzt `docs/coding-style.md`, ersetzt es nicht                                                                                                                                                                                      | —                                                                 |
 
-Offen, für den Autor:
+Zu den beiden Fragen, 16.12.:
 
-1. Gilt das feste Modulgerüst für jeden Bereich, oder ist es die Vorlage, von der ein Bereich begründet abweichen darf?
-2. Ansehmodus bei einer Frage, die nicht im Cache steht: Fehler (nichts wird gefragt) oder das Modell fragen, ohne die Antwort zu speichern?
-3. Baut das Gerüst auf stagekit auf (Stufen gibt es dort schon) oder auf labkits eigener Vorlage?
+1. Modulgerüst: Der Autor findet es an sich gut, weiß aber nicht, ob es immer passt. Statt zu entscheiden, wird es an Fällen durchgespielt (Abschnitt „Durchspielen an Fällen“ unten).
+2. Ansehmodus bei einer Frage, die nicht im Cache steht: entschieden, er bricht mit einem Fehler ab. Nichts wird gefragt, nichts geschrieben; der Ansehmodus verändert nie etwas. Wer eine neue Antwort braucht, macht einen aufgezeichneten Lauf.
+
+### Durchspielen an Fällen (geplant 16.12., nicht gelaufen)
+
+Frage: Hilft das Modulgerüst mit Konfiguration, Bausteinen und Ansehmodus einem Menschen, einen Lauf zu verstehen und einen Fehler zu finden, und wo ist es nur Gerüst ohne Nutzen?
+
+Vorgehen: Je ein Agent schreibt einen synthetischen Bereich in der vorgeschlagenen Form (Konfiguration, Protokoll für Menschen, Module, Datenklassen), nur im Scratchpad, ohne labkit zu ändern:
+
+| Fall | Bausteine         | Beispiel                                                                 |
+|------|-------------------|--------------------------------------------------------------------------|
+| A    | Berechnen         | eine Kennzahl (Übereinstimmung zweier Annotatoren) aus einer Datei       |
+| B    | Anpassen          | ein Klassifikator (logistische Regression, Wald) mit Aufteilung und Seed |
+| C    | LLM               | Modellaufrufe mit Prompt-Dateien über stagekit, drei Wiederholungen      |
+| D    | LLM plus Anpassen | LLM-Antworten als Merkmale, darauf ein Klassifikator                     |
+
+Jeder Agent spielt an seinem Bereich dieselben Szenarien durch, die aus der Praxis stammen: eine falsche Zahl suchen (wo steigt man ein, wie viele Dateien bis zum Fehler); eine Nachfrage des Audits wie in Bereich 04 beantworten; eine Änderung an gemeinsamem Code; Ansehen im Ansehmodus; Daten eines anderen Bereichs übernehmen. Er misst, was sich zählen lässt (Dateien, Zeilen, leere oder erzwungene Module), und nennt, wo das Gerüst hilft und wo es stört. Maßstab sind die Theorie im Faden `~/work/projects/labkit-paper` (Vertragsschicht, Fehlerkatalog, Fremdkataloge; Notizen zu SciOn, Lones, Kapoor, Davison) und die Beobachtungen aus argmining27-paper.
+
+Danach liest ein fünfter Agent, der keinen Fall geschrieben hat, alle vier Berichte und schlägt vor: welche Module zum Kern gehören, welche ein Baustein mitbringt, und ob das Gerüst Pflicht oder Vorlage sein soll. Ergebnis: eine Note unter `docs/notes/`; der Autor entscheidet Frage 1 danach.
+
+Grenze: Synthetische Bereiche, von Agenten geschrieben und von Agenten beurteilt. Sie zeigen, wo das Gerüst Reibung erzeugt, nicht, ob Menschen es schneller verstehen.
 
 ### Bausteine statt Arten (Vorschlag des Autors, 16.12.)
 
