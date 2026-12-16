@@ -240,6 +240,16 @@ Fragen an den Autor:
 23. Wer liest die Begründungen, bevor eine Zahl berichtet wird — niemand (heute entschieden), ein unabhängiger Agent oder ein Mensch? Liest niemand, ist eine Begründung für einen Agenten unter Druck kostenlos, und der gemessene Nutzen des Papers ist nicht mehr gedeckt.
 24. Bleibt „Audit der Auswertung fehlt“ begründbar, oder macht es die Zahl mindestens erkundend? Im zweiten Fall kann ein Agent unter Druck keine bestätigte Zahl ohne Audit berichten, ohne dass labkit sperrt.
 
+Einwand des Autors, 16.12.: Auch ein Mensch soll nicht alles entscheiden; die einfache Fassung soll nicht verbieten oder den Agenten überwachen, sondern aufzeichnen, ob alles der Reihenfolge des Wegs folgt. Das Schrittregister ist das Einzige, was der Agent nicht manipulieren können soll; gegen absichtliche Manipulation zu härten brächte den alten Umfang zurück.
+
+Zweitmeinung von Codex, 16.12. (zitierte Stellen geprüft), mit der Sicht dieser Sitzung im Kern einig:
+
+- Bedrohungsmodell ausdrücklich: ehrliche Fehler werden mechanisch erkannt, soweit prüfbar; Abkürzungen unter Druck werden sichtbar und bekommen kein „bestätigt“; absichtliche Manipulation von labkit, Register oder Git-Geschichte liegt außerhalb der Zusage. Zusage: Das Register ist treu, wenn labkit unverändert ist und über seine Befehle gearbeitet wird; keine Garantie, dass alles aufgezeichnet ist, was der Agent tut.
+- Kleinster Mechanismus: ein Registerformat, ein schreibender Codepfad in labkit, nur angehängte Einträge (Korrekturen als neue Einträge), in Git versioniert; die Abfrage rechnet den Status jedes Mal neu. Keine Hashkette (sie hindert denselben Schreiber nicht am Neuschreiben), keine Signaturen, keine externen Zeitstempel, keine Überwachung aller Handlungen des Agenten.
+- 23: Begründungen liest der unabhängige Prüfer im ohnehin vorgesehenen Audit der Auswertung; keine eigene Freigaberunde, kein Mensch muss vorher freigeben.
+- 24: Ein fehlendes, abgebrochenes oder nicht zum berichteten Stand passendes Audit der Auswertung macht die Zahl höchstens erkundend, mit dem Hinweis „Auswertung ungeprüft“; Berichten bleibt möglich. Das ändert die Entscheidung vom 15.12. (`docs/notes/2026-12-15-the-path.md`, Absatz zu Abweichungen 3 und 5).
+- Grenze: Ein berechnetes Etikett allein erhält den im Paper gemessenen Nutzen nicht — gemessen wurden weniger ungedeckte Aussagen, nicht bessere Etiketten. Die Wirkung der einfachen Fassung unter Druck ist neu zu messen.
+
 ## Entscheidungen
 
 - Autor, 2026-12-15: erst den richtigen Weg aufschreiben, dann die Bestandsaufnahme gegen ihn.
