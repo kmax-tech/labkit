@@ -76,6 +76,11 @@ Aus den Beobachtungen in argmining27-paper; Schritt 4 prüft jeden gegen die Reg
 2. Identität über Bereiche (stabile Item-IDs über Umformungen, Gruppen, Duplikate) und was von einem abgebrochenen Lauf bleibt. Schritt 5.
 3. Wirkung unter Ergebnisdruck: Das FORGE-Paper maß mit dem heutigen labkit 2 von 9 Versuchen mit ungedeckter zentraler Aussage gegen 8 von 9 ohne (`~/work/projects/labkit-paper/forge27-labkit-paper-submitted/forge27-labkit-part3.tex:20`). Ob der einfache Weg das hält, ist neu zu messen; wann, entscheidet der Autor.
 4. Betreuung als Anwendungsfall (FORGE-Paper): Die Liste der Abweichungen ist, was ein Betreuer liest; noch nicht beschrieben.
+5. Abgleich mit den Quellen des FORGE-Papers zur Vorab-Registrierung (16.12.; gelesen wurden die Library-Notes zu van Miltenburg et al. 2021, Ernst und Baldassarre 2023, Wicherts et al. 2016, nicht die PDFs). Der Weg deckt sich mit ihnen in den Grundzügen; vier Lücken, nicht entschieden:
+   1. Die drei Arten von Zusagen des Papers (Kriterium, Qualitätsprüfung, vorab festgelegter Zweig) kommen im neuen Entwurf nur als Kriterium vor. Was aus Qualitätsprüfung und Zweig wird, klärt Schritt 4.
+   2. Wicherts et al. verlangen einen Plan, der konkret, eindeutig und abschließend ist, samt Stichprobenplan. Der Weg sagt nicht, wer die Güte des Plans prüft und wie viele Testfälle genügen; nahe liegt eine feste Frage im Audit vor dem Lauf.
+   3. Registered Reports lassen den Plan vor den Daten unabhängig begutachten. Im Weg bleibt eine Zahl „bestätigt“, auch wenn das Audit vor dem Lauf fehlte (Abweichung 5). Das entspricht einer Vorab-Registrierung, nicht einem Registered Report.
+   4. Das eingereichte Paper beschreibt das heutige labkit (Befunde müssen vor dem Bericht erledigt sein, Start wird verweigert, mechanische Prüfungen sind nicht abwählbar). Der neue Weg weicht davon ab; für eine spätere Fassung des Papers zu beachten.
 
 ## Geprüft und nicht geprüft
 
