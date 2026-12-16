@@ -194,5 +194,6 @@ Ebenfalls entschieden, 16.12.:
 
 ## Geprüft und nicht geprüft
 
-- Geprüft: noch nichts.
+- Geprüft (16.12.): zwei Simulationen des Codes eines Bereichs an je vier synthetischen Fällen (Berechnen, Anpassen, LLM mit echtem stagekit 0.2.0, LLM plus Anpassen); im zweiten Durchgang fand ein unabhängiger Leser alle 12 eingebauten Fehler in beiden Fassungen, nur aus den Symptomen. Zweitmeinungen von Codex zu jeder Entscheidungsrunde, zitierte Stellen stichprobenartig am Code geprüft. Notes: `docs/notes/2026-12-16-area-code-simulation.md`, `docs/notes/2026-12-16-steps-layout-simulation.md`.
+- Nicht geprüft: Die Simulationen wurden von Agenten geschrieben und beurteilt, kein Mensch hat gelesen; synthetische Daten (30–60 Items). Ob Menschen einen Lauf in der `steps()`-Form schneller verstehen, ist offen. labkit selbst ist unverändert; die ganze Testsuite lief in dieser Sitzung nicht (nur Notes und Plan geändert, die schnellen Prüfungen bei jedem Commit grün).
 - Nicht geprüft: ob der Weg die Fälle der heutigen Auswege wirklich abdeckt — das ist Schritt 4.
