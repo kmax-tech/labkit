@@ -86,7 +86,7 @@ Offen, für den Autor (aus dem Durchspielen):
 13. Probiermodus für Prompts (darf das Modell fragen, temporärer Cache, kein Lauf) gegen die Entscheidung „Ansehmodus verändert nie etwas“.
 14. Daten aus einem anderen Bereich: Das Datenblatt hält fest, welche Items gegen Gold beurteilt wurden; Testitems werden zurückgelegt, bevor irgendein Bereich sie beurteilt. Das schränkt „das Audit prüft nur die Verwendung“ ein.
 
-Zweitmeinung Codex, 16.12. (Antwort: Scratchpad der Sitzung, `codex-answer-4.md`; Zitate geprüft):
+Zweitmeinung Codex, 16.12. (Antwort: Scratchpad der Sitzung, `codex-answer-4.md`; Zitate geprüft). **Entschieden vom Autor, 16.12.: alle sechs wie Codex** (9–12 und 14 mit Codex' Korrekturen, 13 abgelehnt):
 
 - 9: ja, mit Korrektur: „einzige schreibende Stelle“ heißt, `run.py` steuert alle Nebenwirkungen, auch den übergebenen Cache, nicht dass jede Schreibzeile physisch dort steht.
 - 10: ja, mit Korrektur: auch gelernte Vorverarbeitung fällt darunter; garantiert ist nur, dass die *angegebenen* Mengen den Test nicht berühren. Eine Überschneidung warnt während der Arbeit und ist an der Grenze eine Abweichung, die sich begründen lässt; keine Sperre vor dem Training (Weg: labkit sperrt nur an der Grenze).
@@ -95,6 +95,28 @@ Zweitmeinung Codex, 16.12. (Antwort: Scratchpad der Sitzung, `codex-answer-4.md`
 - 13: nein: Ergebnisse aus ungezählten Prompt-Versuchen lenken spätere Entscheidungen. Stattdessen billige aufgezeichnete Läufe in der Erkundung; das hält die Entscheidung „eine neue Antwort braucht einen aufgezeichneten Lauf“.
 - 14: ja, mit Korrektur: zu unterscheiden ist, ob ein fester Bestand unabhängig ausgewertet wird oder ob seine Ergebnisse eine Methode im neuen Bereich auswählen; nur das Zweite ist der gezeigte Leckweg. Unbekannte Vorgeschichte bleibt als Unsicherheit stehen, statt als sauber zu gelten.
 - Fehlt noch: Identität über Bereiche (welcher Lauf, welche Ausgabe, stabile Item-IDs über Umformungen, Gruppen und Duplikate); heute schließt `labkit/run/input_origins.py:327` andere Bereiche ausdrücklich aus. Und was von einem abgebrochenen Lauf bleibt, wie Fortsetzen sich von einer neuen Variante unterscheidet: das gehört zu Schritt 5 (Nachspielen der Geschichte).
+
+### Klare Ordnung ohne feste Dateien (Vorschlag, 16.12., nicht gebaut)
+
+Fest sind die Namen und die Reihenfolge der Schritte, nicht die Dateien. Jeder Bereich hat eine Funktion `steps`, die oben in `run.py` steht und sich liest wie ein Inhaltsverzeichnis:
+
+```python
+def steps(cfg: Config, recorder: Recorder) -> Metrics:
+    items, gold = load(cfg)  # Kern: liest Daten, gibt Datenklassen
+    rows = prepare(items, cfg)  # optional: in Form bringen, sieht kein Gold
+    answers = ask(rows, cfg, recorder.cache)  # Baustein LLM: Aufrufe und parse
+    split = split_ids(items, gold, cfg)  # Baustein Anpassen: Aufteilung mit Rollen
+    model = train(answers, gold, fit_on=split.train, cfg=cfg)
+    preds = apply(model, answers, split.test)
+    return evaluate(preds, gold)  # Kern: rein, Zeilen → Kennzahlen
+```
+
+- Feste Schrittnamen: `load`, `prepare`, `ask` (LLM), `split_ids`, `train`, `apply` (Anpassen), `evaluate`. Ein Bereich lässt weg, was er nicht braucht; neue Schritte bekommen einen eigenen Namen, aber stehen in `steps`.
+- `steps` ist die einzige Stelle, an der Schritte verbunden werden. Nebenwirkungen (Cache, Ausgaben) kommen über `recorder` herein; `main` öffnet den Lauf, ruft `steps` und schreibt.
+- Klein bleibt alles in `run.py`. Ab etwa 200 Zeilen wird jeder Schritt eine Datei mit seinem Namen (`load.py`, `ask.py`, …); `steps` bleibt gleich. Wer einen Bereich öffnet, liest zuerst `steps`, egal wie groß er ist.
+- Datenklassen in `records.py`, nur für das, was zwischen Schritten wandert; keine Klasse für die Konfiguration (die liefert labkits geprüftes Schema).
+- Ansehen und Debuggen: `labkit look <bereich> --until <schritt> --run <lauf-id> --items …` ruft `steps` bis zu diesem Schritt auf dem Stand des genannten Laufs auf; ein Haltepunkt in jedem Schritt genügt, kein `main` je Modul.
+- labkit kann die Ordnung prüfen, ohne den Inhalt zu beurteilen: `steps` existiert, nutzt nur bekannte oder angemeldete Schrittnamen, und `evaluate` schreibt nichts (statische Hinweise, keine Sperre).
 
 ### Bausteine statt Arten (Vorschlag des Autors, 16.12.)
 
@@ -143,6 +165,7 @@ Ebenfalls entschieden, 16.12.:
 - Autor, 2026-12-15, nach kalter Lesung beider Notes durch Codex: (1) bis zum Festlegen ist der Plan frei, danach ist jede Planänderung Abweichung 8 mit einem Satz Begründung; wer weiter erkunden will, ohne Plan und Läufe anzufassen, beginnt eine neue Arbeitsnotiz, deren Läufe erkundend sind. (2) Variante = aufgezeichneter Messlauf desselben Plans oder derselben Arbeitsnotiz, ohne Wiederholungen und Neuauswertungen; bei fehlenden Aufzeichnungen „mindestens N“. (3) Abweichung 6: zurückgelegte Texte gelesen, bevor ihre Annotation committet war; menschliches Lesen erklärt der Autor. (4) „Bestätigt“ bleibt auch ohne beide Audits möglich, die Note nennt den Preis. (5) Keine eigene menschliche Freigabe; die Note sagt, dass Git nur die eingetragene Identität festhält.
 - Erledigt 15.12.: der Laufzeit-Bau lief vorher, auf dem heutigen labkit (Commits `cd2c9217` bis `a8bc9667`, CHANGELOG Unreleased).
 - Grenze, bekannt: TLA prüft den Entwurf, nicht den Code; das Nachspielen der Geschichte ist das Bauteil, das den Weg im Code durchsetzt.
+- Autor, 2026-12-16, nach dem Durchspielen an vier Fällen und Zweitmeinung von Codex: Gerüst als Vorlage (`run.py` steuert alle Nebenwirkungen, reine `evaluate`); Lernmengen-Vertrag (warnt, an der Grenze Abweichung); labkit vergleicht benannte Kennzahlen mit der Schwelle, ein geprüftes Schema der Konfiguration; Messen ohne Cache wird aufgezeichnet, Ansehen nennt den aufgezeichneten Lauf; kein Probiermodus für Prompts; Daten aus anderem Bereich: Auswahl einer Methode anhand fremder Ergebnisse ist der Leckweg, unbekannte Vorgeschichte bleibt Unsicherheit.
 - Autor, 2026-12-16, zum Code eines Bereichs: Bausteine kombinierbar; Protokoll nur für Menschen, alles Technische in einer Konfiguration im Bereich, nichts wird übertragen; stagekit empfohlen für LLM-Arbeit, nicht Pflicht; Prompts als eigene Dateien, auf die Konfiguration und Protokoll verweisen; die Werte eines Kriteriums in der Konfiguration, der Satz im Protokoll nennt sie beim Namen (Abschnitt „Bausteine statt Arten“).
 
 ## Geprüft und nicht geprüft
