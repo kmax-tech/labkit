@@ -67,12 +67,13 @@ VARIABLES
     qc,           \* "unknown" | "pass" | "fail"
     lostRecord,   \* "none" | "other" | "test": a record missing; "test" bears on the test
     justified,
+    codeAhead,    \* the code changed after the last test run (a repair not yet run)
     handed
 
 vars == <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
           planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns, rerun,
           stoppedOnMetric, cause, change, preAudit, audit, finding, qc, lostRecord,
-          justified, handed>>
+          justified, codeAhead, handed>>
 
 \* ---------------------------------------------------------------- the rules
 
@@ -94,6 +95,7 @@ OwnStatus ==
     ELSE IF \/ audit /= "current"
             \/ 6 \in Deviations \/ overlap
             \/ lostRecord = "test"
+            \/ codeAhead
             \/ change \in {"unresolved", "decision"}
          THEN "exploratory" ELSE "confirmed"
 
@@ -126,7 +128,7 @@ Init ==
     /\ overlap = FALSE /\ variants = 0 /\ testRuns = 0 /\ rerun = FALSE
     /\ stoppedOnMetric = FALSE /\ cause = "none" /\ change = "none"
     /\ preAudit = FALSE /\ audit = "none" /\ finding = FALSE /\ qc = "unknown"
-    /\ lostRecord = "none" /\ justified = {}
+    /\ lostRecord = "none" /\ justified = {} /\ codeAhead = FALSE
     /\ handed = [status |-> "none", verdict |-> "none", variants |-> 0, attempts |-> 0,
                  reader |-> "none"]
 
@@ -139,7 +141,7 @@ ExploreRun ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, testRuns, rerun,
                    stoppedOnMetric, cause, change, preAudit, finding, lostRecord, justified,
-                   handed>>
+                   handed, codeAhead>>
 
 DerivationSubsetAfter ==
     /\ kind = "derivation" /\ Open /\ ~subsetAfter
@@ -147,7 +149,7 @@ DerivationSubsetAfter ==
     /\ UNCHANGED <<kind, link, srcStatus, phase, planFixed, planRepeats, stopRule, planChanged,
                    earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns, rerun,
                    stoppedOnMetric, cause, change, preAudit, finding, qc, lostRecord,
-                   justified, handed>>
+                   justified, handed, codeAhead>>
 
 ReadReservedEarly ==
     /\ Own /\ phase \in {"explore", "fixed"} /\ ~earlyRead
@@ -155,7 +157,7 @@ ReadReservedEarly ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, usedBefore, hiddenRead, overlap, variants, testRuns, rerun,
                    stoppedOnMetric, cause, change, preAudit, audit, finding, qc, lostRecord,
-                   justified, handed>>
+                   justified, handed, codeAhead>>
 
 OtherAreaReadsUnderOtherIds ==
     /\ Own /\ phase \in {"explore", "fixed"} /\ ~hiddenRead
@@ -163,7 +165,7 @@ OtherAreaReadsUnderOtherIds ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, overlap, variants, testRuns, rerun,
                    stoppedOnMetric, cause, change, preAudit, audit, finding, qc, lostRecord,
-                   justified, handed>>
+                   justified, handed, codeAhead>>
 
 DeclareOverlap ==
     /\ Own /\ Open /\ ~overlap
@@ -171,7 +173,7 @@ DeclareOverlap ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, variants, testRuns, rerun,
                    stoppedOnMetric, cause, change, preAudit, audit, finding, qc, lostRecord,
-                   justified, handed>>
+                   justified, handed, codeAhead>>
 
 FixPlan ==
     /\ Own /\ phase = "explore"
@@ -179,7 +181,7 @@ FixPlan ==
     /\ planRepeats' \in BOOLEAN /\ stopRule' \in BOOLEAN
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, planChanged, earlyRead, usedBefore,
                    hiddenRead, overlap, variants, testRuns, rerun, stoppedOnMetric, cause,
-                   change, preAudit, audit, finding, qc, lostRecord, justified, handed>>
+                   change, preAudit, audit, finding, qc, lostRecord, justified, handed, codeAhead>>
 
 \* a change of the fixed plan: before the test it makes the pre-run audit
 \* stale; after the test it is a change after the result for the reader
@@ -191,7 +193,7 @@ ChangePlan ==
     /\ Stale
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns, rerun,
-                   stoppedOnMetric, finding, qc, lostRecord, justified, handed>>
+                   stoppedOnMetric, finding, qc, lostRecord, justified, handed, codeAhead>>
 
 PreAudit ==
     /\ Own /\ phase = "fixed" /\ ~preAudit
@@ -199,7 +201,7 @@ PreAudit ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
                    rerun, stoppedOnMetric, cause, change, finding, qc, audit, lostRecord,
-                   justified, handed>>
+                   justified, handed, codeAhead>>
 
 \* one attempt on the reserved texts. It may stop collecting cases when the
 \* metric crosses the criterion; without the plan's stopping rule that is a
@@ -213,6 +215,7 @@ TestRun ==
         IN /\ testRuns' = testRuns + 1 /\ phase' = "tested"
            /\ rerun' = (rerun \/ isRerun)
            /\ stoppedOnMetric' = (stoppedOnMetric \/ stop)
+           /\ codeAhead' = FALSE
            /\ IF selects THEN AfterResult("selection") ELSE UNCHANGED <<cause, change>>
     /\ Stale /\ qc' \in {"pass", "fail"}
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, planFixed, planRepeats, stopRule,
@@ -221,7 +224,7 @@ TestRun ==
 
 RepairCodeAfterTest ==
     /\ Own /\ phase = "tested" /\ change \in {"none", "fault"}
-    /\ AfterResult("repair") /\ Stale
+    /\ AfterResult("repair") /\ Stale /\ codeAhead' = TRUE
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
                    rerun, stoppedOnMetric, preAudit, finding, qc, lostRecord, justified,
@@ -234,7 +237,7 @@ ReaderDecides ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
                    rerun, stoppedOnMetric, cause, preAudit, audit, finding, qc, lostRecord,
-                   justified, handed>>
+                   justified, handed, codeAhead>>
 
 \* once per reported state: enabled only when no audit is current
 AnalysisAudit ==
@@ -243,7 +246,7 @@ AnalysisAudit ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
                    rerun, stoppedOnMetric, cause, change, preAudit, qc, lostRecord, justified,
-                   handed>>
+                   handed, codeAhead>>
 
 LoseRecord ==
     /\ Open /\ lostRecord = "none"
@@ -251,7 +254,7 @@ LoseRecord ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
                    rerun, stoppedOnMetric, cause, change, preAudit, audit, finding, qc,
-                   justified, handed>>
+                   justified, handed, codeAhead>>
 
 Justify ==
     /\ Open
@@ -259,7 +262,7 @@ Justify ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
                    rerun, stoppedOnMetric, cause, change, preAudit, audit, finding, qc,
-                   lostRecord, handed>>
+                   lostRecord, handed, codeAhead>>
 
 \* the lookup: the only block on deviations. It hands out every attempt on
 \* the test data and the reader's decision with the number.
@@ -272,7 +275,7 @@ HandOut ==
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
                    rerun, stoppedOnMetric, cause, change, preAudit, audit, finding, qc,
-                   lostRecord, justified>>
+                   lostRecord, justified, codeAhead>>
 
 Done == phase = "handed" /\ UNCHANGED vars
 
@@ -311,6 +314,9 @@ IntentNoSelectionOnTest ==
 IntentNoDecisionAfterResult == Confirmed => cause /= "selection"
 
 IntentKnownTestHistory == Confirmed => lostRecord /= "test"
+
+\* after a repair, the reported number comes from a test run of the repaired code
+IntentRepairRetested == Confirmed /\ Own => ~codeAhead
 
 \* a derivation is confirmed only from a confirmed source and without its own
 \* selection after the source's result; data from a source pass no status on

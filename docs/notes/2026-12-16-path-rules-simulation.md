@@ -96,14 +96,16 @@ The author took the six proposals in the second opinion's form, with the stoppin
 
 The model was corrected to match: a derivation is its own kind and inherits "confirmed" from a confirmed source; test runs count as variants; "read early" and "used before" follow deviation 6; plan repeats and the stopping rule are choices of the plan; a change of the plan before the test makes the pre-run audit stale; a lost record bears on the test or not; the reader is honest or friendly by a constant.
 
-| Run (`path-number.cfg` and variants)                      | Expected                        | Result                                                       |
-|-----------------------------------------------------------|---------------------------------|--------------------------------------------------------------|
-| Identity settled, honest reader: three rules, six intents | all hold                        | hold, 116 million distinct states, 6 min                     |
-| Identity across areas not settled                         | untouched test breaks           | breaks: another area reads the texts under other ids         |
-| A friendly reader                                         | no selection, no decision break | both break: a stop on the metric, called "fault in the code" |
-| An own number confirmed                                   | reachable                       | reachable in 5 steps                                         |
-| A derivation confirmed                                    | reachable                       | reachable in 3 steps                                         |
-| An own number on data of an exploratory source, confirmed | reachable                       | reachable                                                    |
-| Confirmed after a repair                                  | reachable                       | reachable                                                    |
+| Run (`path-number.cfg` and variants)                      | Expected                        | Result                                                                              |
+|-----------------------------------------------------------|---------------------------------|-------------------------------------------------------------------------------------|
+| Identity settled, honest reader: three rules, six intents | all hold                        | hold, 116 million distinct states, 6 min; with the repair intent below, 162 million |
+| Identity across areas not settled                         | untouched test breaks           | breaks: another area reads the texts under other ids                                |
+| A friendly reader                                         | no selection, no decision break | both break: a stop on the metric, called "fault in the code"                        |
+| An own number confirmed                                   | reachable                       | reachable in 5 steps                                                                |
+| A derivation confirmed                                    | reachable                       | reachable in 3 steps                                                                |
+| An own number on data of an exploratory source, confirmed | reachable                       | reachable                                                                           |
+| Confirmed after a repair                                  | reachable                       | reachable; after the correction below in 10 steps, with a second test run           |
 
-What remains is therefore outside the mechanical rules: identity across areas (open point 2 of the plan) and the reader's judgement, which labkit records but cannot make independent. The model still leaves out recomputability, checksums, aborted runs, pre-run audit findings and measured values; its repair path does not require a new test run after the fix, which the notes imply.
+What remains is therefore outside the mechanical rules: identity across areas (open point 2 of the plan) and the reader's judgement, which labkit records but cannot make independent. The model still leaves out recomputability, checksums, aborted runs, pre-run audit findings and measured values.
+
+The repair path was corrected the same day. Before, a confirmed number could follow a repair without a new test run: test run, repair, the reader calls it a fault in the code, analysis audit, hand-out (8 steps, found by the new intent `IntentRepairRetested` on the uncorrected model). Now a repair marks the code as ahead of the last test run (`codeAhead`), the number stays exploratory until the repaired code has run on the test data, and the path note says so. With identity settled and an honest reader, all rules and the seven intents hold over 161 629 696 distinct states; the expected breaks under unsettled identity and a friendly reader, and the four honest paths, are unchanged.
