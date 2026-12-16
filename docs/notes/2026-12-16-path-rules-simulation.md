@@ -109,3 +109,18 @@ The model was corrected to match: a derivation is its own kind and inherits "con
 What remains is therefore outside the mechanical rules: identity across areas (open point 2 of the plan) and the reader's judgement, which labkit records but cannot make independent. The model still leaves out recomputability, checksums, aborted runs, pre-run audit findings and measured values.
 
 The repair path was corrected the same day. Before, a confirmed number could follow a repair without a new test run: test run, repair, the reader calls it a fault in the code, analysis audit, hand-out (8 steps, found by the new intent `IntentRepairRetested` on the uncorrected model). Now a repair marks the code as ahead of the last test run (`codeAhead`), the number stays exploratory until the repaired code has run on the test data, and the path note says so. With identity settled and an honest reader, all rules and the seven intents hold over 161 629 696 distinct states; the expected breaks under unsettled identity and a friendly reader, and the four honest paths, are unchanged.
+
+## The rule gaps from the second scenario reading, decided and modelled
+
+A second scenario reading after the rule table gave the key's status in 13 of 13 scenarios, but 9 of 13 still needed interpretation (predicted: at most 6). The causes were gaps in the rules, not in the table; the author took Codex's version of the fixes (path note, rule table). Two of them change the model. A repeat with unchanged code, or a stop on the metric outside the plan, is now a decision after the result without the reader; a repair makes the pre-run audit of the checked state invalid until it runs again. The first run after the change found an error of this session's making: a later plan change sent the case to the reader again, and a friendly reader's "fault in the code" undid the recorded decision. A decision after the result, once recorded, now stays.
+
+| Run                                            | Prediction | Result                                                                   |
+|------------------------------------------------|------------|--------------------------------------------------------------------------|
+| Identity settled, honest reader                | all hold   | hold, 140 616 064 distinct states                                        |
+| Identity not settled                           | breaks     | `IntentUntouchedTest` violated                                           |
+| Friendly reader: no selection on the test data | now holds  | holds, 196 810 624 distinct states                                       |
+| Friendly reader: no decision after the result  | breaks     | violated: a plan change after the test called a fault                    |
+| Four honest paths, including after a repair    | reachable  | reachable; after a repair with a new pre-run audit and a second test run |
+
+With reruns taken from the reader, the reader's judgement remains the one gap only for changes of code or plan after the test.
+

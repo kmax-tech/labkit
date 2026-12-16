@@ -109,10 +109,11 @@ Verdict == IF qc = "fail" THEN "not assessable" ELSE "judged"
 
 HasRun == variants > 0 \/ testRuns > 0
 
-\* a change after the test result goes to the reader; it marks why it happened
+\* a change after the test result goes to the reader; it marks why it happened.
+\* A decision after the result already recorded stays: no later reading undoes it.
 AfterResult(c) ==
     /\ cause' = IF cause = "selection" \/ c = "selection" THEN "selection" ELSE "repair"
-    /\ change' = "unresolved"
+    /\ change' = IF change = "decision" THEN "decision" ELSE "unresolved"
 
 Stale == audit' = IF audit = "current" THEN "stale" ELSE audit
 
@@ -196,7 +197,7 @@ ChangePlan ==
                    stoppedOnMetric, finding, qc, lostRecord, justified, handed, codeAhead>>
 
 PreAudit ==
-    /\ Own /\ phase = "fixed" /\ ~preAudit
+    /\ Own /\ (phase = "fixed" \/ (phase = "tested" /\ codeAhead)) /\ ~preAudit
     /\ preAudit' = TRUE
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
@@ -205,18 +206,20 @@ PreAudit ==
 
 \* one attempt on the reserved texts. It may stop collecting cases when the
 \* metric crosses the criterion; without the plan's stopping rule that is a
-\* change after the result. A further attempt with unchanged code is a rerun:
-\* unless the plan fixed an aggregation of repeats, it goes to the reader.
+\* decision after the result. A further attempt with unchanged code is a rerun:
+\* unless the plan fixed an aggregation of repeats, it is a decision after the
+\* result too. Both are recorded as such without the reader: no code changed.
 TestRun ==
     /\ Own /\ phase \in {"fixed", "tested"} /\ testRuns < MaxTestRuns
     /\ \E stop \in BOOLEAN :
-        LET isRerun == testRuns > 0 /\ change = "none"
+        LET isRerun == testRuns > 0 /\ ~codeAhead
             selects == (isRerun /\ ~planRepeats) \/ (stop /\ ~stopRule)
         IN /\ testRuns' = testRuns + 1 /\ phase' = "tested"
            /\ rerun' = (rerun \/ isRerun)
            /\ stoppedOnMetric' = (stoppedOnMetric \/ stop)
            /\ codeAhead' = FALSE
-           /\ IF selects THEN AfterResult("selection") ELSE UNCHANGED <<cause, change>>
+           /\ IF selects THEN cause' = "selection" /\ change' = "decision"
+                         ELSE UNCHANGED <<cause, change>>
     /\ Stale /\ qc' \in {"pass", "fail"}
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, preAudit,
@@ -225,9 +228,10 @@ TestRun ==
 RepairCodeAfterTest ==
     /\ Own /\ phase = "tested" /\ change \in {"none", "fault"}
     /\ AfterResult("repair") /\ Stale /\ codeAhead' = TRUE
+    /\ preAudit' = FALSE   \* the repaired part of the checked state is checked again
     /\ UNCHANGED <<kind, link, srcStatus, subsetAfter, phase, planFixed, planRepeats, stopRule,
                    planChanged, earlyRead, usedBefore, hiddenRead, overlap, variants, testRuns,
-                   rerun, stoppedOnMetric, preAudit, finding, qc, lostRecord, justified,
+                   rerun, stoppedOnMetric, finding, qc, lostRecord, justified,
                    handed>>
 
 ReaderDecides ==
