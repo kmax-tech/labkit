@@ -21,13 +21,13 @@ Each agent injected one realistic fault and played the same five scenarios: find
 
 ## Findings
 
-1. **Separate files did not make a fault faster to find.** In all four cases a reader reached the fault in about as many steps as in one script of the same code; the layout doubled or nearly tripled the line count (A: 225 lines in 5 files against 81 in one script; C: 416 against 188 to 223).
+1. **In these cases, separate files gave no shorter path to the fault.** A simulated reader reached each injected fault in about as many steps as in one script of the same code, while the layout doubled or nearly tripled the line count (A: 225 lines in 5 files against 81 in one script; C: 416 against 188 to 223). The readers were the authoring agents, the paths were counted, not timed, and the one-script versions were generated from the modules; this shows no shorter navigation, not that modules give a human reader no benefit.
 2. **What found faults was the record, not the files.** Three properties settled every audit question:
    - a pure `evaluate(rows) -> metrics` that can be run again on recorded rows and tested on a few rows in memory (all four cases);
    - one place that writes the run's outputs (all four);
    - ids in the record: the split's parts with their role (B), the ids every learner was fitted on (D), the key of the model call behind every answer (C).
 3. **Two leaks became guaranteed checks.** In B, a split whose parts carry their role and refuse overlap, and a fit function that refuses the test part, made both injected leaks raise before training. In D, recording the ids each learner was fitted on (`fit_on`) let a one-line check on the record show the overlap with the test items (40 fitted, 12 of them test) without reading code.
-4. **"Were the repeats separate calls?" is answerable from records** by a generic report of about 50 lines that reads the run's call log and the origin run's log (C). It needs the origin run's folder.
+4. **"Were the repeats separate calls?" can be answered from records, but C's report does not yet do it.** C's generic report (about 50 lines) reads the run's call log and the origin run's log. Codex found on 2026-12-16 that it also returns zero findings on an empty log and never reads the evaluated rows: a guarantee needs a check that every expected call is in the log and a link from each evaluated row through its answer to its call. It also needs the origin run's folder.
 5. **Recurring friction:**
    - The config's schema was copied into a hand-written data class, and in every case at least one config key was read by no code or overridden by a hard-coded value.
    - The per-module `main` entries were 16 to 19 % of the code and repeated the wiring.
@@ -50,7 +50,7 @@ For labkit, ranked by exact checking per added complexity:
 1. **Fit-set contract.** The split is recorded by role before anything is trained; every learner, selections included, records the ids it learned from; labkit checks that none overlaps the test ids. It guarantees only the declared sets: whether a function honours its `fit_on` is that function's test.
 2. **labkit owns the criterion:** metric, comparison and threshold from the config, `criterion_met` computed from `metrics.json`.
 3. **A generic report on model calls:** separate calls per repeat, origin of every cache hit.
-4. **A key-schema version in each cache entry**, and a cache-miss message naming the item and the prompt file.
+4. **Use what today's cache already records.** labkit's cache already puts a version into every key and records the origin run of every hit (`labkit/run/llm_cache.py`); what is missing is a readable summary per run, the link from evaluated rows to calls, and a cache-miss message naming the item and the prompt file.
 5. **A data sheet in three tiers** (recorded by labkit, computed by the area, stated by the author), with a recorded field "items judged against gold, by which step".
 
 ## Conflicts with decisions in the plan

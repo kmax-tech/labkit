@@ -86,6 +86,16 @@ Offen, für den Autor (aus dem Durchspielen):
 13. Probiermodus für Prompts (darf das Modell fragen, temporärer Cache, kein Lauf) gegen die Entscheidung „Ansehmodus verändert nie etwas“.
 14. Daten aus einem anderen Bereich: Das Datenblatt hält fest, welche Items gegen Gold beurteilt wurden; Testitems werden zurückgelegt, bevor irgendein Bereich sie beurteilt. Das schränkt „das Audit prüft nur die Verwendung“ ein.
 
+Zweitmeinung Codex, 16.12. (Antwort: Scratchpad der Sitzung, `codex-answer-4.md`; Zitate geprüft):
+
+- 9: ja, mit Korrektur: „einzige schreibende Stelle“ heißt, `run.py` steuert alle Nebenwirkungen, auch den übergebenen Cache, nicht dass jede Schreibzeile physisch dort steht.
+- 10: ja, mit Korrektur: auch gelernte Vorverarbeitung fällt darunter; garantiert ist nur, dass die *angegebenen* Mengen den Test nicht berühren. Eine Überschneidung warnt während der Arbeit und ist an der Grenze eine Abweichung, die sich begründen lässt; keine Sperre vor dem Training (Weg: labkit sperrt nur an der Grenze).
+- 11: ja, mit Korrektur: labkit vergleicht nur benannte Kennzahlen mit der Schwelle, mit festen Regeln für fehlende oder nicht endliche Werte und für Gruppen („jedes Modell“); die Kennzahl selbst rechnet der Bereich. Ein gemeinsames, geprüftes Schema der Konfiguration statt Klassen von Hand.
+- 12: ja, mit Korrektur: Standard ist aufzeichnen, nicht ablehnen; auch eine Messung auf einer Teilmenge kann eine Wahl lenken. Ansehen nennt den aufgezeichneten Lauf, dessen Aufteilung, Modell und Eingaben es verwendet; bloßes Anzeigen gespeicherter Items ist keine Variante.
+- 13: nein: Ergebnisse aus ungezählten Prompt-Versuchen lenken spätere Entscheidungen. Stattdessen billige aufgezeichnete Läufe in der Erkundung; das hält die Entscheidung „eine neue Antwort braucht einen aufgezeichneten Lauf“.
+- 14: ja, mit Korrektur: zu unterscheiden ist, ob ein fester Bestand unabhängig ausgewertet wird oder ob seine Ergebnisse eine Methode im neuen Bereich auswählen; nur das Zweite ist der gezeigte Leckweg. Unbekannte Vorgeschichte bleibt als Unsicherheit stehen, statt als sauber zu gelten.
+- Fehlt noch: Identität über Bereiche (welcher Lauf, welche Ausgabe, stabile Item-IDs über Umformungen, Gruppen und Duplikate); heute schließt `labkit/run/input_origins.py:327` andere Bereiche ausdrücklich aus. Und was von einem abgebrochenen Lauf bleibt, wie Fortsetzen sich von einer neuen Variante unterscheidet: das gehört zu Schritt 5 (Nachspielen der Geschichte).
+
 ### Bausteine statt Arten (Vorschlag des Autors, 16.12.)
 
 Heute hat das Protokoll ein Feld `kind = "<compute | fit | apply>"` und `labkit-init exp` drei Gerüste (`labkit/formats/standard_contract.py`: compute, estimator, model); stagekit wird für Bereiche mit Modellaufrufen eigens angeschlossen (`docs/stagekit-areas.md`). Ein Bereich hat genau eine Art.
