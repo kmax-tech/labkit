@@ -118,6 +118,15 @@ def steps(cfg: Config, recorder: Recorder) -> Metrics:
 - Ansehen und Debuggen: `labkit look <bereich> --until <schritt> --run <lauf-id> --items …` ruft `steps` bis zu diesem Schritt auf dem Stand des genannten Laufs auf; ein Haltepunkt in jedem Schritt genügt, kein `main` je Modul.
 - labkit kann die Ordnung prüfen, ohne den Inhalt zu beurteilen: `steps` existiert, nutzt nur bekannte oder angemeldete Schrittnamen, und `evaluate` schreibt nichts (statische Hinweise, keine Sperre).
 
+Zweitmeinung Codex, 16.12. (Scratchpad der Sitzung, `codex-answer-5.md`): als Konvention für ein lesbares Skript klar und einfach, mit Korrekturen, die das zweite Durchspielen prüft:
+
+- Feste Namen, keine feste Reihenfolge; Schleifen und Verzweigungen bleiben normales Python (Kreuzvalidierung: Schritte je Fold und Kandidat). Neue Namen: `select` (Prompt, Modell, Schwelle wählen), `fit_transformer` → `transform` (gelernte Vorverarbeitung, nicht in `prepare`). Eigene beschreibende Namen erlaubt.
+- `recorder` gibt jedem Schritt nur, was er braucht (etwa den Cache). Die Aufteilung wird vor dem Lernen aufgezeichnet; jedes Lernen und jede Auswahl gibt seine Lern-IDs zurück; bei Kreuzvalidierung zählt der zurückgehaltene Teil des jeweiligen Folds.
+- `--until X` heißt: Ausgabe von X einschließen, nichts danach ausführen; mit `--run` werden Konfiguration, Eingaben, Aufteilung, gewählter Kandidat und Modell dieses Laufs geladen, nicht neu gelernt; `--items` schränkt nur die Anzeige ein. Fehlt ein Artefakt oder passt der Code nicht, bricht es mit klarer Meldung ab. Vorher eine kleine Schnittstelle für Zwischenstände prototypisch bauen.
+- stagekit: Die Stufen bleiben in seiner Pipeline; `ask` (oder `pipeline`, wenn sie auch lernt oder wählt) ist der Adapter. `run_pipeline` schreibt Stufenausgaben; Ansehen liest gespeicherte Artefakte statt sie neu zu erzeugen.
+- Statische Prüfung der Namen bringt wenig: nur „`steps` existiert“ prüfen, ein Schreiben in `evaluate` höchstens als Hinweis. Keine automatische Aufteilung ab 200 Zeilen und kein Pflicht-`records.py`: Code wird ausgelagert, wenn er zusammengehört oder wiederverwendet wird.
+- Das Durchspielen soll den Vorschlag widerlegen können: Ablehnen, wenn Ansehen eine zweite Verdrahtung braucht, Namen das Lernen verbergen oder die Mechanik keinen sichtbaren Nutzen bringt.
+
 ### Bausteine statt Arten (Vorschlag des Autors, 16.12.)
 
 Heute hat das Protokoll ein Feld `kind = "<compute | fit | apply>"` und `labkit-init exp` drei Gerüste (`labkit/formats/standard_contract.py`: compute, estimator, model); stagekit wird für Bereiche mit Modellaufrufen eigens angeschlossen (`docs/stagekit-areas.md`). Ein Bereich hat genau eine Art.
