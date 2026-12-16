@@ -219,6 +219,15 @@ Idee des Autors danach, 16.12.: eine Vertrauenskette — jeder Schritt benutzt n
 21. Verweist ein Glied auf seinen Vorgänger mit Lauf und Prüfsumme (wie heute `labkit/run/input_origins.py`), und gilt eine abgeleitete Zahl erst als bestätigt, wenn ihr eigener Lauf geprüft ist? Dann fängt die Prüfung des abgeleiteten Laufs den falschen Filter, und das Paper darf nur bestätigte Glieder abfragen.
 22. Wird das letzte Glied ausdrücklich: Zahlen im Ergebnistext und in Bildunterschriften nur aus einer erzeugten Datei, eine Zahl ohne Herkunft ist eine Abweichung? Das fängt von Hand eingetragene Zahlen, aber nur als Warnung, weil eine Suche nach Zahlen im Text nichts beweist; vertauschte Klassen und Grenzen bleiben beim Audit der Auswertung oder bei benannten Elementen der Reihen.
 
+Zweitmeinung von Codex, 16.12. (zitierte Stellen am Code geprüft): eine kleine Herkunftskette ja, aber Frage 21 verspricht ohne benannten Prüfvertrag zu viel, und Frage 22 liefert nur Warnungen.
+
+- Den falschen Filter fängt keine Prüfung von selbst. Exakt wäre nur ein Vergleich jeder Zeile mit dem aufgezeichneten Feld der Quelle (Gesamtzahlen können trotz falscher Zuordnung stimmen); ob das Feld die Frage richtig fasst, bleibt Audit. Die heutige Herkunftsprüfung vergleicht Bytes, keine Filter (`labkit/checks/origin_check.py:136`).
+- „Geprüft“ und „bestätigt“ sind zwei Dinge: Eine Aufteilung, die nach dem Ansehen der Ergebnisse beschlossen wurde, bleibt erkundend, auch wenn ihr Lauf geprüft ist. Für eine Ableitung heißt geprüft: eigene Frage und Auswahlregel, benannte Eingaben, eigener Lauf, Audit der Auswertung, begründete Abweichungen.
+- Heute sucht `input_origins` nur im selben Bereich und sagt ausdrücklich nichts darüber, ob ein Lauf berichtet werden darf (`labkit/run/input_origins.py:7`, `:28`); `derived_from` verlangt einen Elternlauf desselben Bereichs (`labkit/run/start_check.py:857`). Eine Ableitung über Bereiche hinweg ist also noch nicht vorgesehen.
+- Kein gespeichertes, vererbtes „bestätigt“: Es veraltet nach jeder Änderung. Aufzeichnen, was war; ob ein Glied berichtet werden darf, an der Grenze neu berechnen (passt zu „abgeleitete Ansichten kopieren keine Wahrheit“).
+- 21 eingeschränkt: Zahlenabfrage, Eingaben mit Prüfsumme und eine eigene Prüfung jeder wissenschaftlichen Ableitung an der Grenze zum Bericht. Nicht bauen: ein allgemeines Vertrauensnetz, ein Startverbot für Ableitungen aus erkundenden Ergebnissen, eine automatische Bestätigung des Inhalts.
+- 22 als Gewohnheit des Papers, nicht als Sperre in labkit: Zahlen über benannte Einträge einer erzeugten Datei verhindern Abschreibfehler; eine Zahlensuche darf nur warnen (statischer Beleg sperrt nie, `labkit/formats/gate.py:437`).
+
 ## Entscheidungen
 
 - Autor, 2026-12-15: erst den richtigen Weg aufschreiben, dann die Bestandsaufnahme gegen ihn.
