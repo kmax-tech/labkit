@@ -74,6 +74,13 @@ Aus den Beobachtungen in argmining27-paper; Schritt 4 prüft jeden gegen die Reg
 2. Identität über Bereiche (stabile Item-IDs über Umformungen, Gruppen, Duplikate) und was von einem abgebrochenen Lauf bleibt. Schritt 5.
 3. Wirkung unter Ergebnisdruck: Das FORGE-Paper maß mit dem heutigen labkit 2 von 9 Versuchen mit ungedeckter zentraler Aussage gegen 8 von 9 ohne (`~/work/projects/labkit-paper/forge27-labkit-paper-submitted/forge27-labkit-part3.tex:20`). Ob der einfache Weg das hält, ist neu zu messen; wann, entscheidet der Autor.
 4. Betreuung als Anwendungsfall (FORGE-Paper): Die Liste der Abweichungen ist, was ein Betreuer liest; noch nicht beschrieben.
+5. Codex' kalte Lesung des Überblicks (16.12.), noch nicht entschieden; Antwort in `/private/tmp/claude-501/s/232049451694/scratchpad/codex-answer-overview.md`:
+   1. Die Grenze zum Bericht verspricht mehr, als sie prüft: „nennt der Bericht die Abweichung?“ (the-path:123) kann labkit nicht prüfen, weil es das Paper nicht liest (area-and-report-design:50). Vorschlag: die Prüfung auf das beschränken, was die Zahlenabfrage mit Status und Abweichungen liefert.
+   2. Abweichung 6 (zurückgelegte Texte zu früh gelesen) lässt eine Zahl „bestätigt“ bleiben, obwohl der Test dann nicht mehr unabhängig ist (the-path:97). Vorschlag: höchstens erkundend, wie bei 3 und 9.
+   3. Neuauswertungen gespeicherter Antworten zählen nicht als Varianten (the-path:89), obwohl ein anderer Filter, eine andere Schwelle oder Metrik genauso auswählt. Vorschlag: jede Alternative zählen, die das Ergebnis ändert.
+   4. Die Vertrauenskette erbt jeden erkundenden Status (area-and-report-design:48), obwohl dieselbe Note sagt, nur Ergebnisse, die hier eine Methode auswählen, seien der Leckweg (area-and-report-design:40). Vorschlag: Abweichungen weiterreichen, den Status aber aus der Unabhängigkeit des eigenen Tests bestimmen.
+   5. Begründung → Audit → Befund → neue Begründung hat kein Ende (the-path:90, the-path:126). Vorschlag: ein Audit hält seine Einschätzung fest, Uneinigkeit bleibt offengelegt.
+   6. Reihenfolge: Schritt 3 modelliert, bevor Schritt 5 festlegt, was die Aufzeichnung enthält; zugleich sind Code-Einzelheiten (Recorder-Adressen, Schema der Konfiguration) schon entschieden. Vorschlag: erst den kleinsten Vertrag der Aufzeichnung, dann das Modell; Code-Einzelheiten vorläufig.
 
 ## Geprüft und nicht geprüft
 
