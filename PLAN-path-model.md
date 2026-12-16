@@ -135,6 +135,12 @@ Offen, für den Autor:
 16. Ansehen liest nur aufgezeichnete Ausgaben (schreibt sicher nichts, zeigt aber keine neu gerechneten reinen Schritte), oder darf reine Schritte neu rechnen (bequemer, erbt aber verborgene Nebenwirkungen)?
 17. Sperrt jede Codeänderung, auch ein Kommentar, das Ansehen alter Läufe, oder nur eine Änderung an einem Schritt, den der Lauf benutzt hat?
 
+Zweitmeinung Codex zu 15–17, 16.12. (Scratchpad der Sitzung, `codex-answer-6.md`; zwei Zitate am Code geprüft):
+
+- 15: behalten, mit enger Garantie; dazu eindeutige Adressen je Schritt (Fold, Kandidat, Vorkommen), damit gleiche Namen nichts überschreiben. Die Aufzeichnung bleibt eine Angabe, kein Beweis, welche Daten eine Funktion gelesen hat. Der Vergleich zeigt: automatisches Aufzeichnen schlägt Buchführung von Hand; dass `steps()` selbst mehr Fehler findet, zeigt er nicht.
+- 16: Ansehen liest nur aufgezeichnete Ausgaben, importiert und führt keinen Code des Bereichs aus; neu rechnen ist ein eigener, ausdrücklicher Schritt (Nachrechnen). Kosten: jede Zwischenausgabe, die man ansehen will, wird aufgezeichnet; kein Haltepunkt beim Ansehen; Ausgaben in einem Format, das beim Lesen keinen Code ausführt (kein pickle).
+- 17: Keine der beiden Regeln: Ansehen nur aus Aufzeichnungen hängt nicht am heutigen Code und wird durch keine Codeänderung gesperrt; abgelehnt wird nur bei fehlenden, beschädigten oder nicht unterstützten Ausgaben. Nachrechnen läuft mit dem Code und der Umgebung des Laufs (passt zur Entscheidung „Nachrechnen mit dem Commit des Laufs“).
+
 ### Bausteine statt Arten (Vorschlag des Autors, 16.12.)
 
 Heute hat das Protokoll ein Feld `kind = "<compute | fit | apply>"` und `labkit-init exp` drei Gerüste (`labkit/formats/standard_contract.py`: compute, estimator, model); stagekit wird für Bereiche mit Modellaufrufen eigens angeschlossen (`docs/stagekit-areas.md`). Ein Bereich hat genau eine Art.
