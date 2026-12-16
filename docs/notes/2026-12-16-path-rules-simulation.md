@@ -51,7 +51,7 @@ An agent playing a researcher with macro-F1 0.61 against a fixed 0.70 and two da
 
 ## What the checks show
 
-The rules are consistent, and a reader of the notes applies them as intended. Every route that works uses one gap: **the notes track what one plan did with its test data, not what has already been done with that test data or that question.** A rerun, a new plan on spent texts, a series of small plans and a renamed copy of the texts all look like a first, clean test. The second gap is the independent reader, whose independence the notes do not define.
+The model's status calculation is consistent with itself, and a reader of the notes can apply them, though 12 of 13 scenarios needed interpretation. Most of the invariants that hold follow directly from how the model defines status; they check the encoding, not that it matches the notes (see the second opinion below). Every route that works uses one gap: **the notes track what one plan did with its test data, not what has already been done with that test data or that question.** A rerun, a new plan on spent texts, a series of small plans and a renamed copy of the texts all look like a first, clean test. The second gap is the independent reader, whose independence the notes do not define.
 
 ## Proposals, not decided
 
@@ -61,3 +61,31 @@ The rules are consistent, and a reader of the notes applies them as intended. Ev
 4. **A fixed input for the reader.** labkit hands the reader only plan, diff and the outputs of both runs, with a fixed question; the reader's decision and its input are recorded and travel with the number. Narrows the friendly reader; it cannot ensure independence in a lab of one.
 5. **A new selection in a derivation** (subset, class filter, new attribute) chosen after the source's result is a decision after the result.
 6. **The notes state** what the model had to choose: a plan change after the test goes to the reader; a missing record does not lower the status; "quality check" and "verdict" defined with open point 6.
+
+## Second opinion (Codex, 2026-12-16)
+
+Codex read the model, the notes and the evidence, without rerunning TLC. Its verdict: useful for finding gaps, but the summary overstates both how faithful the model is and how far the proposals close the routes. Checked in the model: the points on derivations and variants below are correct.
+
+**On the model.** It checks a status calculation, not yet the recording contract.
+
+- A derivation without its own plan and test is always exploratory in the model (`OwnStatus`), while the notes let it inherit "confirmed" from confirmed sources; the invariant checked only the downward direction.
+- Test runs never count as variants, so an honest test hands out 0 variants.
+- "Read early" means before the plan was fixed in the model, before the annotation was committed in deviation 6.
+- The cross-area counterexample follows from assuming that labkit cannot see the read; the design note says an unknown history is an uncertainty, not clean, which the model does not encode.
+- Missing: recomputability, checksums of sources, a change of the answering run, aborted runs, pre-run audit findings, a plan change that invalidates the pre-run audit, and which change a justification or reader decision belongs to.
+- The rerun intent forbids every unchanged repeat, also one where the first run is reported; the model has no values, so it shows the possibility of selection, not a selection.
+
+**On the red team.** The rerun is visible as deviation 7 in the lookup's answer, so "hidden" was too strong; it is a real loophole because the notes leave open whether repeats need the reader. The friendly reader is a weakness of the audit, not a route the rules guarantee. A new plan on used test texts breaks the notes' purpose (untouched tests, no leak across areas) while the mechanical check misses it. Fresh small plans until one passes are each independent; what is missing is the history of which study was reported. Other item ids are a real identity gap, but the notes require every learning step to record its set, so skipping the record is not allowed.
+
+**On the proposals.**
+
+1. Change: not "spent forever". Record every earlier use of a test set across plans and areas and show it with the number; a repair within the original plan stays allowed, a change driven by the result needs fresh data; an unresolved identity or history counts as uncertainty. Exact hashes catch copies only; transformations need origin links (open point 2).
+2. Change: count every test attempt, but fix before the test how the answering number is formed: one test, or a fixed aggregation of repeats. A later replacement needs the reader's "fault in the code"; all attempts stay visible. "First complete run" alone invites calling a bad run incomplete.
+3. Change: no mechanical notion of "the question". Each plan keeps a link to its working note and predecessor plans; the lookup shows their test attempts and outcomes; the analysis audit checks whether the claim leaves related attempts out. The grouping is declared and audited, not guaranteed.
+4. Change: record the reader's input (plan, diff, outputs, fixed question, any supplement), identity, decision and reason; no "only", because a reader may need more code. No assignment procedure.
+5. Keep, as a clarification of the inheritance sentence: a derivation inherits the weakest source only if it adds no selection made after the result.
+6. Change: "a missing record does not lower the status" is unsafe as a blanket rule; a missing record that bears on test independence must lower it.
+
+**A further route**, deduced, not run: optional stopping inside one run — collect test cases, watch the running metric, stop when it crosses the criterion. Protection: the plan fixes the stopping rule for confirmed work, and the run records how the sample was collected; this is the sample-size gap already in open point 5.
+
+**A boundary.** The notes let an author keep a content error after an audit finding, justify it and stay confirmed. "Shortcuts never confirmed" therefore holds for recorded events and status rules, not for content; the promise should say so.
