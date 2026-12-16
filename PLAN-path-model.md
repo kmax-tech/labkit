@@ -200,6 +200,18 @@ Zweitmeinung von Codex, 16.12., zum Einwand des Autors, jede Tabelle sehe anders
 - 19: Was eine neue wissenschaftliche Auswertung ist, wird im Lauf aufgezeichnet; Formatieren bleibt im Paper. Beleg: die Anhangstabelle nach Stärke der Präferenz lädt das Messskript von Bereich 01 und rechnet neue Mittelwerte (`scripts/03_paper_tables.py:352`), Differenz und Intervall der Reihenfolge-Tabelle dagegen werden nur formatiert (`:413`).
 - 20: derselbe Herkunftsvertrag für die Daten der Figuren, keine Prüfung des Bildes; die Abfrage muss dafür auch Reihen liefern, nicht nur einzelne Zahlen (`scripts/04_figure_data.py:79`).
 
+### Durchspielen der Zahlenabfrage fürs Paper (Aufbau 16.12., nicht gelaufen)
+
+Frage: Hilft die entschiedene Abfrage (benannte Kennzahl oder Reihe eines Bereichs mit Lauf, Commit, Status; Abgleich der Tabellendateien im Paper) einem Menschen, eine falsche Zahl in einer Paper-Tabelle zu finden und zu vermeiden, verglichen mit heute (jede Tabelle sucht ihren Lauf selbst)?
+
+Vorgehen, nur im Scratchpad, labkit unverändert: Drei Agenten bauen je einen synthetischen Fall mit zwei bis drei Bereichen und aufgezeichneten Läufen, dazu dieselben Tabellen und eine Figur zweimal — (A) wie heute in argmining27-paper, (B) über eine kleine Attrappe der Abfrage. Fälle: Haupttabelle aus mehreren Bereichen; Tabelle mit abgeleiteter Zahl (Differenz mit Intervall) und einer neuen Auswertung; Figurendaten als Reihe. Je Fall vier eingebaute Fehler, nur als Symptom beschrieben: Zahl aus einem nicht antwortenden Lauf; von Hand eingetragene Zahl; neue Auswertung im Tabellencode; Rundung oder Teilmenge verwechselt. Ein vierter Agent, der keinen Fall gebaut hat, sucht alle Fehler in beiden Fassungen.
+
+Gemessen: gefundene Fehler je Fassung, Zeilen bis zur Ursache, Zeilen des Tabellencodes, wo die Abfrage stört (etwa beim Formatieren).
+
+Vorhersage: B findet den Lauf-Fehler sicher (Treffer nennt den Lauf), A nur, wenn der Abgleich zufällig denselben Lauf liest; die von Hand eingetragene Zahl bleibt in beiden unentdeckt, weil der Abgleich beim Paper bleibt; die neue Auswertung im Tabellencode fällt in B auf, wenn die Abfrage die Kennzahl nicht kennt; der Tabellencode wird in B um ein Viertel kürzer.
+
+Abbruch und Widerlegung: Die Abfrage wird verworfen oder geändert, wenn B nicht mindestens einen Fehler mehr findet als A, wenn der Tabellencode in B nicht kürzer wird, oder wenn Formatieren in B eine zweite Verdrahtung braucht. Höchstens vier Agenten, eine Runde.
+
 ## Entscheidungen
 
 - Autor, 2026-12-15: erst den richtigen Weg aufschreiben, dann die Bestandsaufnahme gegen ihn.
