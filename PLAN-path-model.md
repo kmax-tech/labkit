@@ -56,7 +56,7 @@ Zu den beiden Fragen, 16.12.:
 1. Modulgerüst: Der Autor findet es an sich gut, weiß aber nicht, ob es immer passt. Statt zu entscheiden, wird es an Fällen durchgespielt (Abschnitt „Durchspielen an Fällen“ unten).
 2. Ansehmodus bei einer Frage, die nicht im Cache steht: entschieden, er bricht mit einem Fehler ab. Nichts wird gefragt, nichts geschrieben; der Ansehmodus verändert nie etwas. Wer eine neue Antwort braucht, macht einen aufgezeichneten Lauf.
 
-### Durchspielen an Fällen (geplant 16.12., nicht gelaufen)
+### Durchspielen an Fällen (gelaufen 16.12., Ergebnis: `docs/notes/2026-12-16-area-code-simulation.md`)
 
 Frage: Hilft das Modulgerüst mit Konfiguration, Bausteinen und Ansehmodus einem Menschen, einen Lauf zu verstehen und einen Fehler zu finden, und wo ist es nur Gerüst ohne Nutzen?
 
@@ -74,6 +74,17 @@ Jeder Agent spielt an seinem Bereich dieselben Szenarien durch, die aus der Prax
 Danach liest ein fünfter Agent, der keinen Fall geschrieben hat, alle vier Berichte und schlägt vor: welche Module zum Kern gehören, welche ein Baustein mitbringt, und ob das Gerüst Pflicht oder Vorlage sein soll. Ergebnis: eine Note unter `docs/notes/`; der Autor entscheidet Frage 1 danach.
 
 Grenze: Synthetische Bereiche, von Agenten geschrieben und von Agenten beurteilt. Sie zeigen, wo das Gerüst Reibung erzeugt, nicht, ob Menschen es schneller verstehen.
+
+Ergebnis, 16.12. (Note oben; Berichte im Beleg-Repo `2026-12-16-area-code-simulation/`): In allen vier Fällen fand die Aufteilung in Dateien keinen Fehler schneller als ein Skript. Fehler fanden eine reine `evaluate`-Funktion, eine einzige schreibende Stelle und IDs in der Aufzeichnung (Rollen der Aufteilung, Lernmengen, Aufrufschlüssel). Vorschlag: Gerüst als Vorlage, Pflicht sind Aufzeichnungsverträge, die labkit exakt prüft.
+
+Offen, für den Autor (aus dem Durchspielen):
+
+9. Modulgerüst als Vorlage, nicht als Pflicht; Kern ist `run.py` mit Laden, einer reinen `evaluate` und der einzigen schreibenden Stelle.
+10. Lernmengen-Vertrag: Die Aufteilung wird mit Rollen aufgezeichnet, bevor trainiert wird; jede Funktion, die aus Gold lernt (Auswahl eingeschlossen), zeichnet die IDs auf, aus denen sie lernt; labkit prüft, dass keine Menge den Test berührt.
+11. labkit wertet das Kriterium selbst aus (Kennzahl, Vergleich, Schwelle aus der Konfiguration); keine Konfigurationsklasse von Hand im Bereich.
+12. Ansehmodus ohne Cache (Berechnen, Anpassen): ein voller Lauf auf allen Daten wird aufgezeichnet oder abgelehnt, damit Varianten gezählt bleiben; Ansehen geht mit `--items` auf dem aufgezeichneten Stand.
+13. Probiermodus für Prompts (darf das Modell fragen, temporärer Cache, kein Lauf) gegen die Entscheidung „Ansehmodus verändert nie etwas“.
+14. Daten aus einem anderen Bereich: Das Datenblatt hält fest, welche Items gegen Gold beurteilt wurden; Testitems werden zurückgelegt, bevor irgendein Bereich sie beurteilt. Das schränkt „das Audit prüft nur die Verwendung“ ein.
 
 ### Bausteine statt Arten (Vorschlag des Autors, 16.12.)
 
