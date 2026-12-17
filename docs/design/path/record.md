@@ -19,15 +19,16 @@ The record states what happened. It does not judge it: whether criteria were fix
 
 ## 2. What it holds, and when it is written
 
-| Question                      | What the record holds                                                                                                       | Written                                      |
-|-------------------------------|-----------------------------------------------------------------------------------------------------------------------------|----------------------------------------------|
-| When did it run?              | start and end                                                                                                               | the start before the code runs; the end last |
-| Which code ran?               | the commit of every repository the run imported; the diff, if files were changed and not committed; untracked files, copied | at the start                                 |
-| With which configuration?     | every value the script was given                                                                                            | at the start                                 |
-| From which inputs?            | each input file with its checksum, and the run that wrote it, if known (section 4)                                          | at the start                                 |
-| What was observed?            | the warnings (section 5)                                                                                                    | when each is found                           |
-| Which outputs, which numbers? | each output file with its checksum; the numbers the script reported                                                         | at the end                                   |
-| Which run does it replace?    | optionally one earlier run and a note (section 6)                                                                           | at the start                                 |
+| Question                      | What the record holds                                                                                                       | Written                                                          |
+|-------------------------------|-----------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------|
+| When did it run?              | start and end                                                                                                               | the start before the code runs; the end last                     |
+| Which code ran?               | the commit of every repository the run imported; the diff, if files were changed and not committed; untracked files, copied | at the start                                                     |
+| With which configuration?     | every value the script was given                                                                                            | at the start                                                     |
+| From which inputs?            | each input file with its checksum, and the run that wrote it, if known (section 4)                                          | at the start                                                     |
+| What was observed?            | the warnings (section 5)                                                                                                    | when each is found                                               |
+| Which outputs, which numbers? | each output file with its checksum; the numbers the script reported                                                         | at the end                                                       |
+| Which run does it replace?    | optionally one earlier run and a note (section 6)                                                                           | at the start                                                     |
+| Which models answered?        | the models the run asked and every answer it used, each with its checksum (section 9)                                       | the models at the start and the end; each answer when it is used |
 
 One limit of the code record is known and stays: a tracked file that is edited after the start and imported only later is recorded as it stood at the start.
 
@@ -91,3 +92,39 @@ A number is asked for by area, run and name. labkit hands it out if all of these
 With the number labkit prints the run, its code, configuration and inputs; for each input whether the file's content differs now and which run wrote it, if the record holds that reference, with what that run's record shows today; the warnings of the run; and, if the run replaces an earlier one, that run, what its record shows today, and its warnings as section 6 says.
 
 Nothing is run again, and nothing else is checked at this layer.
+
+## 9. Model answers
+
+> Draft, 2026-12-17: the author agreed to the outline, Codex's reading is worked in, and nothing of this section is built. Two points are open (the plan's open decisions 4 and 5).
+
+A run that asks a model gets answers. labkit keeps each answer as a file in a cache that all runs of a lab share, under a key: a checksum of everything that changes the answer, which is the model, the prompts and the sampling values. A stored answer has the two roles of any file. It is an output of the run that asked the model, and an input of every run that reads it later.
+
+The record holds two more files. The checksum of the record (section 7) covers both.
+
+| File          | What it holds                                                                                                                                                                                                                                                                                                  | Written                                     |
+|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------|
+| `models.json` | for each model the script named: what was requested (backend, model name, endpoints) and what the server reported (the checksum of the weights, the checksum of the serving configuration, the server's version), read once at the start and once at the end                                                   | at the start; the second reading at the end |
+| `calls.jsonl` | one line per call: the key; the model; the sample name and the redraw number, if the call gave them; the checksum of the answer the run used; whether the model was asked or the answer was read from the cache; for an answer that was read, the run that stored it, by area and id, or that it is a stand-in | when each call returns                      |
+
+A stand-in is an answer a person stored by hand to try a pipeline without a model. No model gave it.
+
+Sections 3 to 7 hold for answers with three differences.
+
+1. **The bytes of an answer lie in the cache, not in the run folder.** The record holds the answer's checksum, as it does for an input. So the checksum of the record shows that the list of answers is unchanged; whether an answer's bytes are still the same shows only the comparison with the cache today. Deleting a run folder leaves the answers that run stored in the cache.
+2. **The checksum of an answer is taken when the run uses it, not at the start.** A run does not know at the start which answers it will read.
+3. **The run that stored an answer is read from the cache, not from a path or a person.** labkit confirms it as section 4 does: it compares the answer's checksum with the one that run recorded in its own `calls.jsonl` under the same key. If they are equal, the record holds the reference. If they differ, or that run recorded no such call, the record holds a warning and no reference. The three cases of section 6 hold for the storing run as for any writing run.
+
+The cache has two modes, fixed when the run opens it. In the normal mode a stored answer is read, and for a missing one the model is asked and its answer stored. In replay only stored answers are read and no model is asked. A missing answer is then an error in the sense of section 5: the call returns no answer, and a script that cannot go on ends without a number. The run stays recorded as one that never ended.
+
+A new run with the same calls reads the same answers. A run that needs answers of its own, for a spread over independent answers, gives each call a sample name that no stored answer carries. Naming a run to replace (section 6) asks for no new answers.
+
+Four kinds of warning come with model answers:
+
+- what a server reported at the end differs from what it reported at the start;
+- labkit cannot tell which weights answer for a model. Then it neither reads nor stores answers for that model, since a stored answer could be another model's; the model is asked on every call;
+- an answer the run used is a stand-in;
+- the run that stored an answer is not confirmed (difference 3).
+
+Asking for a number (section 8) also prints the models of the run and four counts: how many answers the model gave in this run, how many were read from the cache, how many of all are stand-ins, and how many differ from the cache today or are gone from it.
+
+Not part of the record's contract: whether a lab allows the cache at all, how many runs may use a server at once, and what a call cost. A lab may note them; no number depends on them. What a pipeline tool such as stagekit knows about a call, for example which stage made it and whether its answer could be parsed, stays in that tool's own files in the run's outputs.
