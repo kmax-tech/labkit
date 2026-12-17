@@ -1,6 +1,6 @@
 # The rules of the path
 
-> Rests. This file belongs to the earlier design (a path with numbered deviations and required reasons), which the basis of 2026-12-17 replaced: see [`overview.md`](overview.md) and [`PLAN.md`](PLAN.md). Its blocks do not hold today; only a number without a recorded run is refused. Which rows return as facts of the optional third layer is open.
+> Rests. This file belongs to the earlier design (a path with numbered deviations and required reasons), which the basis of 2026-12-17 replaced: see [`overview.md`](overview.md) and [`PLAN.md`](PLAN.md). Its blocks do not hold today; only a number without a recorded run is refused. Three facts of the optional third layer take up some of its rows, without the justifications and without a status of the number: rows 6 and 7 as the earlier runs on the test data, row 8 as the protocol at the run, rows 2 and 3 as the audit with its findings ([overview](overview.md), "What comes back with a number"). Row 9 is a warning of the record. The other rows do not return.
 
 The one place for the rule table. The reasons for each rule are in [the path note](../../notes/2026-12-15-the-path.md), section "Each rule and its reasons"; the scenarios in [`scenarios/`](scenarios/) and the model in [`model/`](model/) test these rows, and [`scenarios/coverage.md`](scenarios/coverage.md) shows which row each test reaches.
 

@@ -33,7 +33,15 @@ A later change of the code touches no earlier number: each number belongs to its
 
 A number is always "number X from run R". Asked for it, labkit answers from the record: the value, the run, the commit, the configuration and the inputs. Each input carries its checksum, so it stays visible whether a file was touched since. Where another run wrote an input, the record names that run if the file lies in a run folder or the person named the run; otherwise it says that the writing run is not stated. labkit compares checksums along this chain, runs nothing again and searches for nothing. Warnings of the run are printed beside the number ([`record.md`](record.md)).
 
-If you chose the stricter way, labkit adds what the record shows about it: whether the criteria were fixed before the run, whether an earlier run read the test data, and how many test runs there were. It states these facts; it asks for no justification.
+If you chose the stricter way, labkit adds three facts, read from the records and from git:
+
+| Fact                          | What labkit reads                                                                                                                      | What it does not show                    |
+|-------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------|
+| the protocol at the run       | the protocol file in the run's commit, and the later commits that changed it                                                           | changes that were never committed        |
+| earlier runs on the test data | for an input you marked as test data: the earlier runs, anywhere in the repository, whose record names an input with the same checksum | deleted runs; a changed copy of the data |
+| the audit                     | the state of the code an audit read, whether that is the state the run ran, and the audit's report with its findings                   | whether the findings are right           |
+
+Marking an input as test data is the one thing you declare for this. labkit states these facts and what each does not show. It gives a number no label such as confirmed or exploratory, and it asks for no justification: what you conclude from the facts belongs in the protocol.
 
 ## The layout of an area
 
@@ -49,16 +57,15 @@ The details of this layout are in [the code of an area](../../notes/2026-12-16-a
 
 ## Glossary
 
-| Word                   | Meaning                                                                                                                                                          |
-|------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| area                   | one folder for one question, in the fixed layout                                                                                                                 |
-| protocol               | the text for people: what is measured, why, how, and what came out                                                                                               |
-| configuration          | the file with every technical value of a run                                                                                                                     |
-| run                    | one execution of an area's code; labkit writes its record: commit, configuration, inputs, outputs and warnings. The record never changes after the run has ended |
-| number                 | a value in the outputs of a run                                                                                                                                  |
-| warning                | an observation in the record of a run; it stops nothing and is shown beside the number                                                                           |
-| audit                  | an agent's reading of the code against the protocol; feedback, not a block                                                                                       |
-| confirmed, exploratory | only on the stricter way: confirmed means the criteria were fixed before the run and the test data were untouched; every other number is exploratory             |
+| Word          | Meaning                                                                                                                                                          |
+|---------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| area          | one folder for one question, in the fixed layout                                                                                                                 |
+| protocol      | the text for people: what is measured, why, how, and what came out                                                                                               |
+| configuration | the file with every technical value of a run                                                                                                                     |
+| run           | one execution of an area's code; labkit writes its record: commit, configuration, inputs, outputs and warnings. The record never changes after the run has ended |
+| number        | a value in the outputs of a run                                                                                                                                  |
+| warning       | an observation in the record of a run; it stops nothing and is shown beside the number                                                                           |
+| audit         | an agent's reading of the code against the protocol; feedback, not a block                                                                                       |
 
 ## Not settled
 
