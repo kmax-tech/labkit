@@ -150,9 +150,9 @@ Deleting changes no other record. Afterwards a deleted run gives no number, and 
 ## Not in these commands
 
 - The layout of an area, a new area from the template, and the optional stricter way (criteria fixed before the run, an audit) are layers 2 and 3 of [the overview](overview.md) and come later in the plan.
-- Entering a dataset with its checksum and checking its splits for shared ids is step 10 of the plan.
+- Entering a dataset with its checksum and checking its splits for shared ids is step 9 of the plan.
 - A list of several numbers at once, for example for a paper's table.
-- The next step of an area (`labkit-next` today): guidance that belongs to layer 3 and stays optional ([plan](PLAN.md), step 13).
+- The next step of an area (`labkit-next` today): guidance that belongs to layer 3 and stays optional ([plan](PLAN.md), step 12).
 
 ## Decided on the shape
 
