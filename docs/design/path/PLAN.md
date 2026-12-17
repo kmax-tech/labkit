@@ -1,6 +1,6 @@
 # Plan: labkit hält nur die Aufzeichnung eines Laufs hart
 
-**Stand:** 2026-12-17 · Grundlage und Vorgehen im Gespräch entschieden · Vertrag der Aufzeichnung und grobe Bestandsaufnahme liegen als Entwurf vor · eine Leseprobe an zwei echten Läufen ist gelaufen · auf dem Branch `core` steht ein erstes Modul für Schreiben und Abfragen eines Laufs. Der frühere Plan mit acht Abweichungen und Pflichtbegründung ruht: [`earlier-plan.md`](earlier-plan.md).
+**Stand:** 2026-12-17, Ende der Sitzung · Schritt 5 von 14 ist der nächste (TLA-Modell des Vertrags), er wartet auf niemanden · Grundlage, Vertrag und Vorgehen sind im Gespräch entschieden (19 Punkte unter „Entschieden“) · der Versuch, den Plan zu widerlegen, ist abgeschlossen · auf dem Branch `core` (Worktree `labkit-core` neben dem Repo) liegt ein erstes Modul, `labkit/core/record.py`, Commit `3fe3017e`; es schreibt Ausgaben noch nicht in den Laufordner (Entschieden 17) · drei Entscheidungen des Autors sind offen (unten). Der frühere Plan mit acht Abweichungen und Pflichtbegründung ruht: [`earlier-plan.md`](earlier-plan.md).
 
 ## Ziel
 
