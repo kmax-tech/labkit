@@ -25,7 +25,7 @@ The reader was also run on a made-up folder with one changed and one missing inp
 ## What follows
 
 1. The record answers the question. A reader for the hard layer is small.
-2. A checksum alone does not always name one writing run. One input was a copy of a file that five runs of the other area had written with identical bytes. The run named which of them it meant only in its own configuration, as free text. The probe found writing runs by searching the recorded outputs of the repository; the author decided against that search for the core on the same day, because of this case. The core takes the writing run from the path or from the person, and otherwise records that the origin is not stated ([contract of the record](../design/path/record.md), "The inputs of a run").
+2. A checksum alone does not always name one writing run. One input was a copy of a file that five runs of the other area had written with identical bytes. The run named which of them it meant only in its own configuration, as free text. The probe found writing runs by searching the recorded outputs of the repository; the author decided against that search for the core on the same day, because of this case. The core takes the writing run from the path or from the person, and otherwise records that the origin is not stated ([contract of the record](../design/path/record.md), section 4).
 3. The start record carries 20 fields this reader did not need. Which of them the core keeps is decided with the field set, not here; some describe the environment and may belong to the record.
 
 ## Not covered
