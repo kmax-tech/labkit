@@ -51,6 +51,7 @@ report-check = "labkit.tools.report_command:cli"
 # code, and an editable install does not show it (tests/test_architecture.py)
 packages = [
     "labkit",
+    "labkit.core",
     "labkit.formats",
     "labkit.run",
     "labkit.checks",
