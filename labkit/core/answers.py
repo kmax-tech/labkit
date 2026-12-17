@@ -125,8 +125,10 @@ class Used:
 
     `asked` is True if the model gave it to this run, False if it was read
     from the cache. For an answer that was read, `stored_by` is the run the
-    record holds as the one that stored it, and `stand_in` says that a person
-    stored it by hand.
+    record holds as the one that stored it: another run that was confirmed, or
+    this run itself for an answer it got earlier. It is None for a stand-in
+    (`stand_in` is then True) and for a storing run that was not confirmed;
+    that run stands in the line of the call and in a warning.
     """
 
     answer: ModelAnswer
@@ -288,7 +290,7 @@ class Answers:
     """The model answers of one open run: the four files in its folder and its use of the cache.
 
     Args:
-        open_run: The run. Its end waits for nothing: `OpenRun.end` refuses
+        open_run: The run. Its end does not wait for a call: `OpenRun.end` refuses
             while a call is open.
         cache: The cache folder all runs of the lab share.
         replay: Only stored answers are read and no model is asked. Fixed
@@ -382,13 +384,23 @@ class Answers:
     def complete(self, call: CallToModel, ask: Callable[[], Reply]) -> Used | None:
         """One call: the stored answer if there is one, else the model's.
 
-        0 the key · 1 a stored answer is read and the run that stored it
-        confirmed · 2 in replay a missing answer returns None · 3 the model is
-        asked · 4 prompt, answer, line and cache entry are written in this
-        order · 5 the answer is returned. For a model whose weights are not
-        known the cache is neither read nor written. `ask` runs outside the
-        lock, so several calls may wait for their models at once; the lines of
-        each call are written whole.
+        0. The key is taken.
+        1. A stored answer is read, the run that stored it confirmed, and the
+           line of the call written.
+        2. In replay a missing answer writes a line that names no answer and
+           returns None.
+        3. The model is asked.
+        4. Prompt, answer, line and cache entry are written in this order.
+        5. The answer is returned.
+
+        For a model whose weights are not known the cache is neither read nor
+        written. `ask` runs outside the lock, so several calls may wait for
+        their models at once; the lines of each call are written whole.
+
+        A call whose `ask` raises leaves no line: no answer came, and the
+        exception goes on to the script. If another run stored an answer
+        under the key while this one asked, the cache keeps that one; this
+        run's answer lies in its folder only.
 
         Returns:
             The answer, or None in replay when the cache holds none; the line
@@ -434,7 +446,13 @@ class Answers:
                 self._open_calls -= 1
 
     def _read(self, call: CallToModel, key: str, stored: _Entry) -> Used:
-        """Use a stored answer: confirm the run that stored it and write the line of the call."""
+        """Use a stored answer and write the line of the call.
+
+        Three cases: a stand-in warns; an answer this run stored itself is
+        held without a look at any record, since it lies in this run's folder;
+        the answer of another run is held only if that run confirms it
+        (`_StoringRun.why_not`), else the run is named in a warning.
+        """
         sha256 = answer_checksum(stored.answer)
         with self._lock:
             stored_by = None

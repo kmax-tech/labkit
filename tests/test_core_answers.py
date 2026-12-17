@@ -541,3 +541,57 @@ def test_the_start_holds_the_environment_and_the_answer_shows_it(repo: Path) -> 
         f"Python {environment['python']}, labkit {environment['labkit']}"
         in record.render_answer(answer)
     )
+
+
+def test_a_call_whose_model_raises_leaves_no_line_and_the_run_can_end(
+    repo: Path,
+) -> None:
+    opened = _open(repo)
+
+    def fails() -> Reply:
+        raise ConnectionError("server down")
+
+    with pytest.raises(ConnectionError):
+        opened.complete(_call(), fails)
+
+    assert _lines(opened.open_run.folder, answers.CALLS) == []
+    assert _lines(opened.open_run.folder, answers.ANSWERS) == []
+    opened.open_run.end({"accuracy": 0.5})
+    assert record.record_state(repo, opened.open_run.run).state == record.UNCHANGED
+
+
+def test_a_run_whose_answers_were_read_unconfirmed_is_named_too(repo: Path) -> None:
+    crashed = _open(repo)
+    crashed.complete(_call(), _says("yes"))
+    later = _open(repo)
+    later.complete(_call(), _never)
+    later.open_run.end({"accuracy": 0.5})
+    storing, reading = crashed.open_run.run, later.open_run.run
+
+    assert answers.runs_reading(repo, storing) == [
+        record.RunNaming(reading, "read 1 answer(s) it stored (not confirmed)")
+    ]
+    out = io.StringIO()
+    assert command.main(["names", str(repo / AREA), storing.run_id], out=out) == 0
+    assert (
+        f"{AREA} / {reading.run_id}   read 1 answer(s) it stored (not confirmed)"
+        in out.getvalue()
+    )
+    shown = answers.model_answers(repo, reading)
+    assert shown is not None
+    assert shown.stored_by == [
+        answers.StoringRunAnswer(storing, 1, False, record.NOT_ENDED)
+    ]
+    assert (
+        "not confirmed at the run; today it has not ended"
+        in answers.render_model_answers(shown)
+    )
+
+
+def test_the_end_reading_of_a_model_that_was_never_recorded_is_refused(
+    repo: Path,
+) -> None:
+    opened = _open(repo)
+
+    with pytest.raises(RecordError, match="not recorded"):
+        opened.model_at_end("unknown", REPORTED, [])

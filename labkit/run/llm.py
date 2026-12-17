@@ -503,6 +503,21 @@ def _ollama_digest(
         return "unavailable"
 
 
+def ollama_digest_now(alias: str) -> str:
+    """The weights digest ALIAS's endpoints report now, probed again and
+    agreed across them (`_aggregate_digests`) — what the end of a run
+    compares with the digest in the frozen spec (`model_calls`). Reads every
+    endpoint's `/api/tags`; "unavailable" when none answers. Raises
+    TypeError for an alias that is not ollama's."""
+    used = spec(alias)
+    if not isinstance(used, OllamaSpec):
+        raise TypeError(f"{alias}: backend {used.backend} reports no weights digest")
+    auth = auth_headers(used)
+    return _aggregate_digests(
+        {ep: _ollama_digest(ep, used.model, auth) for ep in used.endpoints}
+    )
+
+
 _TRANSIENT = (
     TimeoutError,
     ConnectionError,
@@ -597,6 +612,13 @@ def _read_first_version(used: OpenAISpec) -> None:
         ).vllm_version
 
 
+def first_version(alias: str) -> str:
+    """The vLLM version read right after ALIAS's first answer in this
+    process (`_read_first_version`); NOT_REPORTED when none was read."""
+    with _FIRST_VERSION_LOCK:
+        return _FIRST_VERSION.get(alias, served_instrument.NOT_REPORTED)
+
+
 @dataclasses.dataclass(frozen=True)
 class ServedAtEnd:
     """One openai alias at the end of a run: the digest read at resolution
@@ -638,6 +660,17 @@ def served_readings() -> dict[str, ServedAtEnd]:
 #: request without one lets gpt-oss generate past a nominal limit
 #: (tests/test_llm_chat_options.py)
 DEFAULT_MAX_TOKENS = 512
+
+
+def max_tokens_sent(alias: str, max_tokens: int | None) -> int | None:
+    """The token cap a call of ALIAS sends when the caller gives MAX_TOKENS:
+    the value itself, and for none given DEFAULT_MAX_TOKENS on ollama and
+    openai, none on claude-cli. The one answer for the call
+    (`_complete_once`), the cache key (`llm_cache.key_inputs`) and the
+    record of a call (`model_calls`)."""
+    if max_tokens is None and not isinstance(spec(alias), ClaudeCliSpec):
+        return DEFAULT_MAX_TOKENS
+    return max_tokens
 
 
 def takes_max_tokens(alias: str) -> bool:
@@ -881,8 +914,8 @@ def _complete_once(
             stop=stop,
             max_tokens=max_tokens,
         )
-    if max_tokens is None:
-        max_tokens = DEFAULT_MAX_TOKENS
+    max_tokens = max_tokens_sent(alias, max_tokens)
+    assert max_tokens is not None, "a served backend always sends a cap"
     if isinstance(used, OllamaSpec):
         call = complete_ollama_raw if raw else complete_ollama_chat
         return call(

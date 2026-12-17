@@ -104,7 +104,6 @@ model: a hit adds no cost.
 from __future__ import annotations
 
 import json
-import re
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -121,9 +120,9 @@ from labkit.formats.runs import (
     now_stamp,
     read_model_calls,
 )
-from labkit.run import llm, served_instrument
+from labkit.run import llm
 from labkit.run.llm_backends import NO_USAGE, Response, Usage
-from labkit.run.llm_specs import ClaudeCliSpec, OllamaSpec, OpenAISpec
+from labkit.run.model_calls import answer_changing, uncacheable
 from labkit.run.runlog import Run
 
 #: the entry format and the key's construction; a change makes every
@@ -131,10 +130,6 @@ from labkit.run.runlog import Run
 CACHE_VERSION = 1
 
 Mode = Literal["normal", "replay", "repeat"]
-
-#: an ollama weights digest that names weights (hex), unlike `unavailable`
-#: or `MISMATCH:…`
-_DIGEST = re.compile(r"[0-9a-f]+")
 
 
 class CacheMiss(LookupError):
@@ -169,28 +164,6 @@ class Answer:
     origin: Origin | None
 
 
-def uncacheable(alias: str) -> str | None:
-    """Why ALIAS's answers cannot be cached, or None: an ollama model whose
-    weights digest is unknown or differs across endpoints, an openai alias
-    whose endpoints report different vllm-swap configurations."""
-    used = llm.spec(alias)
-    # the REPORTED digest: a pinned alias whose endpoints disagree was
-    # refused at resolution already
-    if isinstance(used, OpenAISpec) and used.served_digest.startswith(
-        served_instrument.MISMATCH
-    ):
-        return (
-            f"{alias}: the endpoints serve different configurations "
-            f"({used.served_digest}) — a key would name no single instrument"
-        )
-    if isinstance(used, OllamaSpec) and not _DIGEST.fullmatch(used.model_digest):
-        return (
-            f"{alias}: ollama reports no single weights digest "
-            f"({used.model_digest}) — a key would name no weights"
-        )
-    return None
-
-
 def key_inputs(
     alias: str,
     prompt: str,
@@ -220,22 +193,11 @@ def key_inputs(
             f"llm_cache: redraw={redraw!r} — expected 0 for the first answer "
             f"to a call, or the number of the redraw (1, 2, …)"
         )
-    used = llm.spec(alias)
-    if isinstance(used, ClaudeCliSpec):
-        answer_changing: JsonObject = {"input": used.input}
-    elif isinstance(used, OpenAISpec):
-        answer_changing = {"reasoning": used.reasoning}
-        served = llm.served_configuration(alias)
-        if served is not None:  # absent, not null: a plain server's key stays as it was
-            answer_changing["served_configuration"] = served  # pin, else reported
-    else:
-        answer_changing = {"num_ctx": used.num_ctx}
-    if max_tokens is None and not isinstance(used, ClaudeCliSpec):
-        max_tokens = llm.DEFAULT_MAX_TOKENS
+    max_tokens = llm.max_tokens_sent(alias, max_tokens)
     inputs: JsonObject = {
         "cache_version": CACHE_VERSION,
         "model": llm.identity(alias),
-        "spec": answer_changing,
+        "spec": answer_changing(alias),
         "system": system,
         "prompt": prompt,
         "raw": raw,
