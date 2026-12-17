@@ -44,6 +44,7 @@ labkit-run-diff = "labkit.tools.run_diff:cli"
 labkit-calltree = "labkit.tools.calltree:cli"
 labkit-init = "labkit.tools.scaffold:cli"
 labkit-check = "labkit.tools.repo_check:cli"
+labkit = "labkit.core.command:cli"
 report-check = "labkit.tools.report_command:cli"
 
 [tool.setuptools]

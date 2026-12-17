@@ -68,6 +68,7 @@
         "labkit.gates.claude_hooks",
         "labkit.gates.codex_hooks",
         "labkit.checks.code_check",
+        "labkit.core.command",
         "labkit.gates.finalize",
         "labkit.gates.install_hooks",
         "labkit.checks.intent_check",

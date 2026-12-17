@@ -171,6 +171,24 @@ class RunNaming:
 
 
 @dataclass(frozen=True)
+class ListedRun:
+    """One run as a list of an area's runs shows it.
+
+    `state` is what the folder shows today (NOT_ENDED, CHANGED or UNCHANGED).
+    `script` and `started` are None if the start file is missing; `numbers`
+    holds the names of the reported numbers and is empty unless the record is
+    unchanged, since only then are they handed out.
+    """
+
+    run: RunRef
+    script: str | None
+    started: str | None
+    state: str
+    warnings: int
+    numbers: list[str]
+
+
+@dataclass(frozen=True)
 class NumberAnswer:
     """A number with everything the record says about where it comes from."""
 
@@ -199,7 +217,7 @@ def sha256_of(path: Path) -> str:
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="microseconds")
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -228,7 +246,7 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _recorded_path(repo: Path, path: Path) -> str:
+def path_in_repo(repo: Path, path: Path) -> str:
     """`path` as the record names it: relative to the repository with links kept, so
     the record says where the script read; absolute for a file outside the repository."""
     relative = os.path.relpath(os.path.abspath(path), repo.resolve())
@@ -240,7 +258,14 @@ def _recorded_path(repo: Path, path: Path) -> str:
 
 
 def record_dir(repo: Path, run: RunRef) -> Path:
-    """The folder that holds the record of `run`."""
+    """The folder that holds the record of `run`.
+
+    Raises:
+        RecordError: The id is no plain folder name; a path such as `..` would
+            name another folder than a run's.
+    """
+    if run.run_id in ("", ".", "..") or Path(run.run_id).name != run.run_id:
+        raise RecordError(f"{run.run_id!r} is no run id")
     return repo / run.area / RUNS / run.run_id
 
 
@@ -340,7 +365,7 @@ def _has_output_with_bytes(repo: Path, run: RunRef, sha256: str) -> bool:
 
 def writing_run_from_path(repo: Path, path: Path) -> RunRef | None:
     """The run in whose folder `path` lies, links followed; None for any other place."""
-    inside = _IN_RUN_FOLDER.match(_recorded_path(repo, path.resolve()))
+    inside = _IN_RUN_FOLDER.match(path_in_repo(repo, path.resolve()))
     return RunRef(inside["area"], inside["run_id"]) if inside else None
 
 
@@ -454,7 +479,7 @@ def _record_input(
     named_not_matching = None
     if named is not None:
         recorded_at_path = recorded_checksum(
-            repo, named, _recorded_path(repo, declared.path.resolve())
+            repo, named, path_in_repo(repo, declared.path.resolve())
         )
         if recorded_at_path == found or (
             named_by_person and _has_output_with_bytes(repo, named, found)
@@ -469,7 +494,7 @@ def _record_input(
             }
             open_run.add_warning(WRITING_RUN_MISMATCH, name, values)
     return {
-        "path": _recorded_path(repo, declared.path),
+        "path": path_in_repo(repo, declared.path),
         "sha256": found,
         "written_by": written_by,
         "named_not_matching": named_not_matching,
@@ -499,7 +524,7 @@ def start_run(
     repo = repository_of(area)  # 0
     started = datetime.now(UTC)  # one clock for the run's id and its start
     run = RunRef(
-        _recorded_path(repo, area),
+        path_in_repo(repo, area),
         f"{started.strftime('%Y-%m-%dT%H-%M-%S')}_{secrets.token_hex(2)}",
     )
     open_run = OpenRun(repo, run)
@@ -507,7 +532,7 @@ def start_run(
     try:
         start = {
             "started": started.isoformat(timespec="microseconds"),
-            "script": _recorded_path(repo, script),
+            "script": path_in_repo(repo, script),
             "configuration": configuration,
             "replaces": None
             if replaces is None
@@ -692,13 +717,60 @@ def all_runs(repo: Path) -> list[RunRef]:
         folders[:] = [name for name in folders if not name.startswith(".")]
         if RUNS in folders:
             folders.remove(RUNS)
-            area = _recorded_path(repo, Path(current))
+            area = path_in_repo(repo, Path(current))
             found.extend(
                 RunRef(area, child.name)
                 for child in (Path(current) / RUNS).iterdir()
                 if child.is_dir()
             )
     return sorted(found, key=lambda run: (run.area, run.run_id))
+
+
+def listed_runs(repo: Path, area: Path) -> list[ListedRun]:
+    """The runs of `area`, each with what its folder shows today, the newest id first.
+
+    A start file that is missing or does not read gives no script and no start;
+    the run is listed all the same, so that a damaged folder can be seen. The
+    warnings are counted as lines, not read.
+    """
+    area_name = path_in_repo(repo, area)
+    summaries = []
+    for run in all_runs(repo):
+        if run.area != area_name:
+            continue
+        folder = record_dir(repo, run)
+        state = record_state(repo, run).state
+        try:
+            start = _read_json(folder / "start.json")
+            script, started = start["script"], start["started"]
+        except (OSError, json.JSONDecodeError, KeyError, TypeError):
+            script, started = None, None
+        warnings_file = folder / "warnings.jsonl"
+        warnings = (
+            sum(
+                1
+                for line in warnings_file.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            )
+            if warnings_file.exists()
+            else 0
+        )
+        numbers = (
+            sorted(_read_json(folder / "end.json")["numbers"])
+            if state == UNCHANGED
+            else []
+        )
+        summaries.append(
+            ListedRun(
+                run,
+                script,
+                started,
+                state,
+                warnings,
+                numbers,
+            )
+        )
+    return sorted(summaries, key=lambda summary: summary.run.run_id, reverse=True)
 
 
 def runs_naming(repo: Path, run: RunRef) -> list[RunNaming]:
@@ -709,23 +781,38 @@ def runs_naming(repo: Path, run: RunRef) -> list[RunNaming]:
     of `run` is gone; an input that named `run` without matching reads as before.
     A run folder without start or inputs, left by a start that was cut off,
     names nothing.
+
+    Raises:
+        RecordError: The start or the inputs of some run do not read; which
+            runs name `run` is then not known.
     """
     target = asdict(run)
     naming = []
     for other in all_runs(repo):
-        folder = record_dir(repo, other)
-        if not (folder / "start.json").exists():
-            continue
-        replaces = _read_json(folder / "start.json")["replaces"]
-        if replaces is not None and replaces["run"] == target:
-            naming.append(RunNaming(other, "replaces"))
-        if not (folder / "inputs.json").exists():
-            continue
-        for name, entry in _read_json(folder / "inputs.json").items():
-            if entry["written_by"] == target:
-                naming.append(RunNaming(other, f"input {name}"))
-            if entry["named_not_matching"] == target:
-                naming.append(RunNaming(other, f"input {name} (named, does not match)"))
+        try:
+            naming.extend(_naming_of(record_dir(repo, other), other, target))
+        except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as exc:
+            raise RecordError(
+                f"start or inputs of run {other.run_id} in {other.area} do not read: {exc!r}"
+            ) from exc
+    return naming
+
+
+def _naming_of(folder: Path, other: RunRef, target: dict[str, str]) -> list[RunNaming]:
+    """How the record in `folder`, of the run `other`, names the run `target`."""
+    naming = []
+    if not (folder / "start.json").exists():
+        return naming
+    replaces = _read_json(folder / "start.json")["replaces"]
+    if replaces is not None and replaces["run"] == target:
+        naming.append(RunNaming(other, "replaces"))
+    if not (folder / "inputs.json").exists():
+        return naming
+    for name, entry in _read_json(folder / "inputs.json").items():
+        if entry["written_by"] == target:
+            naming.append(RunNaming(other, f"input {name}"))
+        if entry["named_not_matching"] == target:
+            naming.append(RunNaming(other, f"input {name} (named, does not match)"))
     return naming
 
 
@@ -752,8 +839,8 @@ def newest_finished_run(repo: Path, area: Path, script: Path) -> RunRef | None:
     run or a file in its folder as an input, so the record holds which run was
     chosen.
     """
-    area_name = _recorded_path(repo, area)
-    script_name = _recorded_path(repo, script)
+    area_name = path_in_repo(repo, area)
+    script_name = path_in_repo(repo, script)
     ended: list[tuple[datetime, str]] = []
     for run in all_runs(repo):
         folder = record_dir(repo, run)
