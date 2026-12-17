@@ -1,6 +1,6 @@
 # Using the core: three calls in the script, five commands
 
-> Design, 2026-12-17, a draft for the author to read before more code is written ([plan](PLAN.md), step 7). The three calls exist on the branch `core` (`labkit/core/record.py`) and are tested. The five commands are not built; their names and output are proposals. The contract behind every line is [the record of a run](record.md).
+> Design, 2026-12-17, a draft for the author to read before more code is written ([plan](PLAN.md), step 7). The three calls exist on the branch `core` (`labkit/core/record.py`) and are tested. The five commands are not built; their names are decided (last section), their output is a proposal. The contract behind every line is [the record of a run](record.md).
 
 The core does two things. While a script runs, it writes the record of the run. Afterwards it answers questions from the records: which runs are there, where does a number come from, which run is the newest, and what happens if a run folder is deleted. The script calls labkit for the first; you type a command for the second.
 
@@ -154,9 +154,11 @@ Deleting changes no other record. Afterwards a deleted run gives no number, and 
 - A list of several numbers at once, for example for a paper's table.
 - The next step of an area (`labkit-next` today): guidance that belongs to layer 3 and stays optional ([plan](PLAN.md), step 13).
 
-## Open for the author
+## Decided on the shape
 
-1. **One command with sub-words, or one command per question.** Today's labkit has separate commands (`labkit-next`, `labkit-audit`). The draft uses one, `labkit`, with the sub-words `runs`, `number`, `newest`, `names`, `delete`. With one command, `labkit --help` lists everything the core can do; with separate commands the existing naming continues.
-2. **`labkit number` without a run.** The draft always asks for the run id. Allowing `labkit number AREA NAME` to take the newest finished run would save typing; the same line would then give another number after the next run, which is why the draft leaves it out.
-3. **Deleting many trial runs at once.** The draft deletes the runs you list. A switch such as `--not-ended`, which deletes every run of the area that never ended, would clear crashed trials in one line; it would also delete a run that is still running.
-4. **`labkit names` as a command of its own.** The draft has it, so that you can look before you delete. `labkit delete` prints the same list anyway; without `names` the core has four commands, and the list is seen only on the way to a deletion.
+The author decided these four points on 2026-12-17; Codex had recommended the first three as the draft had them.
+
+1. **One command, `labkit`, with sub-words.** `labkit --help` lists everything the core can do. Today's separate commands (`labkit-next`, `labkit-audit`) are not continued in the core.
+2. **`labkit number` always takes the run id.** There is no short form that picks the newest run: the same line must not give another number after the next run.
+3. **`labkit delete` deletes the runs that are listed.** There is no switch that deletes every run that never ended; it would also hit a run that is still running.
+4. **`labkit names` stays a command of its own**, so that one can look at who names a run without being on the way to deleting it.
