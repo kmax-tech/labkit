@@ -55,7 +55,7 @@ labkit never searches for a writing run and never picks one. Several runs can wr
 
 A warning is one entry in the record: its kind, the thing it is about, the values it was found on, and when. An example: kind "ids shared between data splits", about `train` and `test`, found on 40 ids. A warning never stops a run. What to do about it is the care a scientist owes the work, not a step in labkit; a warning that is intended, such as splits that overlap on purpose, is explained in the protocol and stays visible.
 
-An error is the one other level: labkit cannot write a record that is true. Then the run does not start, or it ends without a number. Examples: a declared input file is missing; the run imports code that can be recorded neither by a commit nor as a copy; the start cannot be written; a second run of the same script is still open in the area and would write into the same output files, so that their rows could not be assigned to one run.
+An error is the one other level: labkit cannot write a record that is true. Then the run does not start, or it ends without a number. Examples: a declared input file is missing; the run imports code that can be recorded neither by a commit nor as a copy; the start cannot be written. A second run of the same script that is still open is no error: each run writes into its own folder (section 3).
 
 There is no third level and no step that accepts a warning.
 
@@ -71,7 +71,7 @@ What the replacing run's answer says about the earlier run's warnings is derived
 | is there, and the run never ended, for example because it crashed | each warning is listed as not confirmed, with whether the replacing run found it again; none counts as resolved                     |
 | is gone, or was changed after the run ended                       | the answer says which, and lists none of its warnings                                                                               |
 
-The same three cases hold for the run that wrote an input (section 4): the answer names it as the writing run only while its record is there and unchanged, and otherwise says that it is gone or was changed.
+The same three cases hold for the run that wrote an input (section 4): the answer names it as the writing run and, unless its record is there and unchanged, says beside it that the record is gone or was changed.
 
 ## 7. The checksum of the record
 
@@ -85,9 +85,8 @@ A number is asked for by area, run and name. labkit hands it out if all of these
 
 1. The record exists and reads.
 2. The run has ended.
-3. The checksum of the record, computed again, equals the stored one.
+3. The checksum of the record, computed again, equals the stored one. The output files lie in the run folder (section 3), so this covers them.
 4. The number is in the record.
-5. Each output file has its recorded checksum.
 
 With the number labkit prints the run, its code, configuration and inputs; for each input whether the file's content differs now and which run wrote it, if the record holds that reference, with what that run's record shows today; the warnings of the run; and, if the run replaces an earlier one, that run, what its record shows today, and its warnings as section 6 says.
 
