@@ -34,9 +34,15 @@ Nothing is run again, and nothing else is checked at this layer.
 
 ## What follows
 
-- **Layer 1 needs no new format.** Today's run folder already stores an answer to each of the five questions.
+- **The files can stay, the field set cannot.** Today's run folder already stores an answer to each of the five questions, in the files named above. But the start record (`config.json`) requires fields that exist only for the gates: `unfrozen_ack`, `audit_failed`, `repeat_cost`, `promises`, the kind of run and the binding to a protocol (`labkit/formats/runs.py`, `_FIELDS`), and the reader refuses a record that lacks one. The core defines its own small field set; runs of the old format stay with the labkit version their lab pins.
 - **One gap is known.** Today labkit finds the run that wrote an input only inside the same area (`labkit/run/input_origins.py`). Following a number back through runs of other areas needs that lookup across areas.
 - **One command is missing.** Nothing today answers "this number, from which run, commit and configuration" in one call. `labkit-params` prints the values a run ran with; the lookup would add the number and the chain of runs.
+
+## The checksum of a run
+
+One checksum per run, computed when the run ends, over everything the record holds: the commit and the diff of each repository, the copied untracked files, the configuration, the checksums of the inputs and of the outputs, the reported numbers, and the start and end. A command computes it again and says "unchanged" or names the part that differs. It shows that the record is as it was when the run ended. It does not prove that the run happened, or that the code computed the right thing.
+
+One limit of the code record is known and stays: a tracked file that is edited after the start and imported only later is recorded as it stood at the start (`labkit/run/code_repos.py`, module docstring).
 
 ## Not part of the record
 
