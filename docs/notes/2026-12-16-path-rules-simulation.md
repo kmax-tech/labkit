@@ -124,3 +124,30 @@ A second scenario reading after the rule table gave the key's status in 13 of 13
 
 With reruns taken from the reader, the reader's judgement remains the one gap only for changes of code or plan after the test.
 
+
+## The third and fourth scenario readings (2026-12-17)
+
+The third reading, after the rule table and yesterday's decisions, gave the key's status in 13 of 13 scenarios, but 12 of 13 needed interpretation; the session had predicted at most 4. Codex found that part of this came from the test: the answer format could not say "criterion met" or "missed", scenarios left out facts the answer depended on, and one count mixed rule gaps, missing facts and output questions. The rule gaps it did find were decided (plan, decision of 17.12.).
+
+For the fourth reading the session rebuilt the test (20 scenarios, one field per question, "undetermined" allowed, two separate "unclear" fields, a key per field, an evaluation rule fixed before the run), and Codex reviewed scenarios and key before the agent saw them. Codex found one wrong key cell (scenario 9 lacked deviation 6), two unfounded allowances and three missing facts; all were fixed before the run.
+
+| Field      | Agent matches the key                                                          |
+|------------|--------------------------------------------------------------------------------|
+| status     | 18 of 20; 2 left undetermined (the open quality check; one rule contradiction) |
+| blocked    | 19 of 20; the one blocking case was found                                      |
+| criterion  | 18 of 20; 2 undetermined                                                       |
+| deviations | 19 of 20                                                                       |
+
+Unclear because of the rules: 5 scenarios, more than the 3 the stop rule allowed, so the points went to the author instead of another round. One was the known open quality check; four were real: a contradiction about the report sentence, whether a re-evaluation counts as an attempt, which number the criterion judges, and whether "chosen by the result" appears after a repair. With Codex they were decided (plan, decisions of 17.12.). Unclear because of the scenario: 7 scenarios; Codex found 3 real (3, 10, 11), fixed in the scenarios, and 4 already decided by the header or the notes. Evidence: `2026-12-16-path-rules-simulation/scenarios-fourth-reading/` in the evidence repo.
+
+## How a scenario test handles missing facts
+
+A missing fact makes the agent guess, and a guess hides whether the rule was clear. So the test is built and read in this order:
+
+1. **A header of defaults.** Everything a scenario does not say is the clean case, and the header lists it: justifications written, test texts untouched, records complete, checked state complete, audits on the final state without findings, the answering-run line written once before the analysis audit.
+2. **Every scenario names each fact that decides one of its fields.** While writing the key, the session notes for each key cell the fact in the scenario or the header that decides it; a cell without one means the scenario is incomplete.
+3. **A pre-run review.** Another agent (Codex) reads scenarios and key before the test agent does and names each missing fact and each key cell the notes do not support.
+4. **No forced choice.** Each field allows "undetermined"; the agent says why under "unclear because of the rules" or "unclear because of the scenario", or both.
+5. **After the run, each "unclear because of the scenario" is checked** against the header and the notes. If they already decide it, it is a misreading and counts as neither. If not, only the scenario is fixed, the key moves with it, and the fix is recorded with the scenario set's version; the notes are not changed for it.
+
+The same rule holds for labkit itself: where the record lacks a fact, the lookup does not guess. It says "at least N variants" or carries the deviation for a missing record (deviation 4); the record contract (plan, step 3.3) has to keep this.
