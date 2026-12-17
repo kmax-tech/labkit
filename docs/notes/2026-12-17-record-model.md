@@ -1,6 +1,6 @@
 # A model of the record's contract
 
-**Status:** model check, 2026-12-17. Step 5 of the [plan](../design/path/PLAN.md). The model is [`RunRecord.tla`](../design/path/model/RunRecord.tla); `check-record.sh` beside it runs every check below in about two minutes.
+**Status:** model check, 2026-12-17. Step 5 of the [plan](../design/path/PLAN.md). The model is [`RunRecord.tla`](../design/path/model/RunRecord.tla); `check-record.sh` beside it runs every check below; it needs Java (`JAVA=…` if `java` is not on the path).
 
 ## Question
 
@@ -10,13 +10,13 @@ Does the [contract of the record](../design/path/record.md) keep its promises un
 
 Up to three runs. Per run it holds the run folder (warnings, number, output, checksum, the run named as writer of the input, the run it replaces) and, apart from the folder, what happened to the run. labkit reads only the folder; each promise compares labkit's answer with what happened.
 
-The steps are: start a run, add a warning, report outputs and numbers, write the checksum, abort, delete a run folder, and four changes from outside to a finished record (number, output, a warning removed, a warning inserted). A run that continues an earlier one is a start whose input names that run. Asking for a number changes nothing; the model computes the answer from the folders.
+The steps are: start a run, read a model answer another run stored, add a warning, report outputs and numbers, write the checksum, abort, delete a run folder, and four changes from outside to a finished record (number, output, a warning removed, a warning inserted). A run that continues an earlier one is a start whose input names that run. A model answer read from the cache is an input whose reference the record takes while the run is open, under the same rule as at the start; the run that stored it can have started later than the run that reads it ([contract](../design/path/record.md), section 9). Asking for a number changes nothing; the model computes the answer from the folders.
 
-The header of the model lists what it leaves out. The largest omissions are the errors at the start, changes from outside before a run has ended, and the query for the newest finished run.
+The header of the model lists what it leaves out. The largest omissions are the errors at the start, changes from outside before a run has ended, the query for the newest finished run, and of section 9 everything but the reference to the storing run: the cache as a second place of an answer, replay, a call past the cache, a stand-in, and what a server reports.
 
 ## Result
 
-TLC 1.7.4 checked the model with three runs: 5 640 613 distinct states, no promise violated. This is a check of the model's reading of the contract with the omissions its header lists, not of every sentence of the contract. Each of the eleven built-in faults, checked with two runs, was reported as a violation of the promise it was built against. TLC stops at the first violation, so this shows that each check can fail, not that a fault breaks nothing else. `check-record.sh` exited with status 0.
+TLC 1.7.4 checked the model with three runs: 36 270 697 distinct states, no promise violated (5 640 613 before the step that reads an answer was added). This is a check of the model's reading of the contract with the omissions its header lists, not of every sentence of the contract. Each of the eleven built-in faults, checked with two runs, was reported as a violation of the promise it was built against. TLC stops at the first violation, so this shows that each check can fail, not that a fault breaks nothing else. `check-record.sh` exited with status 0.
 
 | Promise                                                                                                                                                                                                                  | Name in the model                                                                     | Built-in fault that violates it                                                                                                                       |
 |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -30,12 +30,16 @@ Seven further checks show that the interesting states are reachable: a number ha
 
 A reader who had not written the model (`code-clarity`) read it against the contract and reported nine places where it claimed more than it checked or left a deviation unstated; all nine are changed. Codex then read model, contract and module (read only, without running TLC): it confirmed the two differences in the module and the error example below, proposed the three cases of finding 1, and named four places where the model checked less than this note said; these are changed too ("resolved" is checked in both directions, the script compares TLC's exit status, the header lists a folder that does not read and the comparison of an input with its bytes today as not modelled). The numbers above are from the run after all changes. Two were weak checks: the promises about start and end tested a switch and now test whether the step can be taken, and the promise about finished records now names labkit's steps directly.
 
+The step that reads an answer was added the same day, after section 9 of the contract was drafted. Broken on purpose on a copy of the model, with two runs, it turned the check red through that step both times: a reference held to a storing run on equal bytes alone violated `HeldOnlyFromEndedRun`, and a storing run that was named and not held without a warning violated `UnconfirmedWriterWarns`. Nobody but its writer has read this addition.
+
 ## What the model found in the contract
 
 1. **The contract did not say when a run that another run refers to counts as confirmed.** Section 3 covered a deleted run. Section 6 called a warning resolved whenever the replacing run lacked it, also for a replaced run that never ended or whose record was changed after its end. Then a warning inserted into the earlier record from outside reads as resolved although the earlier run never had it. The author decided on 2026-12-17, on Codex's proposal: an earlier run whose record is there, ended and unchanged gives "resolved"; one that never ended, such as a crashed run replaced by its repair, has its warnings listed as not confirmed, with whether the replacing run found them again; one that is gone or was changed gives no warnings. Section 6 of the contract says so now, and the model checks these three cases.
 2. **One example of an error has lost its reason.** Section 5 names a second open run of the same script as an error, because both would write into the same output files. Since a run writes into its own folder (section 3), they no longer do.
 3. **Check 5 of section 8 is check 3.** With the output in the run folder, the checksum of the record covers it. The plan already expects this (step 6).
 4. **The check that the run has ended is implied by the checksum check.** A record without a checksum cannot equal one. The check stays for its message.
+
+5. **Section 9 held a reference to a storing run that was still open.** The draft said that the record then holds the reference with a remark. Section 4 and the model hold a reference only to a run that has ended (`HeldOnlyFromEndedRun`). The draft was changed: a storing run that has not ended, because it still runs or crashed, leaves a warning that names it and no reference, as for any other input.
 
 ## The module read against the model
 

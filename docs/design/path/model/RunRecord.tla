@@ -8,8 +8,9 @@
 (* (life, atEnd). labkit reads only the folder; the invariants compare     *)
 (* what labkit answers with what happened.                                 *)
 (*                                                                         *)
-(* Actions of labkit and the script: Start, AddWarning, ReportEnd, Seal,   *)
-(* Abort. Action of the author: Delete, a run folder as a whole. Changes   *)
+(* Actions of labkit and the script: Start, ReadAnswer, AddWarning,        *)
+(* ReportEnd, Seal, Abort. Action of the author: Delete, a run folder as a *)
+(* whole. Changes                                                          *)
 (* from outside to a finished record: ChangeNumber, ChangeOutput,          *)
 (* RemoveWarning, InsertWarning. Asking for a number changes nothing and   *)
 (* is no action: Refusal, InputWriter, ReplacedState and Resolved compute  *)
@@ -17,6 +18,12 @@
 (*                                                                         *)
 (* A run that continues an earlier one is a Start whose input names that   *)
 (* run (inRef); a run that replaces one names it in replaces.              *)
+(*                                                                         *)
+(* A model answer read from the cache is an input whose reference the      *)
+(* record takes while the run is open, not at the start, and whose storing *)
+(* run can have started later than the reading run (record.md, section 9): *)
+(* ReadAnswer. The record holds that reference under the same rule as at   *)
+(* the start. `out` of the storing run stands for its file of answers.     *)
 (*                                                                         *)
 (* Fault builds one defect into the rules. With "none" every invariant and *)
 (* the property hold. Under each other value the one named for it in       *)
@@ -41,7 +48,11 @@
 (* record as it stands at the end); a change to start, inputs or the       *)
 (* checksum file (the checksum covers them like warn, num and out);        *)
 (* someone who rewrites record and checksum together; the query for the    *)
-(* newest finished run.                                                    *)
+(* newest finished run. Of section 9: the cache as a second place of an    *)
+(* answer's bytes, so also replay and a missing answer; a call that goes   *)
+(* past the cache; a stand-in; the models and what a server reports; a run *)
+(* that has both an input at the start and an answer read later (the model *)
+(* has one reference per run).                                             *)
 (***************************************************************************)
 EXTENDS Naturals
 
@@ -170,28 +181,46 @@ Init ==
     /\ inRef = [r \in Runs |-> NoRef]
     /\ replaces = [r \in Runs |-> NoRun]
 
-\* Runs start in the order of their numbers; a run can name only an earlier
-\* one. `found`: what the checks at the start find. `same`: the input has the
+\* The record holds a reference to run p only if p has ended and recorded
+\* these bytes (sections 4 and 9); a run that is named and not held leaves a
+\* warning. The same rule at the start and when an answer is read.
+Held(p, same) ==
+    /\ p /= NoRun /\ same
+    /\ (Recorded(p) \/ Fault = "start holds reference to open run")
+
+Noted(p, same) ==
+    IF p /= NoRun /\ ~Held(p, same) /\ Fault /= "unconfirmed writer without warning"
+    THEN {RefWarn} ELSE {}
+
+\* Runs start in the order of their numbers; at the start a run can name only
+\* an earlier one. `found`: what the checks at the start find. `same`: the input has the
 \* bytes the named run recorded.
 Startable(r) == life[r] = "none" /\ (IF r = 1 THEN TRUE ELSE life[r - 1] /= "none")
 
 StartWith(r, found) ==
     /\ Startable(r) /\ CanStart(found)
     /\ \E p \in 0..(r - 1), q \in 0..(r - 1), same \in BOOLEAN :
-        LET held == /\ p /= NoRun /\ same
-                    /\ (Recorded(p) \/ Fault = "start holds reference to open run")
-            noted == IF p /= NoRun /\ ~held /\ Fault /= "unconfirmed writer without warning"
-                     THEN {RefWarn} ELSE {}
-        IN /\ life' = [life EXCEPT ![r] = "open"]
-           /\ present' = [present EXCEPT ![r] = TRUE]
-           /\ warn' = [warn EXCEPT ![r] = found \union noted]
-           /\ inRef' = [inRef EXCEPT ![r] = [run |-> p, held |-> held]]
-           /\ replaces' = [replaces EXCEPT ![r] = q]
+        /\ life' = [life EXCEPT ![r] = "open"]
+        /\ present' = [present EXCEPT ![r] = TRUE]
+        /\ warn' = [warn EXCEPT ![r] = found \union Noted(p, same)]
+        /\ inRef' = [inRef EXCEPT ![r] = [run |-> p, held |-> Held(p, same)]]
+        /\ replaces' = [replaces EXCEPT ![r] = q]
     /\ UNCHANGED <<atEnd, num, out, sum>>
 
 Start(r) == \E found \in SUBSET Found : StartWith(r, found)
 
 Writable(r) == present[r] /\ life[r] = "open"
+
+\* section 9: an open run reads an answer that run p stored. p is any other
+\* run that has started, also one that started later. Only a run without a
+\* reference from its start reads one, since the model has one per run.
+ReadAnswer(r) ==
+    /\ Writable(r) /\ num[r] = "none" /\ inRef[r] = NoRef
+    /\ \E p \in Runs \ {r}, same \in BOOLEAN :
+        /\ life[p] /= "none"
+        /\ warn' = [warn EXCEPT ![r] = warn[r] \union Noted(p, same)]
+        /\ inRef' = [inRef EXCEPT ![r] = [run |-> p, held |-> Held(p, same)]]
+    /\ UNCHANGED <<life, atEnd, present, num, out, sum, replaces>>
 
 AddWarning(r) ==
     /\ present[r]
@@ -261,7 +290,7 @@ FromOutside(r) == ChangeNumber(r) \/ ChangeOutput(r) \/ RemoveWarning(r) \/ Inse
 
 Next ==
     \E r \in Runs :
-        \/ Start(r) \/ AddWarning(r) \/ ReportEnd(r) \/ Seal(r) \/ Abort(r)
+        \/ Start(r) \/ ReadAnswer(r) \/ AddWarning(r) \/ ReportEnd(r) \/ Seal(r) \/ Abort(r)
         \/ Delete(r) \/ FromOutside(r)
 
 Spec == Init /\ [][Next]_vars
@@ -287,7 +316,8 @@ WarningNeverStopsEnd ==
         Writable(r) => IF num[r] = "none" THEN ENABLED ReportEnd(r) ELSE ENABLED Seal(r)
 
 \* no step of labkit or the script alters the folder of a run that has ended
-ByLabkit == \E s \in Runs : Start(s) \/ AddWarning(s) \/ ReportEnd(s) \/ Seal(s) \/ Abort(s)
+ByLabkit ==
+    \E s \in Runs : Start(s) \/ ReadAnswer(s) \/ AddWarning(s) \/ ReportEnd(s) \/ Seal(s) \/ Abort(s)
 
 FinishedRecordStays ==
     [][ByLabkit => \A r \in Runs : life[r] = "ended" => Folder(r)' = Folder(r)]_vars
@@ -315,7 +345,8 @@ ReferenceConfirmedOnlyIfUnchanged ==
         /\ InputWriter(r) = "confirmed" => EndedAndUnchanged(inRef[r].run)
         /\ ReplacedState(r) = "confirmed" => EndedAndUnchanged(replaces[r])
 
-\* at the start the record holds a reference only to a run that has ended
+\* the record holds a reference only to a run that has ended, whether it took
+\* the reference at the start or when it read an answer
 HeldOnlyFromEndedRun ==
     \A r \in Runs : present[r] /\ inRef[r].held => life[inRef[r].run] = "ended"
 
