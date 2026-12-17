@@ -3,222 +3,158 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>labkit: the path on one page</title>
+<title>labkit in one picture</title>
 <style>
   :root {
     --bg: #fbfaf7; --ink: #1d1d1b; --soft: #5f5e5a; --line: #cfccc4; --card: #ffffff;
-    --you: #e8f0fb; --you-b: #5b86c5;
-    --rec: #eaf4ea; --rec-b: #5a9a62;
-    --warn: #fdf3dc; --warn-b: #c9952b;
-    --stop: #fbe7e4; --stop-b: #c4574a;
-    --prop: #f1ecf9; --prop-b: #8a6cc0;
+    --hard: #fbe7e4; --hard-b: #c4574a;
+    --lay: #e8f0fb; --lay-b: #5b86c5;
+    --opt: #eaf4ea; --opt-b: #5a9a62;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #1b1b1a; --ink: #ecebe6; --soft: #a8a69f; --line: #45443f; --card: #252523;
-      --you: #1f2c40; --you-b: #6f9be0;
-      --rec: #1f3023; --rec-b: #6cb276;
-      --warn: #3a2f17; --warn-b: #d9a640;
-      --stop: #40221e; --stop-b: #e07a6c;
-      --prop: #2c2540; --prop-b: #a58be0;
+      --hard: #40221e; --hard-b: #e07a6c;
+      --lay: #1f2c40; --lay-b: #6f9be0;
+      --opt: #1f3023; --opt-b: #6cb276;
     }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 16px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
-  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 24px 64px; }
   h1 { font-size: 28px; margin: 0 0 4px; }
-  h2 { font-size: 20px; margin: 44px 0 6px; }
-  p { margin: 8px 0; max-width: 760px; }
+  h2 { font-size: 20px; margin: 44px 0 8px; }
+  p { margin: 8px 0; max-width: 740px; }
   .note { color: var(--soft); font-size: 14px; }
   code { font: 13px/1.4 ui-monospace, Menlo, monospace; }
 
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
-  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
-  .tile span { color: var(--soft); font-size: 13px; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-  .cols h3 { font-size: 15px; margin: 8px 0 0; color: var(--soft); font-weight: 600; }
+  .layers { display: grid; gap: 10px; margin-top: 12px; }
+  .layer { display: grid; grid-template-columns: 190px 1fr 220px; gap: 16px; align-items: center;
+           border: 1.5px solid; border-radius: 10px; padding: 12px 16px; }
+  .layer h3 { margin: 0; font-size: 17px; }
+  .layer .firm { font-size: 13px; }
+  .layer .firm b { display: block; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; }
+  .hard { background: var(--hard); border-color: var(--hard-b); }
+  .lay  { background: var(--lay);  border-color: var(--lay-b); }
+  .opt  { background: var(--opt);  border-color: var(--opt-b); border-style: dashed; }
 
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; margin: 10px 0 14px; }
-  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px;
-              vertical-align: -1px; border: 1.5px solid; }
-  .you  { background: var(--you);  border-color: var(--you-b); }
-  .rec  { background: var(--rec);  border-color: var(--rec-b); }
-  .warn { background: var(--warn); border-color: var(--warn-b); }
-  .stop { background: var(--stop); border-color: var(--stop-b); }
-  .prop { background: var(--prop); border-color: var(--prop-b); }
+  .loop { display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr 24px 1fr 24px 1fr; align-items: stretch; margin-top: 12px; }
+  .step { border: 1.5px solid var(--line); background: var(--card); border-radius: 8px; padding: 9px 11px; font-size: 14px; }
+  .step b { display: block; font-size: 15px; }
+  .step.optional { border-style: dashed; border-color: var(--opt-b); }
+  .step.record { border-color: var(--hard-b); }
+  .arr { display: flex; align-items: center; justify-content: center; color: var(--soft); font-size: 18px; }
+  .back { margin-top: 8px; border-top: 1.5px dashed var(--soft); padding-top: 6px; font-size: 14px; color: var(--soft);
+          display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
-  .path { display: grid; grid-template-columns: 1fr 26px 1fr 26px 1fr 26px 1fr; align-items: stretch; }
-  .station { display: flex; flex-direction: column; gap: 6px; }
-  .station h3 { margin: 0 0 2px; font-size: 16px; }
-  .box { border: 1.5px solid; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
-  .box small { display: block; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--soft); }
-  .arrow { display: flex; align-items: flex-start; justify-content: center; padding-top: 2px; font-size: 20px; color: var(--soft); }
-  .short { margin-top: 10px; border: 1.5px dashed var(--soft); border-radius: 8px; padding: 8px 12px; font-size: 14px;
-           display: flex; justify-content: space-between; gap: 12px; }
-
-  .flow { display: grid; grid-template-columns: minmax(0, 1.25fr) 60px minmax(0, 1fr); row-gap: 0; max-width: 900px; }
-  .flow .node { border: 1.5px solid var(--line); background: var(--card); border-radius: 8px; padding: 9px 12px; font-size: 14px; }
-  .flow .q { border-style: dashed; border-color: var(--ink); }
-  .flow .q small, .flow .node small { display: block; color: var(--soft); font-size: 12px; }
-  .flow .side { align-self: center; }
-  .flow .to { align-self: center; text-align: center; color: var(--soft); font-size: 13px; white-space: nowrap; }
-  .flow .down { grid-column: 1; text-align: center; color: var(--soft); font-size: 13px; padding: 3px 0; }
-  .flow .gap { grid-column: 2 / 4; }
-
-  ol.floor { padding-left: 22px; max-width: 760px; }
-  ol.floor li { margin: 6px 0; }
-  table { border-collapse: collapse; font-size: 14px; margin: 10px 0; max-width: 900px; }
-  th, td { text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+        font: 13px/1.5 ui-monospace, Menlo, monospace; overflow-x: auto; max-width: 740px; }
+  table { border-collapse: collapse; font-size: 14px; margin: 10px 0; max-width: 860px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); }
   th { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--soft); font-weight: 600; }
-  .tag { display: inline-block; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; padding: 1px 7px;
-         border-radius: 10px; border: 1.5px solid var(--prop-b); background: var(--prop); vertical-align: 2px; margin-left: 6px; }
+  td:first-child { white-space: nowrap; font-weight: 600; }
   @media (max-width: 820px) {
-    .path { grid-template-columns: 1fr; } .arrow { padding: 4px 0; transform: rotate(90deg); }
-    .cols { grid-template-columns: 1fr; }
-    .flow { grid-template-columns: 1fr; } .flow .to { text-align: left; padding: 4px 0; } .flow .gap { display: none; }
+    .layer { grid-template-columns: 1fr; gap: 4px; }
+    .loop { grid-template-columns: 1fr; } .arr { transform: rotate(90deg); padding: 2px 0; }
+    .back { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
 <main>
 
-<h1>labkit: the path on one page</h1>
-<p class="note">Design view, 2026-12-17. Nothing here is built. The text version and its sources: <code>docs/design/path/overview.md</code>; where this page differs from the notes, the notes hold. Parts marked <span class="tag">proposal</span> are not decided.</p>
+<h1>labkit in one picture</h1>
+<p class="note">Design view, 2026-12-17, the basis the author set that evening. Nothing here is built. Text version: <code>docs/design/path/overview.md</code>.</p>
 
-<p>labkit describes one way a number gets from a first idea into a paper. While you work, it records and warns and stops nothing. When you ask for a number, it compares the record with the way and answers with the number, its status and everything that deviated.</p>
+<p>labkit keeps a scientific minimum: you write down what you measure and why, you measure, and later you still know what you measured and why. It stays simple enough to iterate fast, and it forces nobody into a stricter way of working than the use case needs.</p>
 
-<h2>Where labkit stands, and what the design sets against it</h2>
-<div class="cols">
-  <div>
-    <h3>labkit today (counted 2026-12-17, HEAD)</h3>
-    <div class="tiles">
-      <div class="tile"><b>82 493</b><span>lines of Python in the package</span></div>
-      <div class="tile"><b>4 926</b><span>test functions, in 102 929 lines of tests</span></div>
-      <div class="tile"><b>21</b><span>ways out of a block (inventory of 2026-12-15)</span></div>
-      <div class="tile"><b>5</b><span>gate entry points with numbered stations</span></div>
-    </div>
+<h2>Three layers</h2>
+<p>Only the first can refuse anything. The other two help and recommend.</p>
+<div class="layers">
+  <div class="layer hard">
+    <h3>1 · The record</h3>
+    <div>Every run stores what produced its numbers: the commit of the code, the configuration, the inputs, the outputs. A stored run never changes.</div>
+    <div class="firm"><b>hard</b>A number without a recorded run is not handed out.</div>
   </div>
-  <div>
-    <h3>The design</h3>
-    <div class="tiles">
-      <div class="tile"><b>2</b><span>paths: confirmed, exploratory</span></div>
-      <div class="tile"><b>4</b><span>stations</span></div>
-      <div class="tile"><b>8</b><span>deviations (numbered 2 to 9)</span></div>
-      <div class="tile"><b>1</b><span>way out: a written reason</span></div>
-    </div>
+  <div class="layer lay">
+    <h3>2 · The layout</h3>
+    <div>Every area looks the same: a protocol, a configuration, code in one fixed shape, outputs in one fixed place. Learned once, found everywhere.</div>
+    <div class="firm"><b>a template</b>labkit stamps it. A habit, not a block.</div>
+  </div>
+  <div class="layer opt">
+    <h3>3 · Stricter by choice</h3>
+    <div>Fix the criteria before measuring and test on data set aside. Have an agent read the code against the protocol before the run.</div>
+    <div class="firm"><b>optional</b>Chosen per use case. Never blocks.</div>
   </div>
 </div>
-<p class="note">How well the rules read: in the fifth reading an agent that knew only the notes gave the expected status for 40 of 42 scenarios; 10 rule points were unclear, against at most 4 predicted. The clarifications made afterwards are not yet tested.</p>
 
-<h2>1. The path while you work</h2>
-<div class="legend">
-  <span><i class="you"></i>you do</span>
-  <span><i class="rec"></i>labkit records</span>
-  <span><i class="warn"></i>labkit warns, and holds nothing up</span>
-  <span><i class="stop"></i>labkit refuses</span>
+<h2>The loop of the work</h2>
+<div class="loop">
+  <div class="step"><b>1 · Protocol</b>Write what is to be measured, and why.</div>
+  <div class="arr">→</div>
+  <div class="step"><b>2 · Build</b>An agent writes the code in the fixed shape.</div>
+  <div class="arr">→</div>
+  <div class="step optional"><b>3 · Read back</b>Optional. An audit answers one question: does the code do what the protocol says? The rest is a recommendation.</div>
+  <div class="arr">→</div>
+  <div class="step record"><b>4 · Run</b>The run stores commit, configuration and numbers.</div>
+  <div class="arr">→</div>
+  <div class="step"><b>5 · Look</b>Read the outputs. Use the number, or iterate.</div>
 </div>
-<div class="path">
-  <div class="station">
-    <h3>1 · Explore</h3>
-    <div class="box you"><small>you</small>Keep a short working note. Run as often as you like. Change question, data and method freely.</div>
-    <div class="box rec"><small>records</small>Every run: commit, configuration, inputs, outputs.</div>
-    <div class="box warn"><small>warns</small>A run has no working note. A run reads a reserved text.</div>
-  </div>
-  <div class="arrow">→</div>
-  <div class="station">
-    <h3>2 · Fix the plan</h3>
-    <div class="box you"><small>you</small>Write hypothesis, analysis, criterion, reserved test texts, how the answering number is formed, when collecting stops. Check the code: values by hand, a small trial, the pre-run audit.</div>
-    <div class="box rec"><small>records</small>The frozen plan, the configuration values it fixes, the checked state.</div>
-    <div class="box warn"><small>warns</small>A change makes part of the checked state invalid.</div>
-  </div>
-  <div class="arrow">→</div>
-  <div class="station">
-    <h3>3 · Test</h3>
-    <div class="box you"><small>you</small>Run once on the reserved texts. Write “answered by run X” into the plan.</div>
-    <div class="box rec"><small>records</small>The test run, and whether it matches the plan and the checked state.</div>
-    <div class="box warn"><small>warns</small>The test starts without the pre-run audit. A second test run.</div>
-  </div>
-  <div class="arrow">→</div>
-  <div class="station">
-    <h3>4 · Report</h3>
-    <div class="box you"><small>you</small>Start the analysis audit on your sentence. Ask the lookup for the number. Write a reason for each deviation it lists.</div>
-    <div class="box rec"><small>computes</small>The status from the record, and the list of deviations.</div>
-    <div class="box stop"><small>refuses</small>Only here, in two cases: see chart 2.</div>
-  </div>
+<div class="back">
+  <span>↺ <b>from 3 back to 2:</b> fix what was wrong or unclear, commit, read again if you want.</span>
+  <span>↺ <b>from 5 back to 1:</b> the wrong thing was measured? Add to the protocol why you measure again. The old run stays as it is.</span>
 </div>
-<div class="short"><span><b>Short path:</b> from 1 straight to 4. Allowed, no deviation; the normal case under time pressure and with very little data.</span><span>status: <b>exploratory</b></span></div>
-<p class="note">After station 4 a script of the paper’s repository takes each number through the lookup and writes macros (<code>numbers.tex</code>). labkit does not read the paper.</p>
+<p class="note">A later change of the code touches no earlier number: each number belongs to its run and that run’s commit. The commit history shows what changed in between.</p>
 
-<h2>2. What happens when you ask for a number</h2>
-<p><b>Nothing runs in this chart.</b> Your runs are done. labkit only reads what they recorded and compares it with the path. A deviation does not arise here: it happened earlier, while you worked, and labkit warned then. Here it is found in the record and listed.</p>
-<p>Dashed boxes are questions labkit answers from the record. The right column is what happens on “no”, or on “yes” in the last question.</p>
-<div class="flow">
-  <div class="node you">You ask the lookup: area, metric, selection.</div><div class="gap"></div>
-  <div class="down">↓</div><div class="gap"></div>
+<h2>What comes back with a number</h2>
+<p>A number is always “number X from run R”. labkit answers from the record and runs nothing again. The layout below is an illustration; the format is not designed.</p>
+<pre>area stance · metric macro_f1 · model B
+value    0.71
+run      2026-12-20-a
+commit   3f2a9c1
+config   models, prompts and thresholds of that run
+inputs   3 files, by checksum
+reads    run 2026-12-18-c of area annotation   (followed back the same way)</pre>
+<p>On the stricter way labkit adds facts from the record, and asks for no justification: whether the criteria were fixed before the run, whether an earlier run read the test data, how many test runs there were.</p>
 
-  <div class="node q">Did a recorded run produce the number, and is its origin known?<small>commit, configuration, inputs by checksum; nothing is run again <span class="tag">proposal</span></small></div>
-  <div class="to">no →</div>
-  <div class="node stop side"><b>Refused.</b> The number has no status; no reason helps.</div>
-  <div class="down">↓ yes</div><div class="gap"></div>
-
-  <div class="node rec">labkit lists the deviations: what the record shows against the path, and the findings of the audits.</div><div class="gap"></div>
-  <div class="down">↓</div><div class="gap"></div>
-
-  <div class="node q">Fixed plan, tested on texts nothing read or learned from before, analysis audit on this state?</div>
-  <div class="to">no →</div>
-  <div class="node warn side"><b>At most exploratory.</b> The flow continues; a reason explains this, it does not change it.</div>
-  <div class="down">↓</div><div class="gap"></div>
-
-  <div class="node q">Does every deviation have a written reason?<small>a missing analysis audit needs none</small></div>
-  <div class="to">no →</div>
-  <div class="node stop side"><b>Refused</b> until you write the reason or change the work. The only block on deviations.</div>
-  <div class="down">↓ yes</div><div class="gap"></div>
-
-  <div class="node q">Was something changed after the test result was seen?<small>code, plan, a fixed value, a second test run</small></div>
-  <div class="to">yes →</div>
-  <div class="node side"><b>Independent reader</b> decides after a code change: a fault in the code keeps “confirmed”, once the repaired code has run on the test data; a decision after the result makes the number exploratory. A repeat with unchanged code is exploratory without a reader.</div>
-  <div class="down">↓</div><div class="gap"></div>
-
-  <div class="node rec"><b>Handed out:</b> value, run and commit, status, criterion met or missed, the audited sentence, number of variants, deviations with reasons, earlier uses of the test texts.</div><div class="gap"></div>
-</div>
-
-<p><b>Where a deviation comes from.</b> Three examples of something that happened during the work and what the lookup makes of it later:</p>
+<h2>The layout of an area</h2>
 <table>
-  <tr><th>What happened earlier</th><th>What the record shows</th><th>What the lookup does</th></tr>
-  <tr><td>The result was close, so you ran the test a second time.</td><td>two test runs for one plan</td><td>lists deviation 7 and asks for a reason; with unchanged code the number is exploratory</td></tr>
-  <tr><td>An exploring run read a file of the reserved test texts.</td><td>the checksum of that file among the inputs of an earlier run</td><td>lists deviation 6 and asks for a reason; the number is at most exploratory</td></tr>
-  <tr><td>You changed the evaluation code after the analysis audit.</td><td>the audit’s state differs from the state of the number</td><td>lists deviation 3, “analysis unchecked”; needs no reason; at most exploratory</td></tr>
-  <tr><td>You never fixed a plan.</td><td>no frozen plan before the run</td><td>no deviation: this is the short path; the number is exploratory</td></tr>
+  <tr><th>File or folder</th><th>Holds</th><th>Read by</th></tr>
+  <tr><td>the protocol</td><td>question, motivation, method, result; and why a measurement was made again</td><td>people</td></tr>
+  <tr><td>the configuration</td><td>everything technical: models, hyperparameters, criterion values, prompt files</td><td>the code, and labkit’s record</td></tr>
+  <tr><td><code>run.py</code></td><td>opens with a function <code>steps</code> that reads like a table of contents of the run</td><td>people first, then the interpreter</td></tr>
+  <tr><td>the prompts</td><td>one file each; the configuration refers to them</td><td>the code</td></tr>
+  <tr><td>the runs</td><td>one folder per run with its record and outputs, in one fixed place</td><td>labkit, and looking at a run</td></tr>
 </table>
 
-<h2>3. The floor <span class="tag">proposal</span></h2>
-<p>Reproducibility can be tightened without end, and two agents disagree on how strict to be. So labkit states five things for every number it hands out, each decided from the record alone. Everything above is disclosed with the number and refuses nothing.</p>
-<ol class="floor">
-  <li><b>A recorded run produced it.</b> Code ran and stored the number; nobody typed it.</li>
-  <li><b>Its origin is known.</b> The record names commit, configuration and inputs by checksum, also across runs that read each other’s outputs. labkit compares checksums along this chain and runs nothing again; recomputing is a step one may take.</li>
-  <li><b>Every measurement is recorded.</b> So the number of attempts is known.</li>
-  <li><b>The status is computed.</b> “Confirmed” and “exploratory” follow from the record, not from a field someone fills in.</li>
-  <li><b>Nothing leaves silently.</b> Every deviation is handed out with the number and its reason; without the reason, no number.</li>
-</ol>
-<p><b>Not defined, and never a ground to refuse:</b> whether calling the model again returns the same answers; which model version the server ran; whether a remote machine executed exactly the recorded commit; when a checksum was computed; deliberate manipulation.</p>
-
-<h2>4. Who decides what</h2>
+<h2>Glossary</h2>
 <table>
-  <tr><th>Question</th><th>Who</th><th>How firm</th></tr>
-  <tr><td>Origin known? Which status? How many variants? Every deviation with a reason?</td><td>labkit, from the record</td><td>exact</td></tr>
-  <tr><td>Does the code compute what plan and sentence say? Does the sentence claim more than the runs show?</td><td>the audits (agents), once per reported state</td><td>an opinion with evidence; no second round</td></tr>
-  <tr><td>After a change that followed the test result: fault in the code, or decision after the result?</td><td>an independent reader</td><td>a judgement, recorded with what the reader was given</td></tr>
-  <tr><td>Is a reason good? Does the paper print what the lookup answered?</td><td>the readers of the paper</td><td>outside labkit</td></tr>
+  <tr><th>Word</th><th>Meaning</th></tr>
+  <tr><td>area</td><td>one folder for one question, in the fixed layout</td></tr>
+  <tr><td>protocol</td><td>the text for people: what is measured, why, how, and what came out</td></tr>
+  <tr><td>configuration</td><td>the file with every technical value of a run</td></tr>
+  <tr><td>run</td><td>one execution of an area’s code; it stores commit, configuration, inputs and outputs and never changes</td></tr>
+  <tr><td>number</td><td>a value in the outputs of a run</td></tr>
+  <tr><td>origin</td><td>the run a number comes from, with that run’s commit, configuration and inputs</td></tr>
+  <tr><td>audit</td><td>an agent’s reading of the code against the protocol; feedback, not a block</td></tr>
+  <tr><td>confirmed, exploratory</td><td>only on the stricter way: confirmed means the criteria were fixed before the run and the test data were untouched; every other number is exploratory</td></tr>
 </table>
 
-<h2>5. Open for the author</h2>
+<h2>Against today’s labkit</h2>
 <table>
-  <tr><th>#</th><th>Decision</th><th>What changes</th></tr>
-  <tr><td>1</td><td>Are these the right five statements of the floor?</td><td>They become labkit’s promise; the contract of the record must make exactly these decidable.</td></tr>
-  <tr><td>2</td><td>Wording of the first question in chart 2: “produced by a recorded run, origin known” instead of “recomputable”.</td><td>The precondition in the path note, the rule table and two scenario keys is reworded; labkit never has to run anything again to hand out a number.</td></tr>
-  <tr><td>3</td><td>Does an audit finding still block until it has a reason?</td><td>If only findings above a fixed severity need one, a pedantic finding costs nothing, but someone must set the severity.</td></tr>
+  <tr><th>Today (counted 2026-12-17)</th><th>This picture</th></tr>
+  <tr><td>82 493 lines of Python, 4 926 test functions</td><td>not yet known; the coarse inventory gives one line per gate and per way out</td></tr>
+  <tr><td>21 ways out of a block</td><td>none: one thing can refuse, and its remedy is to run the code</td></tr>
+  <tr><td>blocks at preflight, run start, finalize, report</td><td>one refusal: a number without a recorded run</td></tr>
+</table>
+
+<h2>Not settled</h2>
+<table>
+  <tr><th>#</th><th>Question</th></tr>
+  <tr><td>1</td><td>Where the runs of an area are stored, and what the record of one run contains at the least (the contract of the record).</td></tr>
+  <tr><td>2</td><td>Which of the earlier rules remain as facts that layer 3 states, and which go.</td></tr>
+  <tr><td>3</td><td>How much of today’s labkit each layer needs.</td></tr>
 </table>
 
 </main>
