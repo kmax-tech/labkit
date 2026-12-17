@@ -1,6 +1,6 @@
 # The record of a run
 
-> Design, 2026-12-17. The contract of layer 1 of [the overview](overview.md), the only layer that can refuse a number. Nothing is built. How this contract differs from what labkit 0.122 writes today is in [a note](../../notes/2026-12-17-record-against-todays-labkit.md).
+> Design, 2026-12-17. The contract of layer 1 of [the overview](overview.md), the only layer that can refuse a number. A first implementation is on the branch `core` (`labkit/record.py`, [probe](../../notes/2026-12-17-core-write-probe.md)). How this contract differs from what labkit 0.122 writes today is in [a note](../../notes/2026-12-17-record-against-todays-labkit.md).
 
 ## 1. What the record is
 
@@ -43,7 +43,7 @@ For every input the record holds the checksum of the file as it was when the run
 
 A dataset that was entered once with its checksum is compared in the same way: if the checksum found at the start differs from the entered one, the record holds both, as a warning. Changed data are a new dataset with a new checksum.
 
-The run that wrote an input is a reference to another run. labkit reads it from the path, if the input lies in a run folder, directly or through a link; or the person names the run. In both cases labkit compares the input's checksum with the one that run recorded for its output. If they are equal, the record holds the reference. If they differ, the record holds a warning with both checksums and no reference. If neither path nor person names a run, the record says that the writing run is not stated.
+The run that wrote an input is a reference to another run. labkit reads it from the path, if the input lies in a run folder, directly or through a link; or the person names the run. In both cases labkit compares the input's checksum with the one that run recorded for its output. If they are equal, the record holds the reference. If they differ, or that run recorded no such file, the record holds a warning with the run that was named, the input's checksum and what that run recorded, and no reference. If neither path nor person names a run, the record says that the writing run is not stated.
 
 labkit never searches for a writing run and never picks one. Several runs can write the same bytes; a search would name several candidates, and a pick would look exact without being so ([probe](../../notes/2026-12-17-core-read-probe.md), finding 2).
 
@@ -63,7 +63,7 @@ A warning of the earlier run counts as resolved in the replacing run if the repl
 
 ## 7. The checksum of the record
 
-When a run ends, labkit computes one checksum per part of the record (code, configuration, inputs, warnings, outputs, numbers, start and end, the replaced run) and one checksum over these. Computing them again shows whether the record is as it was when the run ended, and if not, which part differs.
+When a run ends, labkit computes one checksum for every file of the record and one checksum over these. Computing them again shows whether the record is as it was when the run ended, and if not, which file differs.
 
 The checksum shows that the record is unchanged. It does not show that the run happened as recorded or that the code computed the right thing, and it does not protect against someone who rewrites record and checksum together.
 
@@ -73,8 +73,8 @@ A number is asked for by area, run and name. labkit hands it out if all of these
 
 1. The record exists and reads.
 2. The run has ended.
-3. The number is in the record.
-4. The checksum of the record, computed again, equals the stored one.
+3. The checksum of the record, computed again, equals the stored one.
+4. The number is in the record.
 5. Each output file has its recorded checksum.
 
 With the number labkit prints the run, its code, configuration and inputs; for each input whether the file's content differs now and which run wrote it, if the record holds that reference; the warnings of the run; and, if the run replaces an earlier one, that run with its warnings and which of them are resolved.
