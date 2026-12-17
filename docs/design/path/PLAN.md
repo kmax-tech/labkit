@@ -84,4 +84,4 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
 
 ## Früherer Entwurf
 
-Vom 15. bis 17.12. entstand ein Entwurf mit zwei Wegen, vier Stationen und acht Abweichungen, geprüft mit einem TLA-Modell, 42 Szenarien in fünf Lesungen und einem Red Team. Er ruht: [früherer Plan](earlier-plan.md) mit allen Entscheidungen und offenen Punkten, [Regeltabelle](rules.md), [Szenarien](scenarios/catalogue.md), [Modell](model/), [Lesungen](readings/README.md). Seine Sperren gelten nicht mehr; was davon als Fakt der freiwilligen Schicht wiederkommt, ist die offene Entscheidung 2.
+Vom 15. bis 17.12. entstand ein Entwurf mit zwei Wegen, vier Stationen und acht Abweichungen, geprüft mit einem TLA-Modell, 42 Szenarien in fünf Lesungen und einem Red Team. Er ruht: [früherer Plan](earlier-plan.md) mit allen Entscheidungen und offenen Punkten, [Regeltabelle](rules.md), [Szenarien](scenarios/catalogue.md), [Modell](model/), [Lesungen](readings/README.md). Seine Sperren gelten nicht mehr; was davon als Fakt der freiwilligen Schicht wiederkommt, ist die offene Entscheidung 1.
