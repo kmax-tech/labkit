@@ -14,13 +14,14 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import ollama_fixture
 import repo_fixture
 from models_fixture import serve
 
 from labkit.core import answers, record
-from labkit.run import llm, model_calls
+from labkit.run import llm, llm_specs, model_calls
 
 AREA = "experiments/a"
 
@@ -188,6 +189,18 @@ class Rules(ModelCallsCase):
         lines = self.lines(calls, answers.CALLS)
         self.assertEqual([line["max_tokens"] for line in lines], [512, 512, 64])
         self.assertEqual([line["stop"] for line in lines], [None, None, ["\n"]])
+
+    def test_a_cli_version_that_differs_at_the_end_is_told_against_the_recorded_start(
+        self,
+    ) -> None:
+        used = llm_specs.ClaudeCliSpec("c", "claude-x")
+        with mock.patch.object(model_calls, "cli_version", lambda: "2.0"):
+            start = model_calls.reported(used)
+        with mock.patch.object(model_calls, "cli_version", lambda: "2.1"):
+            at_end, changes = model_calls.reported_at_end(used, start)
+
+        self.assertEqual((start["version"], at_end["version"]), ("2.0", "2.1"))
+        self.assertEqual(changes, ["the CLI version changed from 2.0 to 2.1"])
 
     def test_a_replay_returns_none_for_an_answer_the_cache_lacks(self) -> None:
         self.asked_once_and_ended()

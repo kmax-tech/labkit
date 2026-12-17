@@ -595,3 +595,18 @@ def test_the_end_reading_of_a_model_that_was_never_recorded_is_refused(
 
     with pytest.raises(RecordError, match="not recorded"):
         opened.model_at_end("unknown", REPORTED, [])
+
+
+def test_a_changed_answer_in_the_storing_runs_folder_does_not_confirm(
+    repo: Path,
+) -> None:
+    first = _finished_run_that_asked(repo)
+    stored = record.record_dir(repo, first) / answers.ANSWERS
+    stored.write_text(stored.read_text().replace('"text": "yes"', '"text": "no"'))
+    later = _open(repo)
+
+    used = later.complete(_call(), _never)
+
+    assert used is not None and used.answer.text == "yes" and used.stored_by is None
+    [warning] = record.read_warnings(later.open_run.folder)
+    assert warning.values == {"why": "its record does not hold this answer"}

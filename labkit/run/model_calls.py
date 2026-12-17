@@ -109,19 +109,21 @@ def reported(used: BackendSpec) -> dict[str, str | None]:
     return {"weights": None, "configuration": None, "version": cli_version()}
 
 
-def reported_at_end(used: BackendSpec) -> tuple[dict[str, str | None], list[str]]:
-    """What the server of USED reports now, and what differs from the start
-    as sentences ([] when nothing does). Reads the server; makes no model
+def reported_at_end(
+    used: BackendSpec, start: dict[str, str | None]
+) -> tuple[dict[str, str | None], list[str]]:
+    """What the server of USED reports now, and what differs from START,
+    the reading recorded before the alias's first call (`reported`), as
+    sentences ([] when nothing does). Reads the server; makes no model
     call. ollama: the weights' digest of every endpoint, probed again.
     openai: `/health` of every endpoint; compared as
     `served_instrument.instrument_changes` says, with the version read after
     the alias's first answer; a server that reported no configuration at the
     start has nothing to compare. claude-cli: the CLI's version."""
-    start = reported(used)
     if isinstance(used, OllamaSpec):
         now = llm.ollama_digest_now(used.alias)
-        differs = now != used.model_digest
-        change = f"the weights digest changed from {used.model_digest} to {now}"
+        differs = now != start["weights"]
+        change = f"the weights digest changed from {start['weights']} to {now}"
         return {**start, "weights": now}, [change] if differs else []
     if isinstance(used, OpenAISpec):
         end = served_instrument.read_instrument(
@@ -167,7 +169,7 @@ class ModelCalls:
         self.recorded = answers.Answers(
             open_run, cache or default_cache(open_run.folder), replay=replay
         )
-        self._recorded: dict[str, BackendSpec] = {}
+        self._recorded: dict[str, tuple[BackendSpec, dict[str, str | None]]] = {}
         self._lock = threading.Lock()
         # after the step `Answers` gave the run: first no call is open and
         # none is taken, then the servers are read
@@ -233,16 +235,17 @@ class ModelCalls:
 
         return self.recorded.complete(call, ask)
 
-    def _record_model(self, alias: str) -> BackendSpec:
-        """The spec of ALIAS; on its first call in this run, record the model."""
+    def _record_model(self, alias: str) -> None:
+        """On ALIAS's first call in this run, record its model and keep the
+        reading of its server for the comparison at the end."""
         with self._lock:
             if alias not in self._recorded:
                 used = llm.spec(alias)
+                start = reported(used)
                 self.recorded.add_model(
-                    alias, requested(used), reported(used), uncacheable(alias)
+                    alias, requested(used), start, uncacheable(alias)
                 )
-                self._recorded[alias] = used
-            return self._recorded[alias]
+                self._recorded[alias] = (used, start)
 
     def _read_servers_at_end(self) -> None:
         """The run's step before its end: read every called alias's server
@@ -251,10 +254,10 @@ class ModelCalls:
         the end is then the start's without values, and the change says why."""
         with self._lock:
             recorded = dict(self._recorded)
-        for alias, used in recorded.items():
+        for alias, (used, start) in recorded.items():
             try:
-                at_end, changes = reported_at_end(used)
+                at_end, changes = reported_at_end(used, start)
             except OSError as exc:
-                at_end = dict.fromkeys(reported(used))
+                at_end = dict.fromkeys(start)
                 changes = [f"the server could not be read at the end ({exc})"]
             self.recorded.model_at_end(alias, at_end, changes)

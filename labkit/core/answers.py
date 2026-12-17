@@ -573,8 +573,8 @@ class _StoringRun:
 
     `not_ended` is the sentence why the run confirms nothing (gone, or not
     ended), None for a run that has ended. `asked` holds key and checksum of
-    every call of that run that asked the model, `answers` the checksums in
-    its `answers.jsonl`.
+    every call of that run that asked the model, `answers` the checksums of
+    the answers in its `answers.jsonl`, each taken anew.
     """
 
     not_ended: str | None
@@ -593,7 +593,14 @@ class _StoringRun:
             for line in _lines(folder / CALLS)
             if line["asked"]
         )
-        answers = frozenset(line["sha256"] for line in _lines(folder / ANSWERS))
+        # the checksum is taken anew over the answer as it stands in the
+        # folder: a stored checksum beside a changed text confirms nothing
+        answers = frozenset(
+            answer_checksum(
+                ModelAnswer(line["text"], line["reasoning"], line["stopped"])
+            )
+            for line in _lines(folder / ANSWERS)
+        )
         return _StoringRun(None, asked, answers)
 
     def why_not(self, key: str, sha256: str) -> str | None:
