@@ -31,6 +31,8 @@ Alle Punkte vom Autor am 17.12. im Gespräch; wo Codex eine Zweitmeinung gab, is
 9. **Der Kern entsteht durch Herüberholen** der brauchbaren Teile, nicht durch Abbau von innen und nicht durch Neuschreiben.
 10. **Es gibt nur ein labkit.** Der Kern ist die nächste Version, kein zweites Paket. Er wächst auf dem Branch `core` (Worktree `labkit-core` neben dem Repo) und kommt als ein angekündigter, großer Bruch nach `main`. Bestehende Labore behalten ihre festgehaltene Version.
 11. **Die Dateien des Laufordners können bleiben, der Feldsatz nicht** (nach Codex' Zweitmeinung): Der heutige Startsatz verlangt Felder, die nur die Sperren brauchen. Der Kern bekommt einen eigenen kleinen Feldsatz und liest alte Laufordner nicht.
+12. **Zwei Stufen: Warnung und Fehler.** Eine Warnung hält nie einen Lauf auf, ob angenommen oder nicht; sie steht in der Aufzeichnung und neben der Zahl. Mit ihr umzugehen gehört zur wissenschaftlichen Sorgfalt, nicht zu labkit. Ein Fehler ist nur, was die Aufzeichnung selbst unmöglich macht.
+13. **Die Übergangsregel für öffentliche Namen ist für diesen Bruch einmal ausgesetzt** (`docs/architecture.md`, „Public API“): keine Zwischenversion, in der die alte Form noch läuft und warnt. Labore wechseln in einem Schritt oder bleiben auf ihrer festgehaltenen Version; der Bruch-Release sagt das in `CHANGELOG.md` und im Text der Regel.
 
 Absichtliche Manipulation von labkit, Aufzeichnung oder Git-Geschichte liegt außerhalb der Zusage.
 
@@ -39,7 +41,7 @@ Absichtliche Manipulation von labkit, Aufzeichnung oder Git-Geschichte liegt au�
 Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○ offen.
 
 1. ✓ Grundlage in drei Schichten: [Übersicht](overview.md), mit Glossar und Bild ([`overview.html`](overview.html)). Im Gespräch entschieden; die Seite selbst hat der Autor noch nicht gegengelesen.
-2. → Vertrag der Aufzeichnung: [`record.md`](record.md). Eingaben, Warnungen und Prüfsumme des Laufs sind entschieden; der Feldsatz des Startsatzes ist offen (Entscheidung 2 unten).
+2. → Vertrag der Aufzeichnung: [`record.md`](record.md). Eingaben, Warnungen und Prüfsumme des Laufs sind entschieden; der Feldsatz des Startsatzes ist offen (Entscheidung 1 unten).
 3. → Grobe Bestandsaufnahme: [Note](../../notes/2026-12-17-coarse-inventory.md). Aufzeichnung, Aufbau und Laufmechanik sind 26 % des Pakets; 43 % sind Sperren, Auswege, Entscheidungen und Reviews ohne Fall im einfachen Modell. Zugeordnet nach dem ersten Satz jedes Modul-Docstrings, ohne den Code zu lesen.
 4. → Versuch, den Plan zu widerlegen (Vorschlag von Codex), vor allem Weiteren:
    1. ✓ Lesen: Ein Leser von 90 Zeilen ohne labkit-Importe liest aus zwei echten Laufordnern (labkit 0.122.0) Zahl, Lauf, Commit, Eingaben und den schreibenden Lauf, auch über Bereiche ([Note](../../notes/2026-12-17-core-read-probe.md)).
@@ -55,11 +57,9 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
 
 ## Offene Entscheidungen
 
-1. **Übergang der öffentlichen Namen.** Die Regel in `docs/architecture.md`, „Public API“, verlangt vor einem Bruch eine Version, in der die alte Form (etwa `runlog.run`) noch läuft und warnt. Offen ist, ob der Kern diese Zwischenversion liefert oder die Regel für diesen Bruch einmal ausgesetzt wird.
-2. **Feldsatz des Startsatzes.** Die Leseprobe brauchte 4 von 24 Feldern. Welche der übrigen bleiben (einige beschreiben die Umgebung), entscheidet sich mit Schritt 4.2.
-3. **Nicht angenommene Warnung.** Auslegung der Sitzung, nicht vom Autor gesagt: Ein Lauf startet auch, wenn eine Warnung gemeldet, aber nicht angenommen ist, und trägt den Befund als Fakt.
-4. **Fakten der freiwilligen Schicht.** Welche Fakten labkit auf dem strengeren Weg zur Zahl nennt; Vorschlag der Sitzung: ob der Plan vor dem Lauf stand, ob ein früherer Lauf die Testdaten gelesen hat, wie viele Testläufe es gab. Damit auch: welche Zeilen der ruhenden [Regeltabelle](rules.md) als Fakten wiederkommen.
-5. **Das eingereichte FORGE-Paper.** Es beschreibt das strenge labkit, und seine Messung (2 von 9 gegen 8 von 9 Versuche mit ungedeckter zentraler Aussage) gilt nur dafür. Offen ist ein Satz im Ausblick der Druckfassung und ob das einfache Modell unter Ergebnisdruck neu gemessen wird; ein Experiment ist nicht geplant. Die Überlegungen dazu stehen im [früheren Plan](earlier-plan.md), offene Punkte 3 und 5.4.
+1. **Feldsatz des Startsatzes.** Die Leseprobe brauchte 4 von 24 Feldern. Welche der übrigen bleiben (einige beschreiben die Umgebung), entscheidet sich mit Schritt 4.2.
+2. **Fakten der freiwilligen Schicht.** Welche Fakten labkit auf dem strengeren Weg zur Zahl nennt; Vorschlag der Sitzung: ob der Plan vor dem Lauf stand, ob ein früherer Lauf die Testdaten gelesen hat, wie viele Testläufe es gab. Damit auch: welche Zeilen der ruhenden [Regeltabelle](rules.md) als Fakten wiederkommen.
+3. **Das eingereichte FORGE-Paper.** Es beschreibt das strenge labkit, und seine Messung (2 von 9 gegen 8 von 9 Versuche mit ungedeckter zentraler Aussage) gilt nur dafür. Offen ist ein Satz im Ausblick der Druckfassung und ob das einfache Modell unter Ergebnisdruck neu gemessen wird; ein Experiment ist nicht geplant. Die Überlegungen dazu stehen im [früheren Plan](earlier-plan.md), offene Punkte 3 und 5.4.
 
 ## Geprüft und nicht geprüft
 
@@ -68,4 +68,4 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
 
 ## Früherer Entwurf
 
-Vom 15. bis 17.12. entstand ein Entwurf mit zwei Wegen, vier Stationen und acht Abweichungen, geprüft mit einem TLA-Modell, 42 Szenarien in fünf Lesungen und einem Red Team. Er ruht: [früherer Plan](earlier-plan.md) mit allen Entscheidungen und offenen Punkten, [Regeltabelle](rules.md), [Szenarien](scenarios/catalogue.md), [Modell](model/), [Lesungen](readings/README.md). Seine Sperren gelten nicht mehr; was davon als Fakt der freiwilligen Schicht wiederkommt, ist die offene Entscheidung 4.
+Vom 15. bis 17.12. entstand ein Entwurf mit zwei Wegen, vier Stationen und acht Abweichungen, geprüft mit einem TLA-Modell, 42 Szenarien in fünf Lesungen und einem Red Team. Er ruht: [früherer Plan](earlier-plan.md) mit allen Entscheidungen und offenen Punkten, [Regeltabelle](rules.md), [Szenarien](scenarios/catalogue.md), [Modell](model/), [Lesungen](readings/README.md). Seine Sperren gelten nicht mehr; was davon als Fakt der freiwilligen Schicht wiederkommt, ist die offene Entscheidung 2.

@@ -55,7 +55,9 @@ A dataset that is entered once with its checksum follows the same idea: a run th
 
 ## Warnings
 
-A warning is part of the record. Whatever labkit warns about at the start or during a run is written into the run folder, one entry per warning: when, what was found, and the values it was found on (for changed data: the entered and the found checksum). An accepted warning also holds who accepted it and when. The run starts and ends as usual.
+A warning is part of the record. Whatever labkit warns about at the start or during a run is written into the run folder, one entry per warning: when, what was found, and the values it was found on (for changed data: the entered and the found checksum). An accepted warning also holds who accepted it and when. The run starts and ends as usual, whether a warning was accepted or not.
+
+There are two levels and no third. A warning never stops a run; dealing with it is part of the care a scientist owes the work, not labkit's task. An error is only what makes the record itself impossible: no recorded run, or a record that does not read or was changed.
 
 Three things follow. The warning is still there when the console output is gone. The checksum of the run covers it, so removing a warning later shows. And the lookup of a number prints the warnings of its run beside the number, so nobody has to open the folder to learn that something happened.
 
