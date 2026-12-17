@@ -37,6 +37,10 @@ The record is one folder per run inside the run's area: `runs/<run_id>/`. A run 
 
 labkit writes the record; the script calls labkit to open the run and to report outputs and numbers. When the run has ended, the record is finished. Nothing is added to it later, by labkit or by a person. Whatever comes afterwards, a correction, a repair, a second attempt, is a new run with a record of its own.
 
+A run writes its output files into its own folder; labkit hands the script that folder. So no run overwrites the outputs of another, and the path of an output names the run that wrote it.
+
+A run folder can be deleted as a whole, for example runs that were only trying things out. That changes no record. A deleted run gives no number, and a reference to it, as the writing run of an input or as the run another run replaces, says that the run is no longer there.
+
 ## 4. Inputs and the run that wrote them
 
 For every input the record holds the checksum of the file as it was when the run started. Comparing it with the file today shows whether the content differs now. This needs no knowledge of where the file came from.
