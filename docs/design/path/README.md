@@ -7,6 +7,7 @@ Everything for the redesign of labkit around the path of a number: the plan, the
 | [`PLAN.md`](PLAN.md)                               | the plan (German): where the design stands, the steps, the decisions, what is open                          |
 | [`rules.md`](rules.md)                             | the rule table, one row per rule; the only copy                                                             |
 | [`overview.md`](overview.md)                       | the picture on one page: what one does, what labkit does, what comes back with a number; the proposed floor |
+| [`overview.html`](overview.html)                   | the same picture as two flow charts with today's counts, to open in a browser; `overview.md` holds the text |
 | [`scenarios/header.md`](scenarios/header.md)       | what holds when a scenario does not say                                                                     |
 | [`scenarios/catalogue.md`](scenarios/catalogue.md) | the scenarios and the answer format                                                                         |
 | [`scenarios/key.md`](scenarios/key.md)             | the expected answer per scenario and field, and the rule that decides it                                    |

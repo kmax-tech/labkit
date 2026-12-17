@@ -55,8 +55,8 @@ One can always demand more reproducibility: was the server's model version the s
 
 The proposal is therefore a floor: five statements that hold for every number the lookup hands out, each decided by labkit from the record and by no opinion. Everything above the floor is disclosed with the number and refuses nothing.
 
-1. **A function computed it.** The number is an output of a recorded run, which names its commit, its configuration and its inputs by checksum. No number is typed by hand.
-2. **It comes out again.** Running the run's evaluation again, with the run's code on the run's recorded outputs, yields the same number.
+1. **A recorded run produced it.** The number is an output of code that ran, stored by a recorded run. No number is typed by hand.
+2. **Its origin is known.** The record names the commit, the configuration and the inputs of that run by checksum, and a run that reads another run's outputs names them the same way. labkit compares checksums along this chain and runs nothing again. Recomputing is a separate step one may take; it is no condition for a number.
 3. **Every measurement is recorded.** So the number of attempts is known, and "best of 20" cannot appear as "one run".
 4. **The status is computed.** "Confirmed" and "exploratory" follow from the record, not from a field someone fills in.
 5. **Nothing leaves silently.** Every deviation is handed out with the number, each with its written reason; without the reason the number is not handed out.
