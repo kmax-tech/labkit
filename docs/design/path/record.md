@@ -63,6 +63,12 @@ Three things follow. The warning is still there when the console output is gone.
 
 A dataset whose checksum differs from the entered one is such a warning, not a refusal (author, 2026-12-17).
 
+## A run that replaces an earlier one
+
+A repair is a new commit and a new run. At its start the new run may name the run it replaces, with a free note that says why (author, 2026-12-17). Both are optional. The earlier run is not touched: nothing is stamped onto it afterwards.
+
+The lookup of a number then shows the run that was replaced and its warnings, and says for each whether the new run still carries it. A warning of the earlier run that the new run no longer carries reads as resolved. labkit derives this from the two records; nobody declares it.
+
 ## The checksum of a run
 
 One checksum per run, computed when the run ends, over everything the record holds: the commit and the diff of each repository, the copied untracked files, the configuration, the checksums of the inputs and of the outputs, the reported numbers, and the start and end. The lookup of a number computes it again, and a command of its own does the same for a whole run; either says "unchanged" or names the part that differs. It shows that the record is as it was when the run ended. It does not prove that the run happened, or that the code computed the right thing.

@@ -33,6 +33,7 @@ Alle Punkte vom Autor am 17.12. im Gespräch; wo Codex eine Zweitmeinung gab, is
 11. **Die Dateien des Laufordners können bleiben, der Feldsatz nicht** (nach Codex' Zweitmeinung): Der heutige Startsatz verlangt Felder, die nur die Sperren brauchen. Der Kern bekommt einen eigenen kleinen Feldsatz und liest alte Laufordner nicht.
 12. **Zwei Stufen: Warnung und Fehler.** Eine Warnung hält nie einen Lauf auf, ob angenommen oder nicht; sie steht in der Aufzeichnung und neben der Zahl. Mit ihr umzugehen gehört zur wissenschaftlichen Sorgfalt, nicht zu labkit. Ein Fehler ist nur, was die Aufzeichnung selbst unmöglich oder unwahr macht; beim Start sind das vier Fälle ([Vertrag](record.md), „Warnings“).
 13. **Die Übergangsregel für öffentliche Namen ist für diesen Bruch einmal ausgesetzt** (`docs/architecture.md`, „Public API“): keine Zwischenversion, in der die alte Form noch läuft und warnt. Labore wechseln in einem Schritt oder bleiben auf ihrer festgehaltenen Version; der Bruch-Release sagt das in `CHANGELOG.md` und im Text der Regel.
+14. **Ein Lauf kann den Lauf nennen, den er ablöst**, mit einer freien Notiz; beides freiwillig. Die Abfrage zeigt den abgelösten Lauf mit seinen Warnungen; eine Warnung, die der neue Lauf nicht mehr trägt, gilt als behoben. labkit leitet das aus den beiden Aufzeichnungen ab, der alte Lauf wird nicht angefasst ([Vertrag](record.md), „A run that replaces an earlier one“).
 
 Absichtliche Manipulation von labkit, Aufzeichnung oder Git-Geschichte liegt außerhalb der Zusage.
 
