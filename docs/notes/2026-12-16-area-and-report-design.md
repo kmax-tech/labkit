@@ -1,6 +1,6 @@
 # The code of an area and the way from a run to the paper
 
-> Design decided by the author on 2026-12-15 and 2026-12-16, after three simulations and second opinions by Codex; nothing is built. The path, its deviations and what labkit promises about its record: [the path](2026-12-15-the-path.md). Plan: `PLAN-path-model.md`.
+> Design decided by the author on 2026-12-15 and 2026-12-16, after three simulations and second opinions by Codex; nothing is built. The path, its deviations and what labkit promises about its record: [the path](2026-12-15-the-path.md). Plan: `docs/design/path/PLAN.md`.
 
 This note states the rules as the author decided them in conversation; the author's reading of this note checks that it renders them correctly. Why each rule holds, and what the simulations showed, is in the notes linked at the end of each section.
 

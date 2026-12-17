@@ -1,6 +1,6 @@
 # The code of an area, tried on four synthetic cases
 
-Status: simulation for `PLAN-path-model.md`, section "Durchspielen an Fällen", 2026-12-16. Nothing in labkit was built or changed.
+Status: simulation for `docs/design/path/PLAN.md`, section "Durchspielen an Fällen", 2026-12-16. Nothing in labkit was built or changed.
 
 ## Question
 
@@ -55,7 +55,7 @@ For labkit, ranked by exact checking per added complexity:
 
 ## Conflicts with decisions in the plan
 
-These are the author's to decide; each side's cost is in `PLAN-path-model.md`.
+These are the author's to decide; each side's cost is in `docs/design/path/PLAN.md`.
 
 1. Look mode never changes anything, against a scratch mode for prompt iteration.
 2. Look mode is unrecorded, against counting variants: compute and fit variants tried in look mode go uncounted.

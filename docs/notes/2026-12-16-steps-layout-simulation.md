@@ -1,6 +1,6 @@
 # One steps() function with named steps, tried on four synthetic cases
 
-Status: second simulation for `PLAN-path-model.md`, section "Klare Ordnung ohne feste Dateien", 2026-12-16. Nothing in labkit was built or changed. The first simulation is `2026-12-16-area-code-simulation.md`.
+Status: second simulation for `docs/design/path/PLAN.md`, section "Klare Ordnung ohne feste Dateien", 2026-12-16. Nothing in labkit was built or changed. The first simulation is `2026-12-16-area-code-simulation.md`.
 
 ## Question
 

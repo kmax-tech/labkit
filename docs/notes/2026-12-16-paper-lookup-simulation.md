@@ -1,6 +1,6 @@
 # The paper-number lookup tried on three synthetic cases
 
-> Simulation by agents on synthetic data, 2026-12-16; no person has read the cases. labkit is unchanged. Plan: `PLAN-path-model.md`, section "Tabellen und Abbildungen fürs Paper". Evidence (internal): `labkit-evidence/2026-12-16-paper-lookup-simulation/`.
+> Simulation by agents on synthetic data, 2026-12-16; no person has read the cases. labkit is unchanged. Plan: `docs/design/path/PLAN.md`, section "Tabellen und Abbildungen fürs Paper". Evidence (internal): `labkit-evidence/2026-12-16-paper-lookup-simulation/`.
 
 ## Question
 

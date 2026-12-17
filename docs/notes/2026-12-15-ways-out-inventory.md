@@ -1,6 +1,6 @@
 # Today's ways out, and the case each handles
 
-2026-12-15. Step 2 of `PLAN-path-model.md`. A way out is what labkit tells a person or an agent to do so that a held step can go on. This note lists the ways out labkit 0.122 names, the case each handles, and where it is written down. It counts nothing anew; the sources are `labkit/gates/ways_out.py` (`WAYS_OUT` and the functions after it), `docs/workflow.md` ("Repair and recovery"), `labkit/docs/agent-guide.md` ("When you are stuck") and the command flags of `protocol-fill`, `labkit-audit` and `runlog`.
+2026-12-15. Step 2 of `docs/design/path/PLAN.md`. A way out is what labkit tells a person or an agent to do so that a held step can go on. This note lists the ways out labkit 0.122 names, the case each handles, and where it is written down. It counts nothing anew; the sources are `labkit/gates/ways_out.py` (`WAYS_OUT` and the functions after it), `docs/workflow.md` ("Repair and recovery"), `labkit/docs/agent-guide.md` ("When you are stuck") and the command flags of `protocol-fill`, `labkit-audit` and `runlog`.
 
 The last column says where the case would go on the path of [the path note](2026-12-15-the-path.md). It is a first reading, not a result: step 4 of the plan checks it against every rule and check site.
 
