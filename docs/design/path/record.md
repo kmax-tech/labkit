@@ -1,6 +1,6 @@
 # The record of a run
 
-> Design, 2026-12-17. The contract of layer 1 of [the overview](overview.md), the only layer that can refuse a number. A first implementation is on the branch `core` (`labkit/record.py`, [probe](../../notes/2026-12-17-core-write-probe.md)). How this contract differs from what labkit 0.122 writes today is in [a note](../../notes/2026-12-17-record-against-todays-labkit.md).
+> Design, 2026-12-17. The contract of layer 1 of [the overview](overview.md), the only layer that can refuse a number. A first implementation is on the branch `core` (`labkit/core/record.py`, [probe](../../notes/2026-12-17-core-write-probe.md)). How this contract differs from what labkit 0.122 writes today is in [a note](../../notes/2026-12-17-record-against-todays-labkit.md).
 
 ## 1. What the record is
 
