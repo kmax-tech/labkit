@@ -8,6 +8,7 @@ Everything for the redesign of labkit around the path of a number: the plan, the
 | [`rules.md`](rules.md)                             | the rule table of the earlier design, one row per rule; since the new basis it describes only the optional third layer and rests |
 | [`overview.md`](overview.md)                       | the basis since 2026-12-17: three layers (the record, the layout, stricter by choice), the loop of the work, the glossary        |
 | [`overview.html`](overview.html)                   | the same picture to open in a browser; `overview.md` holds the text                                                              |
+| [`record.md`](record.md)                           | the record of a run: five questions it answers, where it lies, three rules; the contract of the one hard layer                   |
 | [`scenarios/header.md`](scenarios/header.md)       | what holds when a scenario does not say                                                                                          |
 | [`scenarios/catalogue.md`](scenarios/catalogue.md) | the scenarios and the answer format                                                                                              |
 | [`scenarios/key.md`](scenarios/key.md)             | the expected answer per scenario and field, and the rule that decides it                                                         |
