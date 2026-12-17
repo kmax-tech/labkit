@@ -52,6 +52,14 @@ labkit does not search the repository for runs with the same checksum and never 
 
 A dataset that is entered once with its checksum follows the same idea: a run that reads it records the checksum it found, and a difference to the entered one shows that the data were changed. Changed data are a new dataset with a new checksum, and the experiment names the new one.
 
+## Warnings
+
+A warning is part of the record. Whatever labkit warns about at the start or during a run is written into the run folder, one entry per warning: when, what was found, and the values it was found on (for changed data: the entered and the found checksum). An accepted warning also holds who accepted it and when. The run starts and ends as usual.
+
+Three things follow. The warning is still there when the console output is gone. The checksum of the run covers it, so removing a warning later shows. And the lookup of a number prints the warnings of its run beside the number, so nobody has to open the folder to learn that something happened.
+
+A dataset whose checksum differs from the entered one is such a warning, not a refusal (author, 2026-12-17).
+
 ## The checksum of a run
 
 One checksum per run, computed when the run ends, over everything the record holds: the commit and the diff of each repository, the copied untracked files, the configuration, the checksums of the inputs and of the outputs, the reported numbers, and the start and end. A command computes it again and says "unchanged" or names the part that differs. It shows that the record is as it was when the run ended. It does not prove that the run happened, or that the code computed the right thing.
