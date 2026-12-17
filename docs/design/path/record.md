@@ -28,15 +28,29 @@ One folder per run inside its area: `runs/<run_id>/`. The area's index of runs (
 - The run has an end.
 - The number is among the numbers the run reported.
 - Each output file has its recorded checksum.
-- For an input that another run wrote: that run exists, and the checksum it recorded for the file equals the input's.
+- For an input whose writing run the record names: that run exists, and the checksum it recorded for the file equals the input's.
 
 Nothing is run again, and nothing else is checked at this layer.
 
 ## What follows
 
 - **The files can stay, the field set cannot.** Today's run folder already stores an answer to each of the five questions, in the files named above. But the start record (`config.json`) requires fields that exist only for the gates: `unfrozen_ack`, `audit_failed`, `repeat_cost`, `promises`, the kind of run and the binding to a protocol (`labkit/formats/runs.py`, `_FIELDS`), and the reader refuses a record that lacks one. The core defines its own small field set; runs of the old format stay with the labkit version their lab pins.
-- **One gap is known.** Today labkit finds the run that wrote an input only inside the same area (`labkit/run/input_origins.py`). Following a number back through runs of other areas needs that lookup across areas.
+- **One gap is known.** Today labkit finds the run that wrote an input only inside the same area, and only under the same path (`labkit/run/input_origins.py`). The core does not search instead; see the next section.
 - **One command is missing.** Nothing today answers "this number, from which run, commit and configuration" in one call. `labkit-params` prints the values a run ran with; the lookup would add the number and the chain of runs.
+
+## The inputs of a run
+
+The checksum of an input is what the record relies on. It says: these are the bytes the run read. It is recorded for every input when the run starts, and comparing it later shows whether the file was touched since. This holds without knowing where the file came from.
+
+The run that wrote an input is a second, weaker statement, and labkit never guesses it:
+
+1. The input lies in a run folder, directly or through a link: labkit takes the run from the path.
+2. The input is a copy: the person names area and run, and labkit checks that this run recorded an output with the same checksum.
+3. Neither: the record says "origin not stated", and the run starts.
+
+labkit does not search the repository for runs with the same checksum and never picks the earliest or the latest. Several runs can write identical bytes; a search would then name several candidates, and a pick would look exact without being so ([probe](../../notes/2026-12-17-core-read-probe.md), finding 2).
+
+A dataset that is entered once with its checksum follows the same idea: a run that reads it records the checksum it found, and a difference to the entered one shows that the data were changed. Changed data are a new dataset with a new checksum, and the experiment names the new one.
 
 ## The checksum of a run
 
