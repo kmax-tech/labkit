@@ -25,6 +25,8 @@ Only layer 1 can refuse anything. Layers 2 and 3 help and recommend.
 5. **Run:** the run stores the commit, the configuration and the numbers.
 6. **Look and iterate.** If it turns out that the wrong thing was measured, add to the protocol why you measure again, and go back to step 2. The old run stays as it is.
 
+At any point you can ask labkit what the next step of the area is. The answer is guidance; nothing depends on following it.
+
 A later change of the code touches no earlier number: each number belongs to its run and that run's commit. The commit history shows what changed in between.
 
 ## What comes back with a number

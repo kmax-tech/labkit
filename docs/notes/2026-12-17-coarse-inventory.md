@@ -6,17 +6,19 @@
 
 ## The shares
 
-| Group                            | What it holds                                                                                               | Modules | Lines  | Share  |
-|----------------------------------|-------------------------------------------------------------------------------------------------------------|---------|--------|--------|
-| Layer 1: the record              | writing a run, reading a run folder, checksums, the code of a run, a run held to its own record             | 28      | 12 257 | 14.9 % |
-| Run mechanics                    | model backend, answer cache, resumable output, endpoint lock; independent of the redesign                   | 9       | 4 383  | 5.3 %  |
-| Layer 2: the layout              | stamping a repo and its areas, the protocol's text fields, README and note checks, the pin                  | 11      | 4 663  | 5.7 %  |
-| Layer 3: stricter by choice      | the audits and what they read, promises and criteria, the mechanical code checks, the stamp of audited code | 24      | 15 792 | 19.2 % |
-| No case left in the simple model | the gates that block, holds, adoption, decisions on findings, reviews of decisions, handovers, hooks        | 62      | 36 582 | 44.4 % |
-| labkit's own upkeep              | the generated overviews of checks, stations and rules; the usability probes                                 | 16      | 8 775  | 10.6 % |
-| Total                            |                                                                                                             | 150     | 82 452 |        |
+| Group                            | What it holds                                                                                                                             | Modules | Lines  | Share  |
+|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|---------|--------|--------|
+| Layer 1: the record              | writing a run, reading a run folder, checksums, the code of a run, a run held to its own record                                           | 28      | 12 257 | 14.9 % |
+| Run mechanics                    | model backend, answer cache, resumable output, endpoint lock; independent of the redesign                                                 | 9       | 4 383  | 5.3 %  |
+| Layer 2: the layout              | stamping a repo and its areas, the protocol's text fields, README and note checks, the pin                                                | 11      | 4 663  | 5.7 %  |
+| Layer 3: stricter by choice      | the audits and what they read, promises and criteria, the mechanical code checks, the stamp of audited code, the one next step of an area | 26      | 16 709 | 20.3 % |
+| No case left in the simple model | the gates that block, holds, adoption, decisions on findings, reviews of decisions, handovers, hooks                                      | 60      | 35 665 | 43.3 % |
+| labkit's own upkeep              | the generated overviews of checks, stations and rules; the usability probes                                                               | 16      | 8 775  | 10.6 % |
+| Total                            |                                                                                                                                           | 150     | 82 452 |        |
 
 Layers 1 and 2 with the run mechanics are 21 303 lines, 26 % of the package. The tests (102 929 lines, 4 926 test functions) were not assigned.
+
+The author moved one thing on 2026-12-17: asking labkit for the next step of an area stays, as guidance (`labkit-next`). It is counted under layer 3. Today it reads the gates; what it reads in the simple model is open.
 
 ## The gates
 
@@ -40,8 +42,8 @@ Of the 21 ways out in [the inventory of ways out](2026-12-15-ways-out-inventory.
 - **Layer 1:** `run/` runlog, runlog_command, code_repos, provenance, input_origins, detached; `formats/` runs, run_index, run_starts, run_code, digests, files, jsonl, tree_changes, answer_reading, repo, console, shell, machine_config, requirements, commands; `checks/` file_record_check, kept_number_check, row_check, origin_check, model_check; `tools/` params, run_diff.
 - **Run mechanics:** `run/` batch, llm, llm_backends, llm_cache, llm_specs, endpoint_lease, lanes, served_instrument, profile.
 - **Layer 2:** `tools/` scaffold, area_numbers, protocol_cuts, protocol_edit, repo_check; `formats/` markdown, protocol_fields, prompts, timebox; `checks/` readme_check, notes_check.
-- **Layer 3:** `gates/` audit, audit_prompt, audit_reply, audit_call; `checks/` code_check, code_scan, gate_label_scan, import_check, intent_check, prompt_check, recheck, run_code_check, data_counts; `formats/` promises, protocol_block, criterion_bar, reference, exploration_link, scope_sha, findings, finding_line, audit_files, audit_records, protocol_check.
-- **No case left:** every other module of `gates/`; `run/start_check`; `formats/` answering_run, area_state, attempts, audit_gaps, comment_blocks, decision_history, evidence, exploration_state, failed_attempts, finding_decisions, finding_limits, followup, gate, handovers, protocol_history, protocol_then, report_reviews, required_check, reviews, standard_contract, deliverable; `checks/` audit_binding, protocol_report, protocol_runs, report_blocks, report_review_inputs, result_render; `tools/` adopt, next_command, protocol_fill, protocol_result, protocol_step, protocol_evidence, protocol_exploration, report_command.
+- **Layer 3:** `gates/` audit, audit_prompt, audit_reply, audit_call, next_step; `tools/next_command`; `checks/` code_check, code_scan, gate_label_scan, import_check, intent_check, prompt_check, recheck, run_code_check, data_counts; `formats/` promises, protocol_block, criterion_bar, reference, exploration_link, scope_sha, findings, finding_line, audit_files, audit_records, protocol_check.
+- **No case left:** every other module of `gates/`; `run/start_check`; `formats/` answering_run, area_state, attempts, audit_gaps, comment_blocks, decision_history, evidence, exploration_state, failed_attempts, finding_decisions, finding_limits, followup, gate, handovers, protocol_history, protocol_then, report_reviews, required_check, reviews, standard_contract, deliverable; `checks/` audit_binding, protocol_report, protocol_runs, report_blocks, report_review_inputs, result_render; `tools/` adopt, protocol_fill, protocol_result, protocol_step, protocol_evidence, protocol_exploration, report_command.
 - **Upkeep:** `tools/` check_inventory, check_overview, gate_stations, method_receivers, rules_map, test_inventory, calltree; `formats/rules`; all of `probes/`.
 
 ## What the count does not show
