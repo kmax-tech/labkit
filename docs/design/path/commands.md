@@ -6,7 +6,7 @@ The core does two things. While a script runs, it writes the record of the run. 
 
 ## In the script: start, write, end
 
-labkit does not start your script. You run it as you always do, and the script opens the run itself:
+labkit does not start your script. You run it as you always do, with the labkit of the branch `core` installed in the environment, and the script opens the run itself. In the example, `data/items.jsonl` exists in the area and `compute_answers` stands for your own code:
 
 ```python
 from pathlib import Path
@@ -26,27 +26,41 @@ run.add_warning("ids shared between data splits", "train, test", {"n": 40})
 run.end({"accuracy": 0.75})
 ```
 
-| Call               | What it does                                                                                                                              | When it fails                                                                                       |
-|--------------------|-------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
-| `record.start_run` | creates `runs/<run_id>/` in the area and records start, code (commit, uncommitted changes, untracked Python files), configuration, inputs | an input file is missing, or the area lies in no git repository: no run folder stays, `RecordError` |
-| `run.add_warning`  | adds one warning to the record; the run goes on                                                                                           | the run has ended: `RecordError`                                                                    |
-| `run.end`          | records the numbers and writes one checksum for every file in the run folder, the outputs included; after this the record is finished     | the run has ended already: `RecordError`                                                            |
+| Call               | What it does                                                                                                                                                                                | When it fails                                                                                                                               |
+|--------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| `record.start_run` | creates `runs/<run_id>/` in the area and records the start, the code, the configuration and the inputs                                                                                      | `RecordError` if an input file is missing, the area lies in no git repository, or a git command fails; the run folder is then removed again |
+| `run.add_warning`  | adds one warning to the record; the run goes on                                                                                                                                             | `RecordError` if the run has ended                                                                                                          |
+| `run.end`          | records the numbers and writes one checksum for every file that lies in the run folder at that moment, the outputs included, and one checksum over these; after this the record is finished | `RecordError` if the run has ended already                                                                                                  |
+
+Two limits of the module as it stands:
+
+- **The code record is narrower than the contract.** It holds the commit of the area's repository, the uncommitted changes as a patch, and copies of untracked Python files. Code imported from a second repository and untracked files of another kind are not recorded yet ([contract](record.md), section 2).
+- **Only `RecordError` is handled.** If the disk is full, or a configuration value cannot be written as JSON, Python's own exception comes up, and a run folder without an end can stay behind. It reads as a run that has not ended.
 
 Three things follow from the contract and are easy to miss:
 
-- **Write outputs only into `run.outputs`.** A file written elsewhere is not part of the record, and the next run may overwrite it.
+- **Write outputs into `run.outputs`.** The checksum covers every file inside the run folder. A file written outside it is not part of the record, and the next run may overwrite it.
 - **A script that stops before `run.end` leaves a run that has not ended.** Its folder stays, it gives no number, and it can be deleted or named by the run that replaces it.
 - **A warning never stops anything.** `start_run` adds warnings itself, for example when a dataset differs from the checksum it was entered with. They are printed beside every number of the run.
 
-To use the output of an earlier run as input, pass the file in that run's folder. labkit reads the writing run from the path and records it:
+To use the output of an earlier run as input, pass the file in that run's folder. labkit reads the writing run from the path and compares the file's checksum with the one that run recorded. If they are equal, the record holds the writing run; if not, or if that run has not ended, the record holds a warning and no writing run:
 
 ```python
 repo = record.repository_of(area)
 earlier = record.newest_finished_run(repo, other_area, other_area / "run.py")
+if earlier is None:
+    raise SystemExit(f"no finished run of run.py in {other_area}")
 inputs = {"answers": Input(record.record_dir(repo, earlier) / "outputs" / "answers.jsonl")}
 ```
 
-To replace an earlier run, for example after a repair, name it: `start_run(..., replaces=Replaced(earlier, "splits cleaned"))`.
+To replace an earlier run, for example after a repair, name it by area and id, with a free note:
+
+```python
+from labkit.core.record import Replaced, RunRef
+
+earlier = RunRef("experiments/a", "2026-12-16T09-12-44_b2f0")
+run = record.start_run(area, script, configuration, inputs, replaces=Replaced(earlier, "splits cleaned"))
+```
 
 ## On the command line: five commands
 
@@ -76,7 +90,7 @@ The column `record` is what the folder shows today: `unchanged`, `not ended`, or
 
 ### `labkit number AREA RUN NAME`
 
-Hands out one number with everything the record says about it, or refuses and says why.
+Hands out one number with everything the record says about it, or refuses and says why. The example is a run without warnings that replaces an earlier run, which had one:
 
 ```
 $ labkit number experiments/a 2026-12-17T14-02-11_9c1e accuracy
@@ -89,13 +103,13 @@ accuracy = 0.75
             resolved: ids shared between data splits: train, test
 ```
 
-| Line       | Read it as                                                                                                                                                                                                                  |
-|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `input`    | `same bytes`, `differs` or `missing` compares the file today with the file at the start. A differing input does not refuse the number; it tells you the file was touched.                                                   |
-| `warning`  | one line per warning of the run; none in the example                                                                                                                                                                        |
-| `replaces` | the run this run replaces, with its warnings: `resolved` or `still found` if that run's record is there unchanged; `not confirmed` if that run never ended; no warnings and the reason if its record is gone or was changed |
+| Line       | Read it as                                                                                                                                                                                                                                                                                                                                                                |
+|------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `input`    | `same bytes`, `differs` or `missing` compares the file today with the file at the start. A differing input does not refuse the number; it tells you the file was touched.                                                                                                                                                                                                 |
+| `warning`  | one line per warning of the run; none in the example                                                                                                                                                                                                                                                                                                                      |
+| `replaces` | the run this run replaces. If that run's record is there unchanged, each of its warnings is `resolved` (this run has no warning of the same kind about the same thing) or `still found`. If that run never ended, each is `not confirmed, found again` or `not confirmed, not found again`. If its record is gone or was changed, the line says so and lists no warnings. |
 
-The command refuses, with exit status 1 and one sentence, when there is no record of the run, the run has not ended, a file of the record was changed after the end (the sentence names the file), or the run reported no number of that name. A warning never refuses a number, and the exit status is 0 with warnings.
+The module refuses in four cases: there is no record of the run; the run has not ended; the record is not as it was at the end, that is, a file in the run folder was changed, added or removed, or the checksum file does not read (the sentence names the file); the run reported no number of that name. A warning never refuses a number. Proposed for the command: a refusal prints that one sentence and exits with status 1; with warnings the exit status is 0.
 
 ### `labkit newest AREA SCRIPT`
 
@@ -107,7 +121,7 @@ $ labkit newest experiments/a run.py
 experiments/a/runs/2026-12-17T14-02-11_9c1e
 ```
 
-There is no fixed pointer to "the newest run". The answer of this command changes with the next run. If something must rest on one particular run, write that run's id down; a run that uses another run's output records which run it was in either case.
+There is no fixed pointer to "the newest run". The answer changes as soon as a later run of the same script in the same area has ended. "Finished" means the run has ended; whether its record is still unchanged shows when the run is used, or in `labkit runs`. If something must rest on one particular run, write that run's id down; a run that uses another run's output records which run it was in either case.
 
 ### `labkit names AREA RUN`
 
@@ -138,9 +152,11 @@ Deleting changes no other record. Afterwards a deleted run gives no number, and 
 - The layout of an area, a new area from the template, and the optional stricter way (criteria fixed before the run, an audit) are layers 2 and 3 of [the overview](overview.md) and come later in the plan.
 - Entering a dataset with its checksum and checking its splits for shared ids is step 10 of the plan.
 - A list of several numbers at once, for example for a paper's table.
+- The next step of an area (`labkit-next` today): guidance that belongs to layer 3 and stays optional ([plan](PLAN.md), step 13).
 
 ## Open for the author
 
 1. **One command with sub-words, or one command per question.** Today's labkit has separate commands (`labkit-next`, `labkit-audit`). The draft uses one, `labkit`, with the sub-words `runs`, `number`, `newest`, `names`, `delete`. With one command, `labkit --help` lists everything the core can do; with separate commands the existing naming continues.
 2. **`labkit number` without a run.** The draft always asks for the run id. Allowing `labkit number AREA NAME` to take the newest finished run would save typing; the same line would then give another number after the next run, which is why the draft leaves it out.
 3. **Deleting many trial runs at once.** The draft deletes the runs you list. A switch such as `--not-ended`, which deletes every run of the area that never ended, would clear crashed trials in one line; it would also delete a run that is still running.
+4. **`labkit names` as a command of its own.** The draft has it, so that you can look before you delete. `labkit delete` prints the same list anyway; without `names` the core has four commands, and the list is seen only on the way to a deletion.
