@@ -63,7 +63,15 @@ There is no third level and no step that accepts a warning.
 
 A run may name one earlier run that it replaces, with a free note that says why. Both are optional. A repair is then a new commit and a new run that names the old one.
 
-A warning of the earlier run counts as resolved in the replacing run if the replacing run has no warning of the same kind about the same thing. This is derived from the two records whenever it is asked; nobody declares it, and the earlier record stays as it was.
+What the replacing run's answer says about the earlier run's warnings is derived from the two records whenever it is asked; nobody declares it, and the earlier record stays as it was. It depends on what the earlier record shows on that day:
+
+| The earlier record                                                | What the answer says about its warnings                                                                                             |
+|-------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| is there, the run has ended, and its checksum is equal            | a warning counts as resolved if the replacing run has no warning of the same kind about the same thing; otherwise it is still found |
+| is there, and the run never ended, for example because it crashed | each warning is listed as not confirmed, with whether the replacing run found it again; none counts as resolved                     |
+| is gone, or was changed after the run ended                       | the answer says which, and lists none of its warnings                                                                               |
+
+The same three cases hold for the run that wrote an input (section 4): the answer names it as the writing run only while its record is there and unchanged, and otherwise says that it is gone or was changed.
 
 ## 7. The checksum of the record
 
@@ -81,6 +89,6 @@ A number is asked for by area, run and name. labkit hands it out if all of these
 4. The number is in the record.
 5. Each output file has its recorded checksum.
 
-With the number labkit prints the run, its code, configuration and inputs; for each input whether the file's content differs now and which run wrote it, if the record holds that reference; the warnings of the run; and, if the run replaces an earlier one, that run with its warnings and which of them are resolved.
+With the number labkit prints the run, its code, configuration and inputs; for each input whether the file's content differs now and which run wrote it, if the record holds that reference, with what that run's record shows today; the warnings of the run; and, if the run replaces an earlier one, that run, what its record shows today, and its warnings as section 6 says.
 
 Nothing is run again, and nothing else is checked at this layer.

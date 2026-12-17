@@ -24,15 +24,17 @@
 (* that this check can fail; whether the fault breaks others too is not    *)
 (* checked. TypeOK has no fault.                                           *)
 (*                                                                         *)
-(* Where the contract is silent the model takes one reading: a run that    *)
-(* another run refers to reads as confirmed only if its folder is there,   *)
-(* it has ended and its checksum is equal; only then are its warnings      *)
-(* compared (record.md, section 6, says "derived from the two records").   *)
+(* A run that another run refers to reads as confirmed only if its folder  *)
+(* is there, it has ended and its checksum is equal. Only then can one of  *)
+(* its warnings count as resolved; the warnings of a run that never ended  *)
+(* are shown as not confirmed (record.md, section 6).                      *)
 (*                                                                         *)
 (* Not modelled: the values of configuration and code; several inputs,     *)
 (* outputs or numbers per run, so also a number that is asked for and not  *)
 (* in the record; what a warning is about (a warning is its kind alone)    *)
 (* and the warning for a dataset that differs from its entered checksum;   *)
+(* a folder that is there and does not read; whether an input's bytes      *)
+(* differ today from those at the start;                                   *)
 (* errors at the start (the run then does not exist) and an error that     *)
 (* ends a run without a number, other than as Abort; a                     *)
 (* change from outside before the run has ended (the checksum covers the   *)
@@ -54,7 +56,9 @@ Faults == {"none",
            "resolved from unchecked record",
            "deleted run reads as confirmed",
            "start holds reference to open run",
-           "unconfirmed writer without warning"}
+           "unconfirmed writer without warning",
+           "resolved warnings left out",
+           "warnings of an unended run left out"}
 
 ASSUME N \in 1..3 /\ Fault \in Faults
 
@@ -137,12 +141,21 @@ InputWriter(r) ==
 
 ReplacedState(r) == IF replaces[r] = NoRun THEN "none" ELSE RefState(replaces[r])
 
-\* section 6: resolved is what the replaced run has and this run has not
+\* section 6: what the replaced run has and this run has not is resolved if
+\* the replaced run reads as confirmed, and shown as not confirmed if that
+\* run never ended
+NotFoundAgain(r) == warn[replaces[r]] \ warn[r]
+
 Resolved(r) ==
-    IF replaces[r] = NoRun THEN {}
+    IF replaces[r] = NoRun \/ Fault = "resolved warnings left out" THEN {}
     ELSE IF ReplacedState(r) = "confirmed" \/ Fault = "resolved from unchecked record"
-         THEN warn[replaces[r]] \ warn[r]
+         THEN NotFoundAgain(r)
          ELSE {}
+
+NotConfirmed(r) ==
+    IF replaces[r] = NoRun \/ Fault = "warnings of an unended run left out" THEN {}
+    ELSE IF ReplacedState(r) = "not ended" THEN NotFoundAgain(r)
+    ELSE {}
 
 \* ---------------------------------------------------------------- labkit and the script
 
@@ -279,13 +292,22 @@ ByLabkit == \E s \in Runs : Start(s) \/ AddWarning(s) \/ ReportEnd(s) \/ Seal(s)
 FinishedRecordStays ==
     [][ByLabkit => \A r \in Runs : life[r] = "ended" => Folder(r)' = Folder(r)]_vars
 
-\* a warning counts as resolved only if the replaced run ended with it and this run ended without it
+\* resolved are exactly the warnings the replaced run ended with and this run
+\* ended without, and only while the replaced run's record is there and unchanged
 ResolvedFromTheTwoRecords ==
-    \A r \in Runs : HandsOut(r) =>
-        \A w \in Resolved(r) :
-            /\ life[replaces[r]] = "ended"
-            /\ w \in atEnd[replaces[r]][1]
-            /\ w \notin atEnd[r][1]
+    \A r \in Runs : HandsOut(r) /\ replaces[r] /= NoRun =>
+        Resolved(r) = IF EndedAndUnchanged(replaces[r])
+                      THEN atEnd[replaces[r]][1] \ atEnd[r][1]
+                      ELSE {}
+
+\* the warnings of a replaced run that never ended are shown as not confirmed:
+\* exactly those this run ended without. The model changes no open record from
+\* outside, so warn of such a run is what labkit wrote.
+UnendedWarningsShown ==
+    \A r \in Runs : HandsOut(r) /\ replaces[r] /= NoRun =>
+        NotConfirmed(r) = IF present[replaces[r]] /\ life[replaces[r]] /= "ended"
+                          THEN warn[replaces[r]] \ atEnd[r][1]
+                          ELSE {}
 
 \* a run another run refers to reads as confirmed only under the checks of its own number
 ReferenceConfirmedOnlyIfUnchanged ==
@@ -297,7 +319,8 @@ ReferenceConfirmedOnlyIfUnchanged ==
 HeldOnlyFromEndedRun ==
     \A r \in Runs : present[r] /\ inRef[r].held => life[inRef[r].run] = "ended"
 
-\* a run named as writer without the record holding the reference leaves a warning
+\* a run named as writer without the record holding the reference leaves a
+\* warning; checked while the run is open, afterwards the checksum covers it
 UnconfirmedWriterWarns ==
     \A r \in Runs :
         Writable(r) /\ inRef[r].run /= NoRun /\ ~inRef[r].held => RefWarn \in warn[r]
@@ -308,6 +331,7 @@ UnconfirmedWriterWarns ==
 NeverHandedOut == \A r \in Runs : ~HandsOut(r)
 NeverHandedOutWithWarning == \A r \in Runs : ~(HandsOut(r) /\ warn[r] /= {})
 NeverResolved == \A r \in Runs : ~(HandsOut(r) /\ Resolved(r) /= {})
+NeverShownAsNotConfirmed == \A r \in Runs : ~(HandsOut(r) /\ NotConfirmed(r) /= {})
 NeverConfirmedWriter == \A r \in Runs : ~(HandsOut(r) /\ InputWriter(r) = "confirmed")
 NeverReplacedGone == \A r \in Runs : ~(HandsOut(r) /\ ReplacedState(r) = "gone")
 NeverRefusedAsChanged == \A r \in Runs : Refusal(r) /= "changed"
