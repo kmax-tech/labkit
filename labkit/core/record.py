@@ -3,7 +3,8 @@
 The contract is docs/design/path/record.md. A record is one folder
 ``<area>/runs/<run_id>/`` with these files:
 
-- ``start.json``: start time, script, configuration, the run it replaces
+- ``start.json``: start time, script, configuration, the run it replaces, and
+  the environment: Python, labkit, the machine, every installed package
 - ``code.json``: commit of the repository; with ``uncommitted.patch`` and
   copies of untracked Python files under ``untracked/`` when the working tree
   differed from the commit
@@ -24,16 +25,19 @@ are not Python, and a size limit for the copies.
 
 import json
 import os
+import platform
 import re
 import secrets
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from labkit.formats import digests, files, jsonl
+from labkit.formats import console, digests, files, jsonl
 
 RUNS = "runs"
 OUTPUTS = "outputs"
@@ -200,6 +204,8 @@ class NumberAnswer:
     commit: str
     tree_differed_from_commit: bool
     configuration: dict[str, Any]
+    #: Python version, labkit version, machine name and installed packages at the start.
+    environment: dict[str, Any]
     inputs: list[InputAnswer]
     warnings: list[RecordedWarning]
     replaced: Replaced | None = None
@@ -380,12 +386,23 @@ class OpenRun:
         self.run = run
         self.folder = record_dir(repo, run)
         self.outputs = self.folder / OUTPUTS
+        self._before_end: list[Callable[[], None]] = []
 
-    def _require_open(self) -> None:
+    def require_open(self) -> None:
+        """Raise RecordError if the run has ended: its record does not change."""
         if (self.folder / CHECKSUMS).exists():
             raise RecordError(
                 f"run {self.run.run_id} has ended; its record does not change"
             )
+
+    def before_end(self, step: Callable[[], None]) -> None:
+        """Have `end` call `step` before it seals the record, in the order the steps were given.
+
+        For what a part of the record writes last, such as what a model's
+        server reports at the end. A step that raises RecordError refuses the
+        end; the run stays open.
+        """
+        self._before_end.append(step)
 
     def add_warning(self, kind: str, about: str, values: dict[str, Any]) -> None:
         """Add a warning to the record. The run goes on.
@@ -395,7 +412,7 @@ class OpenRun:
         Raises:
             RecordError: The run has ended.
         """
-        self._require_open()
+        self.require_open()
         entry = RecordedWarning(kind, about, values, _now())
         with (self.folder / "warnings.jsonl").open("a", encoding="utf-8") as lines:
             lines.write(json.dumps(asdict(entry), sort_keys=True) + "\n")
@@ -409,9 +426,12 @@ class OpenRun:
         Side effects:
             Writes `end.json` and `checksums.json`; after this the record is finished.
         Raises:
-            RecordError: The run has ended already.
+            RecordError: The run has ended already, or a step given to
+                `before_end` refuses the end.
         """
-        self._require_open()
+        self.require_open()
+        for step in self._before_end:
+            step()
         _write_json(self.folder / "end.json", {"finished": _now(), "numbers": numbers})
         files = _files_of(self.folder)
         _write_json(
@@ -446,6 +466,26 @@ def _record_code(repo: Path, folder: Path) -> None:
         folder / "code.json",
         {"commit": commit, "patch": bool(patch), "untracked": copies},
     )
+
+
+def environment() -> dict[str, Any]:
+    """The environment of this process: Python, labkit, the machine, every installed package.
+
+    Recorded at the start of a run and checked against nothing: which version
+    of a package a run had cannot be told later. The labkit version is None
+    where labkit runs from a source tree that is not installed.
+    """
+    packages = {
+        installed.metadata["Name"]: installed.version
+        for installed in metadata.distributions()
+        if installed.metadata["Name"] is not None
+    }
+    return {
+        "python": platform.python_version(),
+        "labkit": console.installed_version(),
+        "machine": platform.node(),
+        "packages": dict(sorted(packages.items())),
+    }
 
 
 def _record_input(
@@ -534,6 +574,7 @@ def start_run(
             "started": started.isoformat(timespec="microseconds"),
             "script": path_in_repo(repo, script),
             "configuration": configuration,
+            "environment": environment(),
             "replaces": None
             if replaces is None
             else {"run": asdict(replaces.run), "note": replaces.note},
@@ -616,6 +657,7 @@ def ask_number(repo: Path, run: RunRef, name: str) -> NumberAnswer:
         commit=code["commit"],
         tree_differed_from_commit=code["patch"] or bool(code["untracked"]),
         configuration=start["configuration"],
+        environment=start["environment"],
         inputs=inputs,
         warnings=warnings,
         replaced=replaced,
@@ -671,6 +713,8 @@ def render_answer(answer: NumberAnswer) -> str:
         f"  run       {answer.run.area} / {answer.run.run_id}   {answer.started} to {answer.finished}",
         f"  code      commit {answer.commit[:12]}{changes}",
         f"  config    {json.dumps(answer.configuration, sort_keys=True)}",
+        f"  machine   {answer.environment['machine']}, Python {answer.environment['python']}, "
+        f"labkit {answer.environment['labkit'] or 'not installed'}, {len(answer.environment['packages'])} packages",
     ]
     for entry in answer.inputs:
         lines.append(

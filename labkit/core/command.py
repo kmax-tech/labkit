@@ -24,7 +24,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
-from labkit.core import record
+from labkit.core import answers, record
 from labkit.core.record import NumberRefused, RecordError, RunRef
 
 
@@ -87,6 +87,11 @@ def _runs_table(summaries: list[record.ListedRun]) -> list[str]:
     ]
 
 
+def _naming(repo: Path, run: RunRef) -> list[record.RunNaming]:
+    """The runs whose records name `run`: as replaced run, for an input, or for answers they read."""
+    return record.runs_naming(repo, run) + answers.runs_reading(repo, run)
+
+
 def _naming_lines(naming: list[record.RunNaming]) -> list[str]:
     return [f"{entry.by.area} / {entry.by.run_id}   {entry.role}" for entry in naming]
 
@@ -110,7 +115,7 @@ def _delete(
     try:
         for run in runs:
             _require_folder(repo, run)
-            named_by[run] = record.runs_naming(repo, run)
+            named_by[run] = _naming(repo, run)
     except RecordError as refusal:
         raise RecordError(f"{refusal}; nothing deleted") from refusal
     for run, naming in named_by.items():
@@ -164,8 +169,12 @@ def main(
         if args.command == "runs":
             print("\n".join(_runs_table(record.listed_runs(repo, args.area))), file=out)
         elif args.command == "number":
-            answer = record.ask_number(repo, RunRef(area_name, args.run), args.name)
+            run = RunRef(area_name, args.run)
+            answer = record.ask_number(repo, run, args.name)
             print(record.render_answer(answer), file=out)
+            models = answers.model_answers(repo, run)
+            if models is not None:
+                print(answers.render_model_answers(models), file=out)
         elif args.command == "newest":
             script = args.area / args.script
             newest = record.newest_finished_run(repo, args.area, script)
@@ -178,7 +187,7 @@ def main(
         elif args.command == "names":
             run = RunRef(area_name, args.run)
             _require_folder(repo, run)
-            naming = _naming_lines(record.runs_naming(repo, run))
+            naming = _naming_lines(_naming(repo, run))
             print("\n".join(naming) if naming else "named by no run", file=out)
         else:
             _delete(
