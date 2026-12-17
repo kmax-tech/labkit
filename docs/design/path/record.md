@@ -96,7 +96,7 @@ Nothing is run again, and nothing else is checked at this layer.
 
 ## 9. Model answers
 
-> Draft, 2026-12-17: nothing of this section is built.
+> Draft, 2026-12-17. Built on the branch `core` on 2026-12-18 (`labkit/core/answers.py`, `labkit/run/model_calls.py`); four places where the code settles more than this section says are open decision 2 of the [plan](PLAN.md).
 
 A run that asks a model gets answers. An answer the model gave to a run is an output of that run and lies in its folder, as section 3 says of every output. labkit also keeps each answer in a cache that all runs of a lab share, under a key: a checksum of everything that changes the answer. That is the model, the prompts, the sampling values, whether the prompt is sent raw, and, if the call gives them, a sample name and a redraw number. So two samples of one call, or a first answer and its redraw, have two keys and are two answers. Beside the answer the cache notes the run that stored it; that note is not part of the key. A later run with the same call reads the answer from the cache and does not ask the model. For that run the answer is an input.
 
