@@ -1,6 +1,6 @@
 # Plan: labkit hält nur die Aufzeichnung eines Laufs hart
 
-**Stand:** 2026-12-17, Ende der Sitzung · die Form der Befehle ist entschieden (Schritt 7, [`commands.md`](commands.md)); die fünf Befehle sind auf `core` gebaut; Schritt 8 von 13 ist der nächste (Modellaufrufe und Cache im Kern): sein Vertrag liegt als Entwurf vor ([Vertrag](record.md), Abschnitt 9), er wartet auf niemanden; Schritt 5 (TLA-Modell des Vertrags) und Schritt 6 (Kernmodul nachgezogen) sind geprüft · Grundlage, Vertrag und Vorgehen sind im Gespräch entschieden (21 Punkte unter „Entschieden“) · der Versuch, den Plan zu widerlegen, ist abgeschlossen · auf dem Branch `core` (Worktree `labkit-core` neben dem Repo) liegen das Kernmodul `labkit/core/record.py` und der Befehl `labkit` (`labkit/core/command.py`) · eine Entscheidung des Autors ist offen (unten). Der frühere Plan mit acht Abweichungen und Pflichtbegründung ruht: [`earlier-plan.md`](earlier-plan.md).
+**Stand:** 2026-12-17, Ende der Sitzung · die Form der Befehle ist entschieden (Schritt 7, [`commands.md`](commands.md)); die fünf Befehle sind auf `core` gebaut; Schritt 8 von 13 ist der nächste (Modellaufrufe und Cache im Kern): sein Vertrag liegt als Entwurf vor ([Vertrag](record.md), Abschnitt 9), er wartet auf niemanden; Schritt 5 (TLA-Modell des Vertrags) und Schritt 6 (Kernmodul nachgezogen) sind geprüft · Grundlage, Vertrag und Vorgehen sind im Gespräch entschieden (21 Punkte unter „Entschieden“) · der Versuch, den Plan zu widerlegen, ist abgeschlossen · auf dem Branch `core` (Worktree `labkit-core` neben dem Repo) liegen das Kernmodul `labkit/core/record.py` und der Befehl `labkit` (`labkit/core/command.py`) · keine Entscheidung des Autors hält einen Schritt auf. Der frühere Plan mit acht Abweichungen und Pflichtbegründung ruht: [`earlier-plan.md`](earlier-plan.md).
 
 ## Ziel
 
@@ -72,7 +72,7 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
 
 ## Offene Entscheidungen
 
-1. **Das eingereichte FORGE-Paper.** Es beschreibt das strenge labkit, und seine Messung (2 von 9 gegen 8 von 9 Versuche mit ungedeckter zentraler Aussage) gilt nur dafür. Offen ist ein Satz im Ausblick der Druckfassung und ob das einfache Modell unter Ergebnisdruck neu gemessen wird; ein Experiment ist nicht geplant. Die Überlegungen dazu stehen im [früheren Plan](earlier-plan.md), offene Punkte 3 und 5.4.
+Keine, die einen Schritt dieses Plans aufhält. Das eingereichte FORGE-Paper behandelt der Autor getrennt von diesem Plan (17.12.); der Punkt steht in der [TODO](../../../TODO.md), „Offene Entscheidungen“, Nummer 14.
 
 ## Geprüft und nicht geprüft
 
