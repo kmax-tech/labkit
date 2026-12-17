@@ -48,6 +48,18 @@ Of the 21 ways out in [the inventory of ways out](2026-12-15-ways-out-inventory.
 
 ## What the count does not show
 
-- Whether the modules of layer 1 work without the modules counted under "no case left". `formats/runs.py` and `run/runlog.py` may import them.
 - How much of layer 3 is needed once an audit is feedback with one firm question. The 15 792 lines include the full protocol contract and the stamp of audited code.
 - Which labs use which part. The pinned labs keep their version either way.
+
+## What the core imports
+
+Read statically from the `import` lines on 2026-12-17, with the assignment above; an import inside a function counts like one at the top.
+
+| Starting from                         | Modules it reaches | Lines  | Of these outside the record, the layout and the run mechanics                  |
+|---------------------------------------|--------------------|--------|--------------------------------------------------------------------------------|
+| reading a run (`formats/runs.py`)     | 10                 | 6 633  | 1 352 (the protocol's TOML block)                                              |
+| the model backend (`run/llm.py`)      | 15                 | 9 071  | 1 352 (the same module)                                                        |
+| writing a run (`run/runlog.py`)       | 56                 | 33 482 | 21 018, through the start check, the answering run and the standard's contract |
+| stamping a repo (`tools/scaffold.py`) | 102                | 61 461 | 43 082                                                                         |
+
+Reading a run and calling a model stand almost alone. Writing a run and stamping a repo pull in most of the package. Of the 48 modules counted under the record, the layout and the run mechanics, 22 import a module outside these groups; for 8 of them the only such import is `formats/gate.py`, the type a check reports a finding with, which a smaller labkit would keep in some form.
