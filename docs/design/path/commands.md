@@ -1,6 +1,6 @@
 # Using the core: three calls in the script, five commands
 
-> Design, 2026-12-17, a draft for the author to read before more code is written ([plan](PLAN.md), step 7). The three calls exist on the branch `core` (`labkit/core/record.py`) and are tested. The five commands are not built; their names are decided (last section), their output is a proposal. The contract behind every line is [the record of a run](record.md).
+> Design, 2026-12-17, a draft for the author to read before more code is written ([plan](PLAN.md), step 7). The three calls exist on the branch `core` (`labkit/core/record.py`) and are tested. The five commands are built on `core` as well (`labkit/core/command.py`), in the shape the author decided (last section). The contract behind every line is [the record of a run](record.md).
 
 The core does two things. While a script runs, it writes the record of the run. Afterwards it answers questions from the records: which runs are there, where does a number come from, which run is the newest, and what happens if a run folder is deleted. The script calls labkit for the first; you type a command for the second.
 
@@ -64,7 +64,7 @@ run = record.start_run(area, script, configuration, inputs, replaces=Replaced(ea
 
 ## On the command line: five commands
 
-All five read the records in the run folders. Only `labkit delete` changes anything. An area is given as its path relative to the repository, a run by its id.
+All five read the records in the run folders. Only `labkit delete` changes anything. An area is given as the path of its folder, absolute or relative to the folder you are in; a run by its id, which is the name of its folder under `runs/`. Each command exits with status 0 when it has answered, with 1 and one sentence on standard error when it refuses, and with 2 on a wrong command line.
 
 | Command                       | Question it answers                                |
 |-------------------------------|----------------------------------------------------|
@@ -109,7 +109,7 @@ accuracy = 0.75
 | `warning`  | one line per warning of the run; none in the example                                                                                                                                                                                                                                                                                                                      |
 | `replaces` | the run this run replaces. If that run's record is there unchanged, each of its warnings is `resolved` (this run has no warning of the same kind about the same thing) or `still found`. If that run never ended, each is `not confirmed, found again` or `not confirmed, not found again`. If its record is gone or was changed, the line says so and lists no warnings. |
 
-The module refuses in four cases: there is no record of the run; the run has not ended; the record is not as it was at the end, that is, a file in the run folder was changed, added or removed, or the checksum file does not read (the sentence names the file); the run reported no number of that name. A warning never refuses a number. Proposed for the command: a refusal prints that one sentence and exits with status 1; with warnings the exit status is 0.
+The module refuses in four cases: there is no record of the run; the run has not ended; the record is not as it was at the end, that is, a file in the run folder was changed, added or removed, or the checksum file does not read (the sentence names the file); the run reported no number of that name. A warning never refuses a number. A refusal prints that one sentence and exits with status 1; with warnings the exit status is 0.
 
 ### `labkit newest AREA SCRIPT`
 
@@ -135,7 +135,7 @@ experiments/b / 2026-12-17T15-20-00_44d1   input answers
 
 ### `labkit delete AREA RUN...`
 
-Deletes run folders as a whole, outputs included. Use it for runs that were only trying things out. It first prints what `labkit names` prints for each run and asks once; `--yes` skips the question.
+Deletes run folders as a whole, outputs included. Use it for runs that were only trying things out. It first prints what `labkit names` prints for each run and asks once; `--yes` skips the question. Any reply but `y`, and no reply at all, deletes nothing; the exit status is 0 then too. If one of the listed runs has no folder, or a record that would say who names a run does not read, nothing is deleted.
 
 ```
 $ labkit delete experiments/a 2026-12-16T09-12-44_b2f0
