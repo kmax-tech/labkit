@@ -152,6 +152,7 @@
 <p class="note">After station 4 a script of the paper’s repository takes each number through the lookup and writes macros (<code>numbers.tex</code>). labkit does not read the paper.</p>
 
 <h2>2. What happens when you ask for a number</h2>
+<p><b>Nothing runs in this chart.</b> Your runs are done. labkit only reads what they recorded and compares it with the path. A deviation does not arise here: it happened earlier, while you worked, and labkit warned then. Here it is found in the record and listed.</p>
 <p>Dashed boxes are questions labkit answers from the record. The right column is what happens on “no”, or on “yes” in the last question.</p>
 <div class="flow">
   <div class="node you">You ask the lookup: area, metric, selection.</div><div class="gap"></div>
@@ -182,6 +183,15 @@
 
   <div class="node rec"><b>Handed out:</b> value, run and commit, status, criterion met or missed, the audited sentence, number of variants, deviations with reasons, earlier uses of the test texts.</div><div class="gap"></div>
 </div>
+
+<p><b>Where a deviation comes from.</b> Three examples of something that happened during the work and what the lookup makes of it later:</p>
+<table>
+  <tr><th>What happened earlier</th><th>What the record shows</th><th>What the lookup does</th></tr>
+  <tr><td>The result was close, so you ran the test a second time.</td><td>two test runs for one plan</td><td>lists deviation 7 and asks for a reason; with unchanged code the number is exploratory</td></tr>
+  <tr><td>An exploring run read a file of the reserved test texts.</td><td>the checksum of that file among the inputs of an earlier run</td><td>lists deviation 6 and asks for a reason; the number is at most exploratory</td></tr>
+  <tr><td>You changed the evaluation code after the analysis audit.</td><td>the audit’s state differs from the state of the number</td><td>lists deviation 3, “analysis unchecked”; needs no reason; at most exploratory</td></tr>
+  <tr><td>You never fixed a plan.</td><td>no frozen plan before the run</td><td>no deviation: this is the short path; the number is exploratory</td></tr>
+</table>
 
 <h2>3. The floor <span class="tag">proposal</span></h2>
 <p>Reproducibility can be tightened without end, and two agents disagree on how strict to be. So labkit states five things for every number it hands out, each decided from the record alone. Everything above is disclosed with the number and refuses nothing.</p>
