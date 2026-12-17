@@ -31,7 +31,7 @@ A later change of the code touches no earlier number: each number belongs to its
 
 ## What comes back with a number
 
-A number is always "number X from run R". Asked for it, labkit answers from the record: the value, the run, the commit, the configuration and the inputs. A run that reads another run's outputs names that run, so the origin of a number can be followed back through the runs. labkit compares checksums along this chain and runs nothing again.
+A number is always "number X from run R". Asked for it, labkit answers from the record: the value, the run, the commit, the configuration and the inputs. Each input carries its checksum, so it stays visible whether a file was touched since. Where an input came from another run, the record names that run if the file lies in a run folder or the person named the run; otherwise it says that the origin is not stated. labkit compares checksums along this chain, runs nothing again and searches for nothing. Warnings of the run are printed beside the number ([`record.md`](record.md)).
 
 If you chose the stricter way, labkit adds what the record shows about it: whether the criteria were fixed before the run, whether an earlier run read the test data, and how many test runs there were. It states these facts; it asks for no justification.
 
@@ -62,6 +62,4 @@ The details of this layout are in [the code of an area](../../notes/2026-12-16-a
 
 ## Not settled
 
-- Where exactly the runs of an area are stored, and what the record of one run contains at the least. This is the contract of the record; it has to make layer 1 decidable and nothing more.
-- Which of the rules in [`rules.md`](rules.md) remain as facts that layer 3 states, and which go.
-- How much of today's labkit each layer needs. The coarse inventory answers that: one line per gate and per way out.
+The open decisions are in the [plan](PLAN.md), section "Offene Entscheidungen". Drafts exist for the record of a run ([`record.md`](record.md)) and for how much of today's labkit each layer needs ([coarse inventory](../../notes/2026-12-17-coarse-inventory.md)).

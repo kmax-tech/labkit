@@ -1,5 +1,7 @@
 # Key
 
+> Rests. This file belongs to the earlier design (a path with numbered deviations and required reasons), which the basis of 2026-12-17 replaced: see [`overview.md`](../overview.md) and [`PLAN.md`](../PLAN.md). Its blocks do not hold today; only a number without a recorded run is refused. Which rows return as facts of the optional third layer is open.
+
 Expected answer per scenario and field, fixed before a reading. The last column names the rule (in [`../rules.md`](../rules.md) and the path note) that decides the cell. Rows 1 to 20 follow the decisions of 2026-12-17; rows 21 to 42 are new, reviewed by Codex on 2026-12-17 and corrected. "A probe" marks a cell where the session expects the notes may not decide it.
 
 | #   | status                                                                       | blocked                       | criterion                                                   | quality                         | deviations                                                | independent reader                                   | lookup must include                                                                                    | decided by                                                                                     |

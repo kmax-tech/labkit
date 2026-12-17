@@ -27,6 +27,7 @@ One folder per run inside its area: `runs/<run_id>/`. The area's index of runs (
 - The run folder exists and reads.
 - The run has an end.
 - The number is among the numbers the run reported.
+- The checksum of the run, computed again, equals the stored one: numbers, code record, configuration, inputs and warnings are as they were when the run ended.
 - Each output file has its recorded checksum.
 - For an input whose writing run the record names: that run exists, and the checksum it recorded for the file equals the input's.
 
@@ -62,7 +63,7 @@ A dataset whose checksum differs from the entered one is such a warning, not a r
 
 ## The checksum of a run
 
-One checksum per run, computed when the run ends, over everything the record holds: the commit and the diff of each repository, the copied untracked files, the configuration, the checksums of the inputs and of the outputs, the reported numbers, and the start and end. A command computes it again and says "unchanged" or names the part that differs. It shows that the record is as it was when the run ended. It does not prove that the run happened, or that the code computed the right thing.
+One checksum per run, computed when the run ends, over everything the record holds: the commit and the diff of each repository, the copied untracked files, the configuration, the checksums of the inputs and of the outputs, the reported numbers, and the start and end. The lookup of a number computes it again, and a command of its own does the same for a whole run; either says "unchanged" or names the part that differs. It shows that the record is as it was when the run ended. It does not prove that the run happened, or that the code computed the right thing.
 
 One limit of the code record is known and stays: a tracked file that is edited after the start and imported only later is recorded as it stood at the start (`labkit/run/code_repos.py`, module docstring).
 
