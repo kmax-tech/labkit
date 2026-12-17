@@ -95,24 +95,28 @@ Nothing is run again, and nothing else is checked at this layer.
 
 ## 9. Model answers
 
-> Draft, 2026-12-17: the author agreed to the outline, Codex's reading is worked in, and nothing of this section is built. Two points are open (the plan's open decisions 4 and 5).
+> Draft, 2026-12-17: the author decided the outline and where an answer lies; Codex's reading of the outline is worked in. Nothing of this section is built. One point is open (the plan's open decision 4).
 
-A run that asks a model gets answers. labkit keeps each answer as a file in a cache that all runs of a lab share, under a key: a checksum of everything that changes the answer, which is the model, the prompts and the sampling values. A stored answer has the two roles of any file. It is an output of the run that asked the model, and an input of every run that reads it later.
+A run that asks a model gets answers. An answer the model gave to a run is an output of that run and lies in its folder, as section 3 says of every output. labkit also keeps each answer in a cache that all runs of a lab share, under a key: a checksum of everything that changes the answer, which is the model, the prompts and the sampling values. Beside the answer the cache notes the run that stored it; that note is not part of the key. A later run with the same call reads the answer from the cache and does not ask the model. For that run the answer is an input.
 
-The record holds two more files. The checksum of the record (section 7) covers both.
+The record holds three more files. The checksum of the record (section 7) covers them.
 
-| File          | What it holds                                                                                                                                                                                                                                                                                                  | Written                                     |
-|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------|
-| `models.json` | for each model the script named: what was requested (backend, model name, endpoints) and what the server reported (the checksum of the weights, the checksum of the serving configuration, the server's version), read once at the start and once at the end                                                   | at the start; the second reading at the end |
-| `calls.jsonl` | one line per call: the key; the model; the sample name and the redraw number, if the call gave them; the checksum of the answer the run used; whether the model was asked or the answer was read from the cache; for an answer that was read, the run that stored it, by area and id, or that it is a stand-in | when each call returns                      |
+| File            | What it holds                                                                                                                                                                                                                                                                                                  | Written                                     |
+|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------|
+| `models.json`   | for each model the script named: what was requested (backend, model name, endpoints) and what the server reported (the checksum of the weights, the checksum of the serving configuration, the server's version), read once at the start and once at the end                                                   | at the start; the second reading at the end |
+| `calls.jsonl`   | one line per call: the key; the model; the sample name and the redraw number, if the call gave them; the checksum of the answer the run used; whether the model was asked or the answer was read from the cache; for an answer that was read, the run that stored it, by area and id, or that it is a stand-in | when each call returns                      |
+| `answers.jsonl` | every answer the model gave to this run, one line each, with its key                                                                                                                                                                                                                                           | when each answer arrives                    |
 
-A stand-in is an answer a person stored by hand to try a pipeline without a model. No model gave it.
+An answer the run read is not copied into its folder. It lies in the folder of the run the model gave it to, and in the cache. So every answer lies in exactly one run folder.
 
-Sections 3 to 7 hold for answers with three differences.
+A stand-in is an answer a person stored by hand to try a pipeline without a model. No model gave it, no run stored it, and it lies only in the cache.
 
-1. **The bytes of an answer lie in the cache, not in the run folder.** The record holds the answer's checksum, as it does for an input. So the checksum of the record shows that the list of answers is unchanged; whether an answer's bytes are still the same shows only the comparison with the cache today. Deleting a run folder leaves the answers that run stored in the cache.
-2. **The checksum of an answer is taken when the run uses it, not at the start.** A run does not know at the start which answers it will read.
-3. **The run that stored an answer is read from the cache, not from a path or a person.** labkit confirms it as section 4 does: it compares the answer's checksum with the one that run recorded in its own `calls.jsonl` under the same key. If they are equal, the record holds the reference. If they differ, or that run recorded no such call, the record holds a warning and no reference. The three cases of section 6 hold for the storing run as for any writing run.
+For an answer that was read, section 4 holds with two differences.
+
+1. **Its checksum is taken when the run reads it, not at the start.** A run does not know at the start which answers it will read.
+2. **The run that stored it is read from the cache's note, not from a path or a person.** labkit confirms it as section 4 does: it compares the answer's checksum with the one that run recorded in its own `calls.jsonl` under the same key. If they are equal, the record holds the reference. If they differ, or that run recorded no such call, the record holds a warning and no reference. The three cases of section 6 hold for the storing run as for any writing run.
+
+Deleting a run folder (section 3) deletes its `answers.jsonl`. The answers stay in the cache, so no later run asks the model for them again; a run that read one of them then says that the storing run is no longer there. If the cache is lost, every answer is still in the folder of the run the model gave it to.
 
 The cache has two modes, fixed when the run opens it. In the normal mode a stored answer is read, and for a missing one the model is asked and its answer stored. In replay only stored answers are read and no model is asked. A missing answer is then an error in the sense of section 5: the call returns no answer, and a script that cannot go on ends without a number. The run stays recorded as one that never ended.
 
@@ -121,10 +125,10 @@ A new run with the same calls reads the same answers. A run that needs answers o
 Four kinds of warning come with model answers:
 
 - what a server reported at the end differs from what it reported at the start;
-- labkit cannot tell which weights answer for a model. Then it neither reads nor stores answers for that model, since a stored answer could be another model's; the model is asked on every call;
+- labkit cannot tell which weights answer for a model. Then it neither reads nor stores answers for that model in the cache, since a stored answer could be another model's; the model is asked on every call, and the answers lie in the run folder as always;
 - an answer the run used is a stand-in;
-- the run that stored an answer is not confirmed (difference 3).
+- the run that stored an answer is not confirmed (difference 2).
 
-Asking for a number (section 8) also prints the models of the run and four counts: how many answers the model gave in this run, how many were read from the cache, how many of all are stand-ins, and how many differ from the cache today or are gone from it.
+Asking for a number (section 8) also prints the models of the run and three counts: how many answers the model gave in this run, how many the run read from the cache, and how many of those are stand-ins. For the answers that were read it names the runs that stored them, each with what its record shows today.
 
 Not part of the record's contract: whether a lab allows the cache at all, how many runs may use a server at once, and what a call cost. A lab may note them; no number depends on them. What a pipeline tool such as stagekit knows about a call, for example which stage made it and whether its answer could be parsed, stays in that tool's own files in the run's outputs.
