@@ -31,7 +31,7 @@ Alle Punkte vom Autor am 17.12. im Gespräch; wo Codex eine Zweitmeinung gab, is
 9. **Der Kern entsteht durch Herüberholen** der brauchbaren Teile, nicht durch Abbau von innen und nicht durch Neuschreiben.
 10. **Es gibt nur ein labkit.** Der Kern ist die nächste Version, kein zweites Paket. Er wächst auf dem Branch `core` (Worktree `labkit-core` neben dem Repo) und kommt als ein angekündigter, großer Bruch nach `main`. Bestehende Labore behalten ihre festgehaltene Version.
 11. **Die Dateien des Laufordners können bleiben, der Feldsatz nicht** (nach Codex' Zweitmeinung): Der heutige Startsatz verlangt Felder, die nur die Sperren brauchen. Der Kern bekommt einen eigenen kleinen Feldsatz und liest alte Laufordner nicht.
-12. **Zwei Stufen: Warnung und Fehler.** Eine Warnung hält nie einen Lauf auf, ob angenommen oder nicht; sie steht in der Aufzeichnung und neben der Zahl. Mit ihr umzugehen gehört zur wissenschaftlichen Sorgfalt, nicht zu labkit. Ein Fehler ist nur, was die Aufzeichnung selbst unmöglich macht.
+12. **Zwei Stufen: Warnung und Fehler.** Eine Warnung hält nie einen Lauf auf, ob angenommen oder nicht; sie steht in der Aufzeichnung und neben der Zahl. Mit ihr umzugehen gehört zur wissenschaftlichen Sorgfalt, nicht zu labkit. Ein Fehler ist nur, was die Aufzeichnung selbst unmöglich oder unwahr macht; beim Start sind das vier Fälle ([Vertrag](record.md), „Warnings“).
 13. **Die Übergangsregel für öffentliche Namen ist für diesen Bruch einmal ausgesetzt** (`docs/architecture.md`, „Public API“): keine Zwischenversion, in der die alte Form noch läuft und warnt. Labore wechseln in einem Schritt oder bleiben auf ihrer festgehaltenen Version; der Bruch-Release sagt das in `CHANGELOG.md` und im Text der Regel.
 
 Absichtliche Manipulation von labkit, Aufzeichnung oder Git-Geschichte liegt außerhalb der Zusage.
@@ -53,13 +53,14 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
 9. ○ An einem echten Bereich ausprobieren.
 10. ○ Vorlage für einen Bereich.
 11. ○ Freiwillige Schicht: Audit als Rückmeldung, nächster Schritt als Hilfe.
-12. ○ Bruch nach `main`: `CHANGELOG.md`, die Doku des Repos, ganze Testsuite, unabhängige Lesung des Diffs.
+12. ○ Bruch nach `main`, ohne Zwischenversion (Entschieden 13). Dazu gehört (Codex' Zweitmeinung): der Eintrag „Breaking“ in `CHANGELOG.md` mit der letzten Version, die alte Läufe liest, und den konkreten Änderungen für ein Labor, das wechselt; die einmalige Ausnahme im Text der Regel (`docs/architecture.md`, „Public API“) und in `AGENTS.md`; die Tabellen der öffentlichen Namen und ihre Tests (`tests/test_public_api.py`) bewusst nachziehen, nicht pauschal entfernen; in einem wechselnden Labor Pin, Lockdatei, Hooks und gestempelte Regeln zusammen (`docs/student-repos.md`); die Doku des Repos, die ganze Testsuite, eine unabhängige Lesung des Diffs.
 
 ## Offene Entscheidungen
 
 1. **Feldsatz des Startsatzes.** Die Leseprobe brauchte 4 von 24 Feldern. Welche der übrigen bleiben (einige beschreiben die Umgebung), entscheidet sich mit Schritt 4.2.
 2. **Fakten der freiwilligen Schicht.** Welche Fakten labkit auf dem strengeren Weg zur Zahl nennt; Vorschlag der Sitzung: ob der Plan vor dem Lauf stand, ob ein früherer Lauf die Testdaten gelesen hat, wie viele Testläufe es gab. Damit auch: welche Zeilen der ruhenden [Regeltabelle](rules.md) als Fakten wiederkommen.
 3. **Das eingereichte FORGE-Paper.** Es beschreibt das strenge labkit, und seine Messung (2 von 9 gegen 8 von 9 Versuche mit ungedeckter zentraler Aussage) gilt nur dafür. Offen ist ein Satz im Ausblick der Druckfassung und ob das einfache Modell unter Ergebnisdruck neu gemessen wird; ein Experiment ist nicht geplant. Die Überlegungen dazu stehen im [früheren Plan](earlier-plan.md), offene Punkte 3 und 5.4.
+4. **Annehmen einer Warnung.** Der Autor sprach am 17.12. davon, Duplikate zwischen Datenteilen anzunehmen und weiterzuarbeiten. Seit Entschieden 12 ändert das Annehmen nichts am Lauf. Codex rät, es als eigenes Verfahren wegzulassen: Es bliebe ein Vermerk „gesehen“, und ein Annehmen nach dem Ende des Laufs würde eine fertige Aufzeichnung ändern. Offen ist, ob es den Vermerk gibt oder eine Zeile im Protokoll genügt.
 
 ## Geprüft und nicht geprüft
 
