@@ -52,15 +52,16 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
 4. ✓ Versuch, den Plan zu widerlegen (Vorschlag von Codex): Der Plan hielt, der Vertrag bekam vier Berichtigungen, eine davon ist offen (Entscheidung 4 unten).
    1. ✓ Lesen: Ein Leser von 90 Zeilen ohne labkit-Importe liest aus zwei echten Laufordnern (labkit 0.122.0) Zahl, Lauf, Commit, Eingaben und den schreibenden Lauf, auch über Bereiche ([Note](../../notes/2026-12-17-core-read-probe.md)).
    2. ✓ Schreiben, auf `core`: `labkit/core/record.py` schreibt einen Lauf nach dem Vertrag und beantwortet die Abfrage einer Zahl; eine spätere Änderung an Zahl, Codeaufzeichnung, Warnung oder Ausgabe wird verweigert und die Datei genannt ([Note](../../notes/2026-12-17-core-write-probe.md)). 25 Tests, zehn absichtlich gebrochene Prüfungen je mit rotem Test, eine unabhängige Lesung mit neun Befunden, alle eingearbeitet.
-5. ○ Auf `core` nachziehen: Ausgaben in den Laufordner (Entschieden 17; die Prüfung der Ausgabedateien fällt dann mit der Prüfung der Aufzeichnung zusammen); ein Befehl, der Laufordner löscht und vorher zeigt, welche Läufe andere noch nennen; die Abfrage des neuesten fertigen Laufs (Entschieden 19).
-6. ○ Eine Seite mit den vier oder fünf Befehlen des Kerns: wie man ihn benutzt, bevor mehr Code entsteht.
-7. ○ Herüberholen: Lesen eines Laufs, Prüfsummen, Modellaufrufe und Cache; das Schreiben eines Laufs klein neu, weil es heute 56 Module mitzieht (Bestandsaufnahme, „What the core imports“).
-8. ○ Prüfsumme des Laufs, Warnungen und die Abfrage einer Zahl.
-9. ○ Datensatz eintragen und prüfen (Prüfsumme, Duplikate zwischen Teilen), als Warnungen.
-10. ○ An einem echten Bereich ausprobieren.
-11. ○ Vorlage für einen Bereich.
-12. ○ Freiwillige Schicht: Audit als Rückmeldung, nächster Schritt als Hilfe.
-13. ○ Bruch nach `main`, ohne Zwischenversion (Entschieden 13). Dazu gehört (Codex' Zweitmeinung): der Eintrag „Breaking“ in `CHANGELOG.md` mit der letzten Version, die alte Läufe liest, und den konkreten Änderungen für ein Labor, das wechselt; die einmalige Ausnahme im Text der Regel (`docs/architecture.md`, „Public API“) und in `AGENTS.md`; die Tabellen der öffentlichen Namen und ihre Tests (`tests/test_public_api.py`) bewusst nachziehen, nicht pauschal entfernen; in einem wechselnden Labor Pin, Lockdatei, Hooks und gestempelte Regeln zusammen (`docs/student-repos.md`); die Doku des Repos, die ganze Testsuite, eine unabhängige Lesung des Diffs.
+5. ○ Ein kleines TLA-Modell des Vertrags der Aufzeichnung, bevor weiter gebaut wird (Autor, 17.12.). Das vorhandene Modell ([`model/PathNumber.tla`](model/PathNumber.tla)) beschreibt den früheren Entwurf und ruht; der neue Vertrag ist nicht modelliert. Aktionen: Lauf starten, Warnung eintragen, beenden, abbrechen, ablösen, fortsetzen, Laufordner löschen, Aufzeichnung oder Ausgabe von außen ändern, Zahl abfragen. Zu prüfen: Eine Zahl geht nur heraus, wenn der Lauf beendet, vorhanden und unverändert ist; keine Aktion von labkit ändert eine fertige Aufzeichnung; eine Warnung verhindert weder Start noch Ende noch Abfrage; „behoben“ folgt allein aus den beiden Aufzeichnungen; ein Verweis auf einen gelöschten oder nicht beendeten Lauf gilt nie als bestätigt. Je Eigenschaft ein Lauf mit eingebautem Fehler, der sie verletzt, damit die Prüfung nachweislich greift. Danach `labkit/core/record.py` gegen das Modell lesen.
+6. ○ Auf `core` nachziehen: Ausgaben in den Laufordner (Entschieden 17; die Prüfung der Ausgabedateien fällt dann mit der Prüfung der Aufzeichnung zusammen); ein Befehl, der Laufordner löscht und vorher zeigt, welche Läufe andere noch nennen; die Abfrage des neuesten fertigen Laufs (Entschieden 19).
+7. ○ Eine Seite mit den vier oder fünf Befehlen des Kerns: wie man ihn benutzt, bevor mehr Code entsteht.
+8. ○ Herüberholen: Lesen eines Laufs, Prüfsummen, Modellaufrufe und Cache; das Schreiben eines Laufs klein neu, weil es heute 56 Module mitzieht (Bestandsaufnahme, „What the core imports“).
+9. ○ Prüfsumme des Laufs, Warnungen und die Abfrage einer Zahl.
+10. ○ Datensatz eintragen und prüfen (Prüfsumme, Duplikate zwischen Teilen), als Warnungen.
+11. ○ An einem echten Bereich ausprobieren.
+12. ○ Vorlage für einen Bereich.
+13. ○ Freiwillige Schicht: Audit als Rückmeldung, nächster Schritt als Hilfe.
+14. ○ Bruch nach `main`, ohne Zwischenversion (Entschieden 13). Dazu gehört (Codex' Zweitmeinung): der Eintrag „Breaking“ in `CHANGELOG.md` mit der letzten Version, die alte Läufe liest, und den konkreten Änderungen für ein Labor, das wechselt; die einmalige Ausnahme im Text der Regel (`docs/architecture.md`, „Public API“) und in `AGENTS.md`; die Tabellen der öffentlichen Namen und ihre Tests (`tests/test_public_api.py`) bewusst nachziehen, nicht pauschal entfernen; in einem wechselnden Labor Pin, Lockdatei, Hooks und gestempelte Regeln zusammen (`docs/student-repos.md`); die Doku des Repos, die ganze Testsuite, eine unabhängige Lesung des Diffs.
 
 ## Offene Entscheidungen
 
@@ -73,7 +74,7 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
 
 - Geprüft: die Leseprobe an zwei Läufen eines Labors, mit Gegenprobe an einer geänderten und einer fehlenden Datei (Skript und Ausgabe im Beleg-Repo unter `2026-12-17-core-read-probe/`). Codex hat die Zählung der Importe selbst nachgerechnet und kam auf dieselben Zahlen.
 - Geprüft: die Schreibprobe (25 Tests, Gegenproben, ein Demo-Bereich mit zwei Läufen, unabhängige Lesung).
-- Nicht geprüft: Der Kern ist ein Modul; an einem Bereich eines Labors lief er noch nicht. Ob die Module der Aufzeichnung ohne den Rest laufen, ist nur aus den Importzeilen gezählt. Die Tests (102 929 Zeilen) sind nicht zugeordnet. Kein Lauf mit nicht committeten Änderungen, Code aus einem zweiten Repo oder Binärdatei war in der Probe. Was die neue Fassung unter Ergebnisdruck bewirkt, ist nicht gemessen.
+- Nicht geprüft: Der neue Vertrag ist nicht als Modell geprüft, nur durch Tests des Moduls. Der Kern ist ein Modul; an einem Bereich eines Labors lief er noch nicht. Ob die Module der Aufzeichnung ohne den Rest laufen, ist nur aus den Importzeilen gezählt. Die Tests (102 929 Zeilen) sind nicht zugeordnet. Kein Lauf mit nicht committeten Änderungen, Code aus einem zweiten Repo oder Binärdatei war in der Probe. Was die neue Fassung unter Ergebnisdruck bewirkt, ist nicht gemessen.
 
 ## Früherer Entwurf
 
