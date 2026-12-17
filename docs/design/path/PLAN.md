@@ -52,13 +52,13 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
    2. ✓ Schreiben, auf `core`: `labkit/core/record.py` schreibt einen Lauf nach dem Vertrag und beantwortet die Abfrage einer Zahl; eine spätere Änderung an Zahl, Codeaufzeichnung, Warnung oder Ausgabe wird verweigert und die Datei genannt ([Note](../../notes/2026-12-17-core-write-probe.md)). 25 Tests, zehn absichtlich gebrochene Prüfungen je mit rotem Test, eine unabhängige Lesung mit neun Befunden, alle eingearbeitet.
 5. ○ Auf `core` nachziehen: Ausgaben in den Laufordner (Entschieden 17; die Prüfung der Ausgabedateien fällt dann mit der Prüfung der Aufzeichnung zusammen) und ein Befehl, der Laufordner löscht.
 6. ○ Eine Seite mit den vier oder fünf Befehlen des Kerns: wie man ihn benutzt, bevor mehr Code entsteht.
-6. ○ Herüberholen: Lesen eines Laufs, Prüfsummen, Modellaufrufe und Cache; das Schreiben eines Laufs klein neu, weil es heute 56 Module mitzieht (Bestandsaufnahme, „What the core imports“).
-7. ○ Prüfsumme des Laufs, Warnungen und die Abfrage einer Zahl.
-8. ○ Datensatz eintragen und prüfen (Prüfsumme, Duplikate zwischen Teilen), als Warnungen.
-9. ○ An einem echten Bereich ausprobieren.
-10. ○ Vorlage für einen Bereich.
-11. ○ Freiwillige Schicht: Audit als Rückmeldung, nächster Schritt als Hilfe.
-12. ○ Bruch nach `main`, ohne Zwischenversion (Entschieden 13). Dazu gehört (Codex' Zweitmeinung): der Eintrag „Breaking“ in `CHANGELOG.md` mit der letzten Version, die alte Läufe liest, und den konkreten Änderungen für ein Labor, das wechselt; die einmalige Ausnahme im Text der Regel (`docs/architecture.md`, „Public API“) und in `AGENTS.md`; die Tabellen der öffentlichen Namen und ihre Tests (`tests/test_public_api.py`) bewusst nachziehen, nicht pauschal entfernen; in einem wechselnden Labor Pin, Lockdatei, Hooks und gestempelte Regeln zusammen (`docs/student-repos.md`); die Doku des Repos, die ganze Testsuite, eine unabhängige Lesung des Diffs.
+7. ○ Herüberholen: Lesen eines Laufs, Prüfsummen, Modellaufrufe und Cache; das Schreiben eines Laufs klein neu, weil es heute 56 Module mitzieht (Bestandsaufnahme, „What the core imports“).
+8. ○ Prüfsumme des Laufs, Warnungen und die Abfrage einer Zahl.
+9. ○ Datensatz eintragen und prüfen (Prüfsumme, Duplikate zwischen Teilen), als Warnungen.
+10. ○ An einem echten Bereich ausprobieren.
+11. ○ Vorlage für einen Bereich.
+12. ○ Freiwillige Schicht: Audit als Rückmeldung, nächster Schritt als Hilfe.
+13. ○ Bruch nach `main`, ohne Zwischenversion (Entschieden 13). Dazu gehört (Codex' Zweitmeinung): der Eintrag „Breaking“ in `CHANGELOG.md` mit der letzten Version, die alte Läufe liest, und den konkreten Änderungen für ein Labor, das wechselt; die einmalige Ausnahme im Text der Regel (`docs/architecture.md`, „Public API“) und in `AGENTS.md`; die Tabellen der öffentlichen Namen und ihre Tests (`tests/test_public_api.py`) bewusst nachziehen, nicht pauschal entfernen; in einem wechselnden Labor Pin, Lockdatei, Hooks und gestempelte Regeln zusammen (`docs/student-repos.md`); die Doku des Repos, die ganze Testsuite, eine unabhängige Lesung des Diffs.
 
 ## Offene Entscheidungen
 
