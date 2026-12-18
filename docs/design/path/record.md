@@ -96,7 +96,7 @@ Nothing is run again, and nothing else is checked at this layer.
 
 ## 9. Model answers
 
-> Draft, 2026-12-17. Built on the branch `core` on 2026-12-18 (`labkit/core/answers.py`, `labkit/run/model_calls.py`); four places where the code settles more than this section says are open decision 2 of the [plan](PLAN.md).
+> Draft, 2026-12-17. Built on the branch `core` on 2026-12-18 (`labkit/core/answers.py`, `labkit/run/model_calls.py`); the server lease and the entries of the earlier cache are decided in the [plan](PLAN.md), 27 and 28.
 
 A run that asks a model gets answers. An answer the model gave to a run is an output of that run and lies in its folder, as section 3 says of every output. labkit also keeps each answer in a cache that all runs of a lab share, under a key: a checksum of everything that changes the answer. That is the model, the prompts, the sampling values, whether the prompt is sent raw, and, if the call gives them, a sample name and a redraw number. So two samples of one call, or a first answer and its redraw, have two keys and are two answers. Beside the answer the cache notes the run that stored it; that note is not part of the key. A later run with the same call reads the answer from the cache and does not ask the model. For that run the answer is an input.
 
@@ -115,7 +115,7 @@ A prompt is written once per run, however many answers it got: several samples, 
 
 For one call labkit writes in a fixed order: the prompt, if the run does not hold it yet; the answer; the line of the call; the entry in the cache. Only then does it hand the answer to the script. If the process dies in between, the run folder holds a prompt without an answer or an answer without a line; such an answer was never used, no number rests on it, and it is not in the cache. So an answer in the cache that names a run is in that run's folder. Several calls at once write their lines one after another, each whole. A run cannot end while one of its calls is still open, so the checksum of the record covers these files as they stand when all writing is done.
 
-Every call through labkit is recorded this way, also one that does not go through the cache.
+Every call through labkit that returns is recorded this way, also one that does not go through the cache and one that finds no answer in replay. A call whose model gives no answer, because the server fails, leaves no line; its error goes to the script.
 
 An answer the run read is not copied into its folder. It lies in the folder of the run the model gave it to, as long as that folder exists, and in the cache.
 
@@ -124,13 +124,13 @@ A stand-in is an answer a person stored by hand to try a pipeline without a mode
 For an answer that was read, section 4 holds with two differences.
 
 1. **Its checksum is taken when the run reads it, not at the start.** A run does not know at the start which answers it will read.
-2. **The run that stored it is read from the cache's note, not from a path or a person.** labkit confirms it as section 4 does: it looks in the record of that run for a line in `calls.jsonl` with the same key and the same checksum that says the model was asked, and for the answer with that checksum in `answers.jsonl`. If that run has ended and both are there, the record holds the reference. In every other case the record holds a warning that names the run, and no reference: the run folder is gone, or the run has ended without the line or the answer, or it has not ended, because it is still running or it crashed. So a run that reads the answers of a crashed run, or of one that runs beside it, carries one warning per such run. The three cases of section 6 hold for the storing run as for any writing run.
+2. **The run that stored it is read from the cache's note, not from a path or a person.** labkit confirms it as section 4 does: it looks in the record of that run for a line in `calls.jsonl` with the same key and the same checksum that says the model was asked, and for the answer with that checksum in `answers.jsonl`. If that run has ended and both are there, the record holds the reference. In every other case the record holds a warning that names the run, and no reference: the run folder is gone, or the run has ended without the line or the answer, or it has not ended, because it is still running or it crashed. So a run that reads the answers of a crashed run, or of one that runs beside it, carries one warning per such run. This holds for another run: an answer the run itself got earlier lies in its own folder, its line names the run itself, and there is no warning. What labkit confirms is the single answer, with its checksum taken anew over the answer as it stands in that folder. Whether the record of the storing run is unchanged as a whole is told when a number is asked for. The three cases of section 6 hold for the storing run as for any writing run.
 
 Deleting a run folder (section 3) deletes its `answers.jsonl`. The answers stay in the cache, so no later run asks the model for them again; a run that read one of them then says that the storing run is no longer there. If the cache is lost, an answer is still in the folder of the run the model gave it to, if that folder exists. An answer whose run folder and cache entry are both gone is gone.
 
 The cache has two modes, fixed when the run opens it. In the normal mode a stored answer is read, and for a missing one the model is asked and its answer stored. In replay only stored answers are read and no model is asked. For a model whose weights labkit cannot tell there are no stored answers (below), so in replay every call to it has none. A call whose answer is missing then returns none and says so. What follows is the script's: it may go on without that answer, or stop, and a run whose script stops is recorded as one that never ended.
 
-A new run with the same calls reads the same answers. A run that needs answers of its own, for a spread over independent answers, gives each call a sample name that no stored answer carries. Naming a run to replace (section 6) asks for no new answers.
+A new run with the same calls reads the same answers, for every key the cache holds. If two runs ask the same call at the same time, the cache keeps the answer stored first; the other run used its own answer, which lies in its folder, and a later call with that key reads the stored one. A run that needs answers of its own, for a spread over independent answers, gives each call a sample name that no stored answer carries. Naming a run to replace (section 6) asks for no new answers.
 
 Four kinds of warning come with model answers:
 
