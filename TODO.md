@@ -56,6 +56,7 @@ Originalantworten, ursprüngliche Befunde und Zweitprüfungen bleiben erhalten. 
 
 ## Notiert, nicht geplant
 
+- **Zahl der Wiederholungsversuche je Lauf in der Aufzeichnung des Kerns (18.12.).** Nach dem Bruch verweigert labkit kein zweites Modell mehr an einem Server, der Modelle auf Anfrage lädt (Swap-Proxy, ollama; [Plan](docs/design/path/PLAN.md), Entschieden 27). Verdrängen sich dort zwei Skripte, zeigt das keine Prüfung. Ein mögliches Zeichen wäre die Zahl der Wiederholungsversuche, die `llm.retries` schon zählt. Feste Adressen mit einem Modell und mehrere Adressen für dasselbe Modell sind nicht betroffen. Erst aufgreifen, wenn ein Lauf daran gelitten hat.
 Diese Punkte sind keine neue Audit-Welle und keine automatischen Release-Bedingungen. Vor einem Bau den aktuellen Fall nachstellen oder den genannten Auslöser belegen. Die Nummern zählen je Abschnitt.
 
 ### Beim Aufsetzen eines Labors (aus argmining27-paper, 15.12.)
