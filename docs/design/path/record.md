@@ -130,7 +130,7 @@ Deleting a run folder (section 3) deletes its `answers.jsonl`. The answers stay 
 
 The cache has two modes, fixed when the run opens it. In the normal mode a stored answer is read, and for a missing one the model is asked and its answer stored. In replay only stored answers are read and no model is asked. For a model whose weights labkit cannot tell there are no stored answers (below), so in replay every call to it has none. A call whose answer is missing then returns none and says so. What follows is the script's: it may go on without that answer, or stop, and a run whose script stops is recorded as one that never ended.
 
-A new run with the same calls reads the same answers, for every key the cache holds. If two runs ask the same call at the same time, the cache keeps the answer stored first; the other run used its own answer, which lies in its folder, and a later call with that key reads the stored one. A run that needs answers of its own, for a spread over independent answers, gives each call a sample name that no stored answer carries. Naming a run to replace (section 6) asks for no new answers.
+A new run with the same calls reads the same answers, for every key the cache holds. If two runs ask the same call at the same time, the cache keeps the answer stored first; the other run used its own answer, which lies in its folder, and a later call with that key reads the stored one. A run that needs answers of its own, for a spread over independent answers, gives each call a sample name that no stored answer carries. One name given for the run as a whole serves for all its calls. Naming a run to replace (section 6) asks for no new answers.
 
 Four kinds of warning come with model answers:
 

@@ -50,6 +50,7 @@ Alle Punkte vom Autor am 17.12. im Gespräch; wo Codex eine Zweitmeinung gab, is
 27. **Der Kern belegt keinen Server** (Autor, 18.12., wie Codex' Rat): Dass sich ein zweiter Modellname an einem als Platz erklärten Server weigert (`endpoint_lease`), gehört zum Betrieb und nicht zur Aufzeichnung. Das Modul und der mechanische Absatz der Regel „An endpoint is a model slot“ im Standard gehen mit dem Bruch (Schritt 13), nicht vorher: Die Regel ist bis dahin aktiv, und ihr Text ändert sich nur mit dem Standard. Bis dahin erreicht `labkit/run/model_calls.py` über `labkit/run/llm.py` noch die vier alten Module.
 28. **Antworten des heutigen Caches überträgt ein einmaliges Skript außerhalb des Pakets** (Autor, 18.12., Codex' Vorschlag), gebaut, wenn ein Labor wechselt. Der Kern liest das alte Format nicht. Einträge, deren Lauf sich nicht eindeutig zuordnen lässt, bleiben im alten Archiv.
 29. **Vier Grenzen stehen jetzt in Abschnitt 9** (Autor, 18.12., nach der unabhängigen Lesung und Codex): eine Zeile je Aufruf, der zurückkehrt; die Bestätigung gilt für andere Läufe, nicht für die eigene frühere Antwort; gleiche Aufrufe lesen gleiche Antworten für Schlüssel, die der Cache hält; bestätigt wird die einzelne Antwort mit neu gerechneter Prüfsumme, der ganze Lauf bei der Abfrage.
+30. **Ein Name für die Antworten eines ganzen Laufs** (Autor, 18.12.): Wer ein Experiment bewusst mit neuen Antworten wiederholt, gibt beim Öffnen der Modellaufrufe einen Namen an, etwa die Nummer der Wiederholung (`ModelCalls(lauf, sample="2")`); er gilt für jeden Aufruf des Laufs. Die frühere Betriebsart, in der eine Wiederholung den Cache weder las noch füllte, entfällt. Gebaut auf `core`.
 
 Absichtliche Manipulation von labkit, Aufzeichnung oder Git-Geschichte liegt außerhalb der Zusage.
 
@@ -75,9 +76,7 @@ Zeichen: ✓ geprüft oder vom Autor entschieden · → Entwurf liegt vor · ○
 
 ## Offene Entscheidungen
 
-1. **Ein Name für eigene Antworten je Lauf?** Wer ein Experiment bewusst mit neuen Antworten wiederholt, gibt heute jedem Aufruf einen Namen (`sample`). Mit einer Angabe beim Öffnen (`ModelCalls(lauf, sample="2")`) gälte er für alle Aufrufe des Laufs.
-
-Der Satz zum eingereichten FORGE-Paper steht in der [TODO](../../../TODO.md), Punkt 14.
+Keine, die einen Schritt aufhält. Der Satz zum eingereichten FORGE-Paper steht in der [TODO](../../../TODO.md), Punkt 14.
 
 ## Geprüft und nicht geprüft
 
