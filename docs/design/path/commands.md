@@ -20,7 +20,7 @@ run = record.start_run(
     configuration={"model": "m1", "k": 3},
     inputs={"items": Input(area / "data" / "items.jsonl")},
 )
-answers = run.outputs / "answers.jsonl"      # the run's own folder for outputs
+answers = run.outputs / "answers.jsonl"  # the run's own folder for outputs
 answers.write_text(compute_answers())
 run.add_warning("ids shared between data splits", "train, test", {"n": 40})
 run.end({"accuracy": 0.75})
@@ -50,7 +50,9 @@ repo = record.repository_of(area)
 earlier = record.newest_finished_run(repo, other_area, other_area / "run.py")
 if earlier is None:
     raise SystemExit(f"no finished run of run.py in {other_area}")
-inputs = {"answers": Input(record.record_dir(repo, earlier) / "outputs" / "answers.jsonl")}
+inputs = {
+    "answers": Input(record.record_dir(repo, earlier) / "outputs" / "answers.jsonl")
+}
 ```
 
 To replace an earlier run, for example after a repair, name it by area and id, with a free note:
@@ -59,7 +61,9 @@ To replace an earlier run, for example after a repair, name it by area and id, w
 from labkit.core.record import Replaced, RunRef
 
 earlier = RunRef("experiments/a", "2026-12-16T09-12-44_b2f0")
-run = record.start_run(area, script, configuration, inputs, replaces=Replaced(earlier, "splits cleaned"))
+run = record.start_run(
+    area, script, configuration, inputs, replaces=Replaced(earlier, "splits cleaned")
+)
 ```
 
 ## On the command line: five commands
