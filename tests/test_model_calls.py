@@ -202,6 +202,29 @@ class Rules(ModelCallsCase):
         self.assertEqual((start["version"], at_end["version"]), ("2.0", "2.1"))
         self.assertEqual(changes, ["the CLI version changed from 2.0 to 2.1"])
 
+    def test_a_run_with_a_sample_name_gets_answers_of_its_own(self) -> None:
+        self.asked_once_and_ended()
+        folder = self.repo / AREA
+        repeated: list[model_calls.ModelCalls] = []
+        for _ in range(2):
+            open_run = record.start_run(folder, folder / "measure.py", {}, {})
+            calls = model_calls.ModelCalls(open_run, cache=self.cache, sample="2")
+            calls.complete("o", "Is this a fallacy?", temperature=0)
+            calls.complete("o", "Is this a fallacy?", temperature=0, sample="g1")
+            open_run.end({"accuracy": 0.5})
+            repeated.append(calls)
+
+        self.assertEqual(
+            self.server.chats, 3, "the repetition asks anew, its second run reads"
+        )
+        lines = self.lines(repeated[1], answers.CALLS)
+        self.assertEqual([line["sample"] for line in lines], ["2", "2/g1"])
+        self.assertEqual([line["asked"] for line in lines], [False, False])
+        with self.assertRaisesRegex(ValueError, "empty"):
+            model_calls.ModelCalls(
+                repeated[0].recorded.open_run, cache=self.cache, sample=""
+            )
+
     def test_a_replay_returns_none_for_an_answer_the_cache_lacks(self) -> None:
         self.asked_once_and_ended()
         replayed = self.open(replay=True)

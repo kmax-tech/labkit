@@ -160,12 +160,24 @@ class ModelCalls:
     Opening it creates the cache folder (CACHE, else `default_cache` of the
     run's folder) and has the run read every called alias's server once more
     before it ends. With REPLAY only stored answers are read and no model is
-    asked; the mode is fixed for the run. Raises FileNotFoundError when no
-    CACHE is given and no `models.toml` stands above the run."""
+    asked; the mode is fixed for the run. SAMPLE names the answers of this
+    run as a whole: a run that repeats an experiment with answers of its own
+    gives a name no stored answer carries, such as the number of the
+    repetition, and every call of the run asks under it (`sample_of`).
+    Raises FileNotFoundError when no CACHE is given and no `models.toml`
+    stands above the run, ValueError for an empty SAMPLE."""
 
     def __init__(
-        self, open_run: OpenRun, *, replay: bool = False, cache: Path | None = None
+        self,
+        open_run: OpenRun,
+        *,
+        replay: bool = False,
+        cache: Path | None = None,
+        sample: str | None = None,
     ) -> None:
+        if sample == "":
+            raise ValueError("sample is an empty string; give a name or None")
+        self.sample = sample
         self.recorded = answers.Answers(
             open_run, cache or default_cache(open_run.folder), replay=replay
         )
@@ -211,7 +223,7 @@ class ModelCalls:
             max_tokens=sent_max_tokens,
             stop=None if stop is None else tuple(stop),
             raw=raw,
-            sample=sample,
+            sample=self.sample_of(sample),
             redraw=redraw,
         )
 
@@ -234,6 +246,14 @@ class ModelCalls:
             return answers.Reply(answer, beside)
 
         return self.recorded.complete(call, ask)
+
+    def sample_of(self, sample: str | None) -> str | None:
+        """The sample name a call of this run asks under: the call's own
+        SAMPLE in a run without one, the run's for a call without one, and
+        `<run's>/<call's>` when both are given."""
+        if self.sample is None or sample is None:
+            return self.sample or sample
+        return f"{self.sample}/{sample}"
 
     def _record_model(self, alias: str) -> None:
         """On ALIAS's first call in this run, record its model and keep the
